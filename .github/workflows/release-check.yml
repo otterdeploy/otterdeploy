@@ -1,0 +1,42 @@
+name: Verify release commit
+on:
+  workflow_call:
+
+permissions:
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Require successful main push CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/tags/v*.*.* ]]; then
+            echo "::error::Only main and release tags can publish"
+            exit 1
+          fi
+          # Image builds start concurrently with CI. Never accept a PR run,
+          # another workflow with the same display name, or an older green run.
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
+          for attempt in {1..90}; do
+            runs=$(gh api "$endpoint?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=100")
+            result=$(jq -er --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              [.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main"
+                and .event == "push" and .head_repository.full_name == $repo)]
+              | max_by(.run_number)
+              | if . == null then "missing" elif .status == "completed" then
+                  (.conclusion // "unknown") else "pending" end' <<< "$runs")
+            case "$result" in
+              success) exit 0 ;;
+              missing) if (( attempt >= 6 )); then break; fi ;;
+              pending) ;;
+              *) break ;;
+            esac
+            sleep 20
+          done
+          echo "::error::No successful main CI run for $GITHUB_SHA ($result)"
+          exit 1
