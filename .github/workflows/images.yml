@@ -47,6 +47,11 @@ env:
   TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
 
 jobs:
+  verify:
+    permissions:
+      actions: read
+    uses: ./.github/workflows/release-check.yml
+
   # Per-image change detection. The workflow-level `paths` filter only gates
   # whether the workflow RUNS. Without this, any matching push rebuilt BOTH
   # images, so every server/web change also recompiled caddy and churned the
@@ -63,6 +68,7 @@ jobs:
   # dispatch, a first release, or a push without a usable before-SHA builds
   # everything.
   changes:
+    needs: verify
     name: Detect changed images
     runs-on: ubuntu-latest
     outputs:
@@ -266,9 +272,10 @@ jobs:
     # the updater sees the release, every pinned tag must exist.
     if: >-
       github.ref_type == 'tag' && !cancelled()
+      && needs.verify.result == 'success' && needs.changes.result == 'success'
       && (needs.merge-manifest.result == 'success' || needs.merge-manifest.result == 'skipped')
       && (needs.retag.result == 'success' || needs.retag.result == 'skipped')
-    needs: [merge-manifest, retag]
+    needs: [verify, changes, merge-manifest, retag]
     runs-on: ubuntu-latest
     permissions:
       contents: write
