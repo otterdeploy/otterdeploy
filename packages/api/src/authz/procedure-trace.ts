@@ -32,6 +32,11 @@ export const traceProcedure = orpc
     const orpcDef = procedure["~orpc"];
     const meta: UnknownRecord | undefined = orpcDef.meta;
     const isRead = isReadMethod(meta, orpcDef.route) ?? isReadAction(action);
+    // A write that only records where someone is in a UI flow (the onboarding
+    // guide's autosave) declares `audit: false`: one row per keystroke pause
+    // would bury the admin actions the log exists for. Failures and denials
+    // are still recorded.
+    const audited = meta?.audit !== false;
     // Top-level fields keep the console/observability wide event informative.
     context.log.set({
       action,
@@ -52,7 +57,7 @@ export const traceProcedure = orpc
       // Persist mutations; skip read successes. Tenant id rides on the
       // top-level `context.tenantId` set above (the pg drain reads it); request
       // meta (ip/ua/requestId) is filled into `audit.context` by auditEnricher.
-      if (!isRead) {
+      if (!isRead && audited) {
         context.log.audit?.({
           action,
           actor,

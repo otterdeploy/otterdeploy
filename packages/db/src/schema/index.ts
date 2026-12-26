@@ -38,6 +38,7 @@ export * from "./mesh";
 export * from "./notification";
 export * from "./notification-channel";
 export * from "./orphaned-resource";
+export * from "./onboarding";
 export * from "./otterd";
 export * from "./otterd-network";
 export * from "./otterd-migration";

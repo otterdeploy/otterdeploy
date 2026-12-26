@@ -104,6 +104,7 @@ export const ID_PREFIX = {
   analyticsSession: "ases",
   analyticsEventDefinition: "aevd",
   analyticsFunnel: "afun",
+  onboarding: "onb",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIX)[keyof typeof ID_PREFIX];
@@ -386,6 +387,7 @@ export const idSchema: IdSchemaMap = {
   blocklist: zId(ID_PREFIX.blocklist),
   firewallDecision: zId(ID_PREFIX.firewallDecision),
   sshKey: zId(ID_PREFIX.sshKey),
+  onboarding: zId(ID_PREFIX.onboarding),
   customCertificate: zId(ID_PREFIX.customCertificate),
   trustedCa: zId(ID_PREFIX.trustedCa),
   databaseEphemeralCredential: zId(ID_PREFIX.databaseEphemeralCredential),
@@ -416,9 +418,7 @@ export type BrandedIds = {
  *
  * Same plain-property-brand pattern as `Id<P>` so it survives .d.ts emit.
  */
-export type Slug<P extends string = string> = string & {
-  readonly __slug: P;
-};
+export type Slug<P extends string = string> = string & { readonly __slug: P };
 
 /**
  * Zod validator that normalizes any string into a slug (lowercase, trimmed,
