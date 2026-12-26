@@ -9,8 +9,8 @@ import { source } from "@/lib/source";
  * overview is indexable; hundreds of generated leaf URLs are intentionally
  * left out while the site's search footprint is still new.
  *
- * Carries <lastmod> from the page's last git commit (see the `lastModified`
- * plugin in source.config.ts) and nothing else. `<priority>` and
+ * Carries <lastmod> from the page's last git commit (see `lastModified`
+ * in lib/collections.ts) and nothing else. `<priority>` and
  * `<changefreq>` used to be here; Google has said for years that it ignores
  * both, and they cost a line each to keep honest. A real modification date is
  * the one hint that still changes crawl behaviour.

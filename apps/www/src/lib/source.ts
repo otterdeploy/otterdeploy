@@ -9,9 +9,9 @@ import {
   TerminalIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { docs } from "collections/server";
 import { loader } from "fumadocs-core/source";
 
+import { docs } from "./collections";
 import { openapi } from "./openapi";
 import { OPENAPI_PAGE_OPTIONS } from "./openapi-pages";
 import { docsRoute } from "./shared";

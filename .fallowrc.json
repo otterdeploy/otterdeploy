@@ -12,6 +12,9 @@
     "apps/server/src/health-agent.ts",
     // TanStack Start server entry.
     "apps/www/src/start.ts",
+    // Docs pages, imported by the glob fumadocs-mdx compiles from `defineDocs`
+    // in apps/www/src/lib/collections.ts.
+    "apps/www/content/docs/**/*.mdx",
     // The live-log table preview harness. A SECOND Vite HTML entry
     // (apps/web/preview.html), which is not `apps/web`'s package.json main and
     // so is invisible to the static graph — the same reason build-one.ts and
@@ -42,14 +45,11 @@
     // forbidden and reporting its self-similarity cannot guide a refactor.
     "apps/web/src/route-tree.gen.ts"
   ],
-  // `collections/*` is the virtual module fumadocs-mdx generates at postinstall
-  // for apps/www; it has no package.json entry to resolve against.
-  //
   // `maxmind` and `ssh2-sftp-client` are optional deps reached only through
   // runtime-resolved dynamic imports (edge-logs/geo.ts builds the module name
   // as a variable; db/storage.ts lazy-imports the sftp backend), so the static
   // graph can never see them. Both package.jsons carry a note explaining why.
-  "ignoreDependencies": ["collections", "maxmind", "ssh2-sftp-client"],
+  "ignoreDependencies": ["maxmind", "ssh2-sftp-client"],
   "workspaces": {
     "packages": ["apps/*", "packages/*"]
   },

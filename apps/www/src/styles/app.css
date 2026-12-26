@@ -474,14 +474,16 @@ html > body[data-scroll-locked] {
 }
 
 /* Full-width, edge-to-edge rows: drop the viewport's own inline padding so the
-   row dividers reach both edges. */
-#nd-sidebar [data-radix-scroll-area-viewport] {
+   row dividers reach both edges. `[data-id$="-viewport"]` is Base UI's scroll
+   viewport; its first child holds the top-level rows, and each folder is a
+   `div` among them. */
+#nd-sidebar [data-id$="-viewport"] {
   padding-inline: 0 !important;
   padding-top: 0 !important;
 }
 
-#nd-sidebar [data-radix-scroll-area-viewport] > div > a,
-#nd-sidebar [data-radix-scroll-area-viewport] > div > button {
+#nd-sidebar [data-id$="-viewport"] > div > a,
+#nd-sidebar [data-id$="-viewport"] > div > button {
   width: 100%;
   gap: 0.75rem;
   border-radius: 0;
@@ -492,8 +494,8 @@ html > body[data-scroll-locked] {
   letter-spacing: -0.005em;
 }
 
-#nd-sidebar [data-radix-scroll-area-viewport] > div > a > svg:first-child,
-#nd-sidebar [data-radix-scroll-area-viewport] > div > button > svg:first-child {
+#nd-sidebar [data-id$="-viewport"] > div > a > svg:first-child,
+#nd-sidebar [data-id$="-viewport"] > div > button > svg:first-child {
   width: 1rem;
   height: 1rem;
   color: var(--muted-foreground);
@@ -509,24 +511,24 @@ html > body[data-scroll-locked] {
 #nd-sidebar a[data-active="true"] svg {
   color: var(--foreground);
 }
-#nd-sidebar [data-radix-scroll-area-viewport] > div > a[data-active="false"]:hover,
-#nd-sidebar [data-radix-scroll-area-viewport] > div > button:hover {
+#nd-sidebar [data-id$="-viewport"] > div > a[data-active="false"]:hover,
+#nd-sidebar [data-id$="-viewport"] > div > button:hover {
   background-color: color-mix(in oklab, var(--foreground) 4%, transparent);
 }
 
-#nd-sidebar [data-radix-scroll-area-viewport] > div > button > svg:last-child {
+#nd-sidebar [data-id$="-viewport"] > div > button > svg:last-child {
   margin-inline-start: auto;
 }
 
 /* Nested sub-pages: indented, quieter, no divider of their own. */
-#nd-sidebar [data-radix-scroll-area-viewport] [data-state] a {
+#nd-sidebar [data-id$="-viewport"] > div > div a {
   padding-block: 0.4rem;
   padding-inline-start: 2.9rem;
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--muted-foreground);
 }
-#nd-sidebar [data-radix-scroll-area-viewport] [data-state] a[data-active="true"] {
+#nd-sidebar [data-id$="-viewport"] > div > div a[data-active="true"] {
   font-weight: 500;
   color: var(--foreground);
   background-color: color-mix(in oklab, var(--foreground) 6%, transparent);

@@ -3,13 +3,13 @@ import type { OpenAPIV3_2 } from "fumadocs-openapi";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import mdx from "fumadocs-mdx/vite";
+import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { createOpenAPI } from "fumadocs-openapi/server";
 import { nitro } from "nitro/vite";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 // oxlint-disable-next-line vite-plus/prefer-vite-plus-imports -- plugin types share Vite's ConfigEnv, while Vite+'s duplicate type graph does not
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 
 import { captureOpenAPISpec, resolveOpenAPISpecEnvironment } from "./src/lib/openapi-loader";
 import { OPENAPI_PAGE_OPTIONS } from "./src/lib/openapi-pages";
@@ -112,6 +112,52 @@ async function docsOpenAPISpec(environment: "development" | "production", mode: 
   }
 }
 
+const WASM_EXTERNAL_PREFIX = "www-wasm:";
+
+/**
+ * Hands `.wasm` imports from the SSR environment to Nitro's.
+ *
+ * Fumadocs highlights code with WebAssembly, and Workers only run modules that
+ * are deployed as separate `.wasm` files. Nitro bundles those, but this version
+ * does so only for its own environment, not for the SSR build it consumes
+ * (fixed upstream in https://github.com/nitrojs/nitro/pull/5347; drop these
+ * plugins once `nitro` is newer than 3.0.261221-rc).
+ */
+function ssrWasm(): Plugin[] {
+  return [
+    {
+      name: "www:ssr-wasm-external",
+      apply: "build",
+      applyToEnvironment: (environment) => environment.name === "ssr",
+      resolveId: {
+        order: "pre",
+        filter: { id: /^www-wasm:/ },
+        handler: (id) => ({ id, external: true }),
+      },
+      load: {
+        order: "pre",
+        filter: { id: /\.wasm$/ },
+        handler(id) {
+          const source = JSON.stringify(WASM_EXTERNAL_PREFIX + id);
+          return `export { default } from ${source};`;
+        },
+      },
+    },
+    {
+      name: "www:ssr-wasm-resolve",
+      apply: "build",
+      applyToEnvironment: (environment) => environment.name === "nitro",
+      resolveId: {
+        order: "pre",
+        filter: { id: /^www-wasm:/ },
+        // `?module` asks for the compiled `WebAssembly.Module` a Worker import
+        // yields, which is what the highlighter expects, not an instance of it.
+        handler: (id) => ({ id: `${id.slice(WASM_EXTERNAL_PREFIX.length)}?module` }),
+      },
+    },
+  ];
+}
+
 export default defineConfig(async ({ command, mode }) => ({
   define: {
     __DOCS_VERSION__: JSON.stringify(docsVersion()),
@@ -126,7 +172,8 @@ export default defineConfig(async ({ command, mode }) => ({
     port: Number(process.env.PORT) || 3002,
   },
   plugins: [
-    mdx(),
+    fumadocsMdx(),
+    ssrWasm(),
     tailwindcss(),
     tanstackStart({
       // SSR every route at request time. Build-time prerender is off: the docs
@@ -154,10 +201,13 @@ export default defineConfig(async ({ command, mode }) => ({
     // missing) and 500s every SSR route.
     nitro({
       // `cloudflare-module`, not its std alias `cloudflare_workers`: nitro
-      // 3.0.260603-beta fails to resolve the alias at any compatibilityDate.
+      // betas failed to resolve the alias at any compatibilityDate.
       preset: "cloudflare-module",
       compatibilityDate: "2026-05-28",
       noExternals: true,
+      // The Cloudflare preset's own dev runner (Miniflare) fails to load Vite's
+      // module entry in this version, so `vite dev` keeps running on Node.
+      devServer: { runner: "node-worker" },
     }),
   ],
   resolve: {

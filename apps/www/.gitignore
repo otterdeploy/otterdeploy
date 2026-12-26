@@ -8,7 +8,7 @@ dist
 # deploy/config.json that points wrangler at .output/server/wrangler.json
 .wrangler
 
-# fumadocs generated source
+# written by fumadocs-mdx before v16; ignored so old checkouts stay clean
 .source
 
 # generated route tree
