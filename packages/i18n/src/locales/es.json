@@ -1798,6 +1798,8 @@
     "source": {
       "title": "Origen",
       "description": "Desde dónde se construye este servicio. Un push a su rama lo despliega.",
+      "descriptionManual": "Desde dónde se construye este servicio. Vinculado por URL pública, así que no hay webhook de push: se despliega cuando haces clic en Deploy.",
+      "descriptionUnknown": "Desde dónde se construye este servicio.",
       "installation": "Instalación",
       "installationHint": "Qué cuenta conectada es dueña del repositorio.",
       "repository": "Repositorio",
@@ -1900,6 +1902,9 @@
     "statusChecking": "Comprobando…",
     "configureDns": "Configurar DNS",
     "certSelfSigned": "Autofirmado",
+    "adding": "Añadiendo…",
+    "addingDomain": "Añadiendo {{domain}}",
+    "alreadyOnService": "Ya está en este servicio",
     "certSelfSignedGeneratedHint": "Las direcciones generadas se sirven con un certificado autofirmado, por lo que los navegadores avisan antes de abrirlas. Un dominio propio que apunte a este servidor obtiene automáticamente un certificado de confianza de Let's Encrypt.",
     "visitSelfSigned": "Abrir {{url}}. Certificado autofirmado: el navegador mostrará una advertencia primero.",
     "globeLabel": "{{domain}}: {{state}}. Ver detalles",

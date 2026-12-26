@@ -1798,6 +1798,8 @@
     "source": {
       "title": "Quelle",
       "description": "Woraus dieser Service gebaut wird. Ein Push auf seinen Branch deployt ihn.",
+      "descriptionManual": "Woraus dieser Service gebaut wird. Per öffentlicher URL gebunden, also ohne Push-Webhook: Er wird deployt, wenn du auf Deploy klickst.",
+      "descriptionUnknown": "Woraus dieser Service gebaut wird.",
       "installation": "Installation",
       "installationHint": "Welches verbundene Konto das Repository besitzt.",
       "repository": "Repository",
@@ -1900,6 +1902,9 @@
     "statusChecking": "Prüfe…",
     "configureDns": "DNS konfigurieren",
     "certSelfSigned": "Selbstsigniert",
+    "adding": "Wird hinzugefügt…",
+    "addingDomain": "{{domain}} wird hinzugefügt",
+    "alreadyOnService": "Bereits bei diesem Service",
     "certSelfSignedGeneratedHint": "Generierte Adressen werden mit einem selbstsignierten Zertifikat ausgeliefert, daher warnen Browser vor dem Öffnen. Eine eigene Domain, die auf diesen Server zeigt, erhält automatisch ein vertrauenswürdiges Let's-Encrypt-Zertifikat.",
     "visitSelfSigned": "{{url}} öffnen. Selbstsigniertes Zertifikat: Der Browser warnt zuerst.",
     "globeLabel": "{{domain}}: {{state}}. Details anzeigen",
