@@ -122,43 +122,39 @@ export async function realtimeQuery(input: {
       .$withCache(false),
   ]);
 
-  const recent = recentRows.map(
-    (s): RealtimeRecentSession => ({
-      sessionId: s.id,
-      visitorId: s.visitorId,
-      startedAt: s.startedAt.toISOString(),
-      lastAt: s.lastAt.toISOString(),
-      pageviews: s.pageviews,
-      events: s.events,
-      entryPath: s.entryPath,
-      exitPath: s.exitPath,
-      referrerHost: s.referrerHost,
-      country: s.country,
-      browser: s.browser,
-      os: s.os,
-      device: s.device,
-      live: s.lastAt.getTime() > liveCutoffMs,
-    }),
-  );
+  const recent = recentRows.map((s): RealtimeRecentSession => ({
+    sessionId: s.id,
+    visitorId: s.visitorId,
+    startedAt: s.startedAt.toISOString(),
+    lastAt: s.lastAt.toISOString(),
+    pageviews: s.pageviews,
+    events: s.events,
+    entryPath: s.entryPath,
+    exitPath: s.exitPath,
+    referrerHost: s.referrerHost,
+    country: s.country,
+    browser: s.browser,
+    os: s.os,
+    device: s.device,
+    live: s.lastAt.getTime() > liveCutoffMs,
+  }));
 
   // The recent list is last_at-descending, so its live prefix IS the online
   // list — one query serves both, and the two views can never disagree.
   const online = recentRows
     .filter((s) => s.lastAt.getTime() > liveCutoffMs)
-    .map(
-      (s): RealtimeOnlineEntry => ({
-        visitorId: s.visitorId,
-        sessionId: s.id,
-        path: s.exitPath,
-        host: s.host,
-        country: s.country,
-        browser: s.browser,
-        os: s.os,
-        device: s.device,
-        firstSeenAt: s.startedAt.toISOString(),
-        lastSeenAt: s.lastAt.toISOString(),
-      }),
-    );
+    .map((s): RealtimeOnlineEntry => ({
+      visitorId: s.visitorId,
+      sessionId: s.id,
+      path: s.exitPath,
+      host: s.host,
+      country: s.country,
+      browser: s.browser,
+      os: s.os,
+      device: s.device,
+      firstSeenAt: s.startedAt.toISOString(),
+      lastSeenAt: s.lastAt.toISOString(),
+    }));
 
   return { liveVisitors, byPath, online, recent };
 }

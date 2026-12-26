@@ -101,19 +101,17 @@ export async function listSwarmNodes(input: {
     return Result.ok({
       swarm: true,
       runtime: "swarm",
-      nodes: nodes.map(
-        (n): SwarmNodeEntry => ({
-          id: n.ID ?? "",
-          hostname: n.Description?.Hostname ?? n.ID ?? "",
-          role: n.Spec?.Role === "manager" ? ("manager" as const) : ("worker" as const),
-          availability: n.Spec?.Availability ?? "active",
-          state: n.Status?.State ?? "unknown",
-          addr: nodeAddr(n.Status, n.ManagerStatus),
-          ...managerInfo(n.ManagerStatus),
-          engineVersion: engineVersionOf(n.Description),
-          serverId: serverIdByNodeId.get(n.ID ?? "") ?? null,
-        }),
-      ),
+      nodes: nodes.map((n): SwarmNodeEntry => ({
+        id: n.ID ?? "",
+        hostname: n.Description?.Hostname ?? n.ID ?? "",
+        role: n.Spec?.Role === "manager" ? ("manager" as const) : ("worker" as const),
+        availability: n.Spec?.Availability ?? "active",
+        state: n.Status?.State ?? "unknown",
+        addr: nodeAddr(n.Status, n.ManagerStatus),
+        ...managerInfo(n.ManagerStatus),
+        engineVersion: engineVersionOf(n.Description),
+        serverId: serverIdByNodeId.get(n.ID ?? "") ?? null,
+      })),
     });
   } finally {
     docker.destroy();
