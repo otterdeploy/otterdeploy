@@ -43,8 +43,10 @@ export function commandPhase(
   now: number,
 ): CommandPhase {
   if (!created) return "confirm";
-  if (row?.completedAt) return "connected";
+  // Revoked wins over completed: closing out a rotation stamps `completedAt`
+  // on the commands it revoked, and those never connected a server.
   if (row?.status === "revoked") return "revoked";
+  if (row?.completedAt) return "connected";
   if (row?.redeemedAt) return "installing";
   const expiresAt = epochMsFromIso(row?.expiresAt ?? created.expiresAt);
   if (row?.status === "expired" || (expiresAt !== null && now >= expiresAt)) return "expired";

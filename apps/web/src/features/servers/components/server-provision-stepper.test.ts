@@ -64,6 +64,17 @@ describe("computeStages", () => {
     expect(stages.every((s) => s.state === "done")).toBe(true);
   });
 
+  test("a step's own ✓ line is progress, not the outcome", () => {
+    const lines = [
+      "── connecting to h ──",
+      "✓ manager admits 10.0.0.2 on the swarm ports",
+      "── installing Docker ──",
+    ];
+    const stages = computeStages(lines, keyAuthRow({ provisionStatus: "provisioning" }));
+    expect(stages.every((s) => s.state === "done")).toBe(false);
+    expect(stateOf(stages, "docker")).toBe("active");
+  });
+
   test("a ✗ terminal line fails the active stage", () => {
     const lines = [
       "── connecting to h ──",
