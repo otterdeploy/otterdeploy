@@ -48,7 +48,9 @@ impl Upgrader {
         if !allowed_base(base_url) {
             return Err(format!("release URL {base_url} must be https://"));
         }
+        let tls = otterd_tls::https_client_config().map_err(|e| e.to_string())?;
         let client = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
             .timeout(Duration::from_secs(300))
             .build()
             .map_err(|e| e.to_string())?;

@@ -13,6 +13,7 @@ ed25519-dalek.workspace = true
 hex.workspace = true
 hmac.workspace = true
 otterd-proto.workspace = true
+otterd-tls.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
