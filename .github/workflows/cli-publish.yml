@@ -31,7 +31,13 @@ permissions:
   id-token: write # trusted publishing (OIDC) + provenance
 
 jobs:
+  verify:
+    permissions:
+      actions: read
+    uses: ./.github/workflows/release-check.yml
+
   publish:
+    needs: verify
     # Stable tags only. Nightly prerelease tags (v0.16.0-nightly.20260820,
     # cut daily by nightly.yml) must not spam npm with daily versions: nightly
     # INSTANCES keep their stable CLI, and call-time compatibility is what the
