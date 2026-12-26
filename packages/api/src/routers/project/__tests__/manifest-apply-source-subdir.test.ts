@@ -11,7 +11,6 @@
  */
 
 import type { JsonObject } from "@otterdeploy/shared/json";
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { describe, expect, it } from "vite-plus/test";
@@ -19,6 +18,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { CurrentState } from "../../../stack/manifest/diff";
 import type { ServiceManifest } from "../../../stack/manifest/schema";
 
+import { silentLog as noopLog } from "../../../__tests__/silent-log";
 import { diffManifest } from "../../../stack/manifest/diff";
 import { manifestSchema, type Manifest } from "../../../stack/manifest/schema";
 import { toUpdateRecordPatch } from "../../service/inputs";
@@ -83,17 +83,6 @@ const PROJECT_ID = idSchema.project.parse("prj_1");
 const ORGANIZATION_ID = idSchema.organization.parse("org_1");
 const RESOURCE_ID = idSchema.resource.parse("res_1");
 const GIT_REPO_ID = idSchema.gitRepo.parse("gitr_1");
-
-// Complete no-op logger: the builders under test thread `log` but never call
-// it, so an inert full implementation is the honest fixture.
-const noopLog: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 const updateArgs = (spec: ServiceManifest) => ({
   projectId: PROJECT_ID,

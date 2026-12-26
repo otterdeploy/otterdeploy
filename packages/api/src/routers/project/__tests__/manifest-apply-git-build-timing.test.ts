@@ -6,13 +6,14 @@
  * diffed as a no-op on every later apply: "not deployed" until someone clicked
  * Deploy. The build is now enqueued by the create itself.
  */
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { Result } from "better-result";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ApplyContext } from "../manifest-apply-phases";
+
+import { silentLog as log } from "../../../__tests__/silent-log";
 
 const enqueueGitBuild = vi.hoisted(() => vi.fn());
 
@@ -25,15 +26,6 @@ vi.mock("../manifest-apply-services", () => ({
 
 const { manifestSchema } = await import("../../../stack/manifest/schema");
 const { runServiceCreates } = await import("../manifest-apply-phases-services");
-
-const log: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 function context(): ApplyContext {
   return {

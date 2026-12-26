@@ -49,8 +49,9 @@ class MemorySocket extends EventTarget {
   constructor(private readonly deliver: (data: string | ArrayBufferView) => void) {
     super();
   }
-  send(data: string | ArrayBufferLike | ArrayBufferView): void {
+  send(data: string | ArrayBufferLike | ArrayBufferView | Blob): void {
     if (this.readyState !== 1) return;
+    if (data instanceof Blob) throw new Error("the RPC client never sends a Blob");
     this.deliver(
       typeof data === "string" || ArrayBuffer.isView(data) ? data : new Uint8Array(data),
     );
