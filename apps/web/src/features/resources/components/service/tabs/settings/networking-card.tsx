@@ -24,6 +24,7 @@ import { PlusSignIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useLoaderData } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 
 import { SettingsCard } from "@/features/resources/components/_shared/settings-card";
 import { Button } from "@/shared/components/ui/button";
@@ -79,6 +80,7 @@ export function ServiceNetworkingCard({
       <DomainList
         loading={domains.isLoading}
         rows={rows}
+        addingDomain={add.domain}
         noHttpPort={noHttpPort}
         unpublished={unpublished}
         republish={republish}
@@ -93,6 +95,7 @@ export function ServiceNetworkingCard({
           input={input}
           ports={ports}
           adding={add.pending}
+          existing={rows.map((d) => d.domain)}
           onSubmit={add.run}
           onCancel={() => setAdding(false)}
         />
@@ -144,6 +147,7 @@ function useBaseDomainStatus(): BaseDomainStatus | undefined {
 function DomainList({
   loading,
   rows,
+  addingDomain,
   noHttpPort,
   unpublished,
   republish,
@@ -154,6 +158,8 @@ function DomainList({
 }: {
   loading: boolean;
   rows: DomainView[];
+  /** A host whose add is still in flight, listed ahead of the server's row. */
+  addingDomain: string | null;
   noHttpPort: boolean;
   unpublished: boolean;
   republish: { run: () => void; pending: boolean };
@@ -169,7 +175,11 @@ function DomainList({
       </div>
     );
   }
-  if (rows.length === 0) {
+  const pendingRow =
+    addingDomain && !rows.some((d) => d.domain === addingDomain) ? (
+      <PendingDomainRow domain={addingDomain} />
+    ) : null;
+  if (rows.length === 0 && !pendingRow) {
     return (
       <div className="px-4 py-7 text-center text-[12.5px] text-muted-foreground">
         {noHttpPort
@@ -204,6 +214,28 @@ function DomainList({
           multiple={rows.length > 1}
         />
       ))}
+      {pendingRow}
+    </div>
+  );
+}
+
+/**
+ * A host the operator just added, before the server answers (it checks the
+ * name's DNS first, which can take seconds). Listed straight away, so the
+ * card never looks as if nothing happened. Exported for the tests.
+ */
+export function PendingDomainRow({ domain }: { domain: string }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="flex items-center gap-2 px-3 py-2.5 text-[12.5px]"
+      aria-busy="true"
+      aria-label={t("domains.addingDomain", { domain })}
+    >
+      <span className="min-w-0 truncate font-mono text-foreground">{domain}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+        <Spinner className="size-3" /> {t("domains.adding")}
+      </span>
     </div>
   );
 }

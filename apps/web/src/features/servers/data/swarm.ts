@@ -8,6 +8,8 @@ import { useLiveQuery } from "@tanstack/react-db";
 import { persistence } from "@/shared/db/sqlite-persistence";
 import { orpc, queryClient } from "@/shared/server/orpc";
 
+import { type DeployRuntime, deployRuntime } from "./runtime";
+
 /**
  * Live swarm topology (server.swarmNodes), manager reachability, leadership
  * and per-node role feed the "Managers & quorum" card, the leader marker in
@@ -66,4 +68,10 @@ export function refetchSwarmNodes(): void {
 export function useIsSwarm(): boolean | null {
   const { data = [] } = useLiveQuery(() => swarmNodesCollection);
   return data[0]?.swarm ?? null;
+}
+
+/** The runtime this install deploys with, `null` until the first read. */
+export function useDeployRuntime(): DeployRuntime | null {
+  const { data = [] } = useLiveQuery(() => swarmNodesCollection);
+  return deployRuntime(data[0]);
 }

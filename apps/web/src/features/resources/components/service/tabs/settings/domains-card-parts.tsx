@@ -34,6 +34,12 @@ export interface DomainView {
   dnsState: DnsState;
   dnsCheckedAt: string | null;
   usesAcme: boolean;
+  /** False for names no public CA will sign (generated sslip.io / .localhost
+   *  hosts): their self-signed certificate is permanent, not a DNS problem. */
+  publicCertEligible: boolean;
+  /** Which certificate the edge serves. An uploaded one (`custom`) leaves
+   *  `usesAcme` false, so that flag alone would call it self-signed. */
+  certSource: "acme" | "internal" | "custom";
   /** TLS lifecycle, promoted from Caddy's own ACME log events
    *  (packages/api/src/edge-logs/cert-promote.ts). */
   certState: CertState;

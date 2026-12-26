@@ -6,8 +6,14 @@
  * its own conditional wording (db vs service, public vs internal).
  */
 
-import type { ServiceKind } from "@/features/projects/data/service-kinds";
+import type { TFunction } from "i18next";
 
+import { useTranslation } from "react-i18next";
+
+import type { ServiceKind } from "@/features/projects/data/service-kinds";
+import type { DeployRuntime } from "@/features/servers/data/runtime";
+
+import { runtimeNoteKey } from "@/features/servers/data/runtime";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { copyToClipboard } from "@/shared/lib/clipboard";
@@ -39,14 +45,31 @@ export function SectionLabel({ children }: { children: React.ReactNode }) {
 /** How the Access row reads. Its own helper because a database is "exposed"
  *  while a service is only public through named hostnames, and naming the
  *  three outcomes beats a nested ternary in the middle of the card. */
-function accessValue(model: ReviewModel): string {
+function accessValue(model: ReviewModel, t: TFunction): string {
   if (!model.isPublic) return "Internal only";
   if (model.isDb) return "Public (exposed)";
-  return `Public: ${model.serviceDomains.join(", ")}`;
+  const hosts = model.serviceDomains.map((d) =>
+    d === model.selfSignedHost ? t("domains.hostSelfSigned", { host: d }) : d,
+  );
+  return `Public: ${hosts.join(", ")}`;
+}
+
+/** Says what "(self-signed)" on the Access row means and what to do about it.
+ *  Rendered only when the service will publish at a generated host no public
+ *  CA signs. The old wizard promised Let's Encrypt for that host instead. */
+export function TlsNote({ model }: { model: ReviewModel }) {
+  const { t } = useTranslation();
+  if (!model.selfSignedHost) return null;
+  return (
+    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+      {t("domains.selfSignedNote", { host: model.selfSignedHost })}
+    </p>
+  );
 }
 
 /** Everything that will be staged, as rows. */
 export function ReviewSummaryCard({ kind, model }: { kind: ServiceKind; model: ReviewModel }) {
+  const { t } = useTranslation();
   const { name, version, cpu, mem, isDb, isPg, replicas, extensions } = model;
   return (
     <Card className="gap-0 overflow-hidden rounded-md p-0">
@@ -67,32 +90,35 @@ export function ReviewSummaryCard({ kind, model }: { kind: ServiceKind; model: R
         <ReviewRow label="Extensions" value={model.extensionLabels} />
       )}
       {!isDb && <ReviewRow label="Replicas" value={`${replicas}`} />}
-      <ReviewRow label="Access" value={accessValue(model)} />
+      <ReviewRow label="Access" value={accessValue(model, t)} />
       <ReviewRow label="Network" value={`${name}.internal`} last />
     </Card>
   );
 }
 
-/** The work `apply` will do, in one sentence. Registry pulls don't build or
- *  push anything (the exact ref from the Image step is pulled and run) so
- *  the wording (and the rough timing) differ per kind. */
-export function ApplyNote({ kind, model }: { kind: ServiceKind; model: ReviewModel }) {
+/** The work `apply` will do. Registry pulls don't build or push anything (the
+ *  exact ref from the Image step is pulled and run) so the wording (and the
+ *  rough timing) differ per kind. The second sentence names the runtime this
+ *  install actually deploys with. */
+export function ApplyNote({
+  kind,
+  model,
+  runtime,
+}: {
+  kind: Pick<ServiceKind, "id">;
+  model: Pick<ReviewModel, "isDb" | "replicas">;
+  runtime: DeployRuntime | null;
+}) {
+  const { t } = useTranslation();
   const { isDb, replicas } = model;
-  const plural = replicas > 1 ? "s" : "";
-  const deployPhrase = `deploy ${replicas} replica${plural} via Docker Swarm`;
-  const work = isDb
-    ? "pull the image, provision a volume, and start the database"
-    : kind.id === "docker"
-      ? `pull the image and ${deployPhrase}`
-      : `build the image from source and ${deployPhrase}`;
-  const seconds = isDb || kind.id === "docker" ? "45" : "90";
+  const work = isDb ? "database" : kind.id === "docker" ? "image" : "build";
+  const note = isDb ? null : runtimeNoteKey(replicas, runtime);
   return (
     <Card className="mt-3.5 gap-0 rounded-md bg-muted p-3">
       <div className="flex items-start gap-2">
         <I.bolt width={14} height={14} className="mt-0.5 shrink-0 text-muted-foreground" />
         <p className="text-xs leading-relaxed text-muted-foreground">
-          On apply, Otterdeploy will {work}, register internal DNS, and wire it onto the internal
-          network, usually about {seconds} seconds.
+          {t(`projects.applyNote.${work}`)} {note ? t(note, { count: replicas }) : null}
         </p>
       </div>
     </Card>

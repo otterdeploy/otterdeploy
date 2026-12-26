@@ -32,6 +32,7 @@ export type DomainStatusKind =
   | "dnsUnchecked"
   | "temporary"
   | "selfSigned"
+  | "customCert"
   | "proxied"
   | "live";
 
@@ -53,16 +54,18 @@ export type DomainStatusInput = Pick<
   | "status"
   | "dnsState"
   | "dnsCheckedAt"
-  | "usesAcme"
+  | "publicCertEligible"
+  | "certSource"
   | "certState"
   | "ownershipVerified"
   | "edgeState"
 >;
 
-/** A name no public CA will ever issue for. Mirrors `canHoldPublicCert` in
+/** A name no public CA will ever issue for (generated sslip.io and
+ *  `.localhost` hosts). The server decides: `canHoldPublicCert` in
  *  packages/api/src/routers/service/domain-rules.ts. */
-function isTemporaryHost(domain: string): boolean {
-  return domain.endsWith(".sslip.io") || domain.endsWith(".localhost");
+function isTemporaryHost(d: DomainStatusInput): boolean {
+  return !d.publicCertEligible;
 }
 
 const status = (
@@ -89,12 +92,13 @@ function gateStatus(d: DomainStatusInput): DomainStatus | null {
  *  change, the CA refusing the certificate, DNS measured elsewhere. */
 function problemStatus(d: DomainStatusInput): DomainStatus | null {
   if (d.edgeState === "failed") return status("edgeFailed", "error", "edgeLogs");
-  if (d.usesAcme && d.certState === "failed") return status("certFailed", "error", "recheck");
+  if (d.certSource === "acme" && d.certState === "failed")
+    return status("certFailed", "error", "recheck");
   // A measured miss. Generated hosts only count once DNS was actually checked:
   // sslip/localhost names resolve by construction and never carry one.
   const measuredMiss =
     d.dnsState === "unpointed" && (d.source === "custom" || d.dnsCheckedAt != null);
-  if (measuredMiss && !isTemporaryHost(d.domain)) {
+  if (measuredMiss && !isTemporaryHost(d)) {
     return status("notPointed", "attention", "recheck", true);
   }
   return null;
@@ -103,24 +107,31 @@ function problemStatus(d: DomainStatusInput): DomainStatus | null {
 /** Work in flight: resolves on its own, so it offers no action. */
 function inFlightStatus(d: DomainStatusInput): DomainStatus | null {
   if (d.edgeState === "pending") return status("edgeApplying", "progress");
-  if (d.usesAcme && d.certState === "obtaining") return status("certIssuing", "progress");
+  if (d.certSource === "acme" && d.certState === "obtaining")
+    return status("certIssuing", "progress");
   return null;
 }
 
 function generatedStatus(d: DomainStatusInput, baseDomainStatus?: BaseDomainStatus): DomainStatus {
-  if (isTemporaryHost(d.domain)) return status("temporary", "neutral");
+  if (d.certSource === "custom") return status("customCert", "ok");
+  if (isTemporaryHost(d)) return status("temporary", "neutral");
   if (d.dnsCheckedAt == null && baseDomainStatus === "pending") {
     return status("baseDomainPending", "attention");
   }
-  return status(d.dnsState === "proxied" ? "proxied" : "live", "ok");
+  if (d.dnsState === "proxied") return status("proxied", "ok");
+  if (d.certSource === "internal") return status("selfSigned", "attention", "recheck");
+  return status("live", "ok");
 }
 
 function customStatus(d: DomainStatusInput): DomainStatus {
+  // An uploaded certificate is the operator's own, behind Cloudflare or not.
+  const reachable = d.dnsState === "pointed" || d.dnsState === "proxied";
+  if (d.certSource === "custom" && reachable) return status("customCert", "ok");
   if (d.dnsState === "proxied") return status("proxied", "ok");
   if (d.dnsState !== "pointed") return status("dnsUnchecked", "neutral", "recheck");
   // Pointed but the proxy serves a self-signed certificate: every visitor gets
   // a browser warning, so it is not "live" in any sense they would recognise.
-  if (!d.usesAcme) return status("selfSigned", "attention", "recheck");
+  if (d.certSource === "internal") return status("selfSigned", "attention", "recheck");
   return status("live", "ok");
 }
 
@@ -149,6 +160,7 @@ export type DomainFactValue =
   | "issuing"
   | "failed"
   | "selfSigned"
+  | "uploaded"
   | "cfEdge"
   | "waitsForDns"
   | "notServed"
@@ -172,7 +184,7 @@ const fact = (key: DomainFactKey, tone: DomainTone, value: DomainFactValue): Dom
 });
 
 function dnsFact(d: DomainStatusInput): DomainFact {
-  if (isTemporaryHost(d.domain)) return fact("dns", "ok", "byDesign");
+  if (isTemporaryHost(d)) return fact("dns", "ok", "byDesign");
   if (d.dnsState === "pointed") return fact("dns", "ok", "pointsHere");
   if (d.dnsState === "proxied") return fact("dns", "ok", "proxiedCf");
   if (d.dnsState === "unpointed") return fact("dns", "attention", "notPointed");
@@ -181,8 +193,9 @@ function dnsFact(d: DomainStatusInput): DomainFact {
 
 function certificateFact(d: DomainStatusInput): DomainFact {
   if (d.status !== "live") return fact("certificate", "off", "notServed");
-  if (isTemporaryHost(d.domain)) return fact("certificate", "attention", "selfSigned");
-  if (!d.usesAcme) {
+  if (d.certSource === "custom") return fact("certificate", "ok", "uploaded");
+  if (isTemporaryHost(d)) return fact("certificate", "attention", "selfSigned");
+  if (d.certSource === "internal") {
     return d.dnsState === "proxied"
       ? fact("certificate", "neutral", "cfEdge")
       : fact("certificate", "attention", "selfSigned");

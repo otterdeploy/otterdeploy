@@ -19,7 +19,9 @@ import type { OrganizationId, ServerId } from "@otterdeploy/shared/id";
 import { Docker } from "@otterdeploy/docker";
 import { Result } from "better-result";
 
-import { isSwarmRuntime } from "../../runtime";
+import type { RuntimeKind } from "../../runtime";
+
+import { deployRuntime, isSwarmRuntime } from "../../runtime";
 import { SwarmNodeListError } from "./errors";
 import { matchSwarmNode, type NodeRole } from "./node-match";
 import { listServersByOrg } from "./queries";
@@ -43,6 +45,7 @@ export interface SwarmNodeEntry {
 
 export interface SwarmNodesView {
   swarm: boolean;
+  runtime: RuntimeKind;
   nodes: SwarmNodeEntry[];
 }
 
@@ -72,7 +75,7 @@ export async function listSwarmNodes(input: {
   organizationId: OrganizationId;
 }): Promise<Result<SwarmNodesView, SwarmNodeListError>> {
   if (!isSwarmRuntime()) {
-    return Result.ok({ swarm: false, nodes: [] });
+    return Result.ok({ swarm: false, runtime: deployRuntime(), nodes: [] });
   }
 
   const servers = await listServersByOrg(input.organizationId);
@@ -97,6 +100,7 @@ export async function listSwarmNodes(input: {
 
     return Result.ok({
       swarm: true,
+      runtime: "swarm",
       nodes: nodes.map(
         (n): SwarmNodeEntry => ({
           id: n.ID ?? "",
