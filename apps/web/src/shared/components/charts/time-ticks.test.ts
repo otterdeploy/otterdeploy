@@ -1,7 +1,7 @@
 /**
  * The tick step is chosen first and the label follows from it.
  *
- * The live tour found two axes repeating themselves: the
+ * Two axes used to repeat themselves: the
  * Analytics visitors chart read `Oct 1 · Oct 2 · Oct 2 · Oct 3 · Oct 3` and
  * the Edge histogram `04:32 · 04:33 · 04:33 · 04:34 · 04:34`. Both came from
  * ticks finer than their labels. These tests hold the property that rules

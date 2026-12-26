@@ -2,7 +2,7 @@
  * A scanner probe answered by a single-page app's index page is
  * not a leaked file.
  *
- * The live tour's Edge page tagged `/.env`, `/.git/config` and `/config.json`
+ * The Edge page tagged `/.env`, `/.git/config` and `/config.json`
  * SECRET-FILE / CONFIG-FILE with status 200: every one was the SPA's
  * `index.html` fallback, the same 781 bytes the host served for `/`. The access
  * log does not record a content type, but it does record the size, and the

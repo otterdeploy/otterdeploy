@@ -1,7 +1,7 @@
 /**
  * A count axis ticks on whole numbers.
  *
- * The live tour found the Analytics visitors chart labelled
+ * The Analytics visitors chart used to be labelled
  * `0 · 0.2 · 0.4 · 0.6 · 0.8 · 1` over an empty week: fractions of a person.
  */
 import { describe, expect, it } from "vite-plus/test";
