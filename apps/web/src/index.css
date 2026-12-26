@@ -409,7 +409,10 @@
    default `.react-flow { ... }` on specificity. */
 .react-flow.react-flow {
   --xy-background-color-default: var(--background);
-  --xy-background-pattern-color-default: var(--muted-foreground);
+  /* One value for both themes: the library's own differ in dark. */
+  --xy-background-pattern-dots-color-default: #91919a;
+  --xy-selection-background-color-default: rgb(0 89 220 / 8%);
+  --xy-selection-border-default: 1px dotted rgb(0 89 220 / 80%);
 
   --xy-node-background-color-default: var(--card);
   --xy-node-color-default: var(--card-foreground);
