@@ -1,6 +1,8 @@
 import { matchError } from "better-result";
 
+import { scopedProjectIds } from "../../authz/api-key-scope";
 import { orgScopedProcedure, requirePermission } from "../../index";
+import { resolvePlacementSeed } from "../../lib/placement-seed";
 import { streamProjectEvents, validateProjectEventsStream } from "./events-stream";
 import {
   createProject,
@@ -55,7 +57,11 @@ export const projectRouter = {
   }),
 
   list: orgScopedProcedure.project.list.handler(async ({ context }) => {
-    return listProjects({ organizationId: context.activeOrganizationId });
+    const projects = await listProjects({ organizationId: context.activeOrganizationId });
+    // A key minted for selected projects lists only those: the input
+    // names no project, so the result is what has to be confined.
+    const allowed = scopedProjectIds(context.apiKey);
+    return allowed ? projects.filter((p) => allowed.includes(p.id)) : projects;
   }),
 
   create: requirePermission({ project: ["create"] }).project.create.handler(
@@ -67,7 +73,13 @@ export const projectRouter = {
       });
       if (result.isErr()) {
         throw matchError(result.error, {
-          ProjectConflictError: () => errors.CONFLICT(),
+          ProjectConflictError: (e) =>
+            errors.CONFLICT({
+              message: e.message,
+              data: { slug: e.slug, suggestedSlug: e.suggestedSlug },
+            }),
+          ProjectEnvironmentUnavailableError: (e) =>
+            errors.ENVIRONMENT_UNAVAILABLE({ message: e.message }),
         });
       }
       context.log.set({ target: { type: "project", id: result.value.id } });
@@ -78,6 +90,16 @@ export const projectRouter = {
   update: requirePermission({ project: ["update"] }).project.update.handler(
     async ({ input, context, errors }) => {
       context.log.set({ target: { type: "project", id: input.id } });
+      // A build server runs this project's builds, so it must be one of the
+      // caller's own organization. An id that is not a server, is another
+      // organization's, or does not exist all fail the same way.
+      const buildServer = await resolvePlacementSeed({
+        serverId: input.buildServerId,
+        organizationId: context.activeOrganizationId,
+      });
+      if (buildServer.isErr()) {
+        throw errors.NOT_FOUND({ message: "That server no longer exists." });
+      }
       const result = await updateProject({
         ...input,
         organizationId: context.activeOrganizationId,
@@ -85,19 +107,24 @@ export const projectRouter = {
       if (result.isErr()) {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
-          ProjectConflictError: () => errors.CONFLICT(),
+          ProjectConflictError: (e) =>
+            errors.CONFLICT({
+              message: e.message,
+              data: { slug: e.slug, suggestedSlug: e.suggestedSlug },
+            }),
         });
       }
       return result.value;
     },
   ),
 
-  delete: requirePermission({ project: ["delete"] }).project.delete.handler(
+  delete: requirePermission({ project: ["delete"], service: ["delete"] }).project.delete.handler(
     async ({ input, context, errors }) => {
       context.log.set({ target: { type: "project", id: input.id } });
       const result = await deleteProject(
         {
           id: input.id,
+          deleteContents: input.deleteContents,
           organizationId: context.activeOrganizationId,
         },
         context.log,
@@ -105,6 +132,11 @@ export const projectRouter = {
       if (result.isErr()) {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
+          ProjectResourceDeleteError: (e) =>
+            errors.RESOURCE_DELETE_FAILED({
+              message: e.message,
+              data: { resourceName: e.resourceName },
+            }),
           ProjectHasServicesError: (e) =>
             errors.CONFLICT({ data: { serviceCount: e.serviceCount } }),
         });
@@ -204,32 +236,34 @@ export const projectRouter = {
   envVar: envVarRouter,
 
   events: {
-    stream: orgScopedProcedure.project.events.stream.handler(async ({ input, context, errors }) => {
-      context.log.set({ target: { type: "project", id: input.projectId } });
-      const pre = await validateProjectEventsStream({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-      });
-      if (pre.isErr()) {
-        throw matchError(pre.error, {
-          ProjectNotFoundError: () => errors.NOT_FOUND(),
-          PostgresResourceNotFoundError: () => errors.NOT_FOUND(),
+    stream: orgScopedProcedure.project.events.stream.handler(
+      async ({ input, context, errors, signal }) => {
+        context.log.set({ target: { type: "project", id: input.projectId } });
+        const pre = await validateProjectEventsStream({
+          projectId: input.projectId,
+          organizationId: context.activeOrganizationId,
         });
-      }
-      const stream = streamProjectEvents({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-      });
-      // Kinds added after #95 ride only the collection stream. Clients of
-      // THIS legacy endpoint were compiled against a contract without them,
-      // and an unknown discriminant fails their zod parse mid-stream.
-      return (async function* () {
-        for await (const event of stream) {
-          if (event.kind === "manifest" || event.kind === "previews") continue;
-          yield event;
+        if (pre.isErr()) {
+          throw matchError(pre.error, {
+            ProjectNotFoundError: () => errors.NOT_FOUND(),
+            PostgresResourceNotFoundError: () => errors.NOT_FOUND(),
+          });
         }
-      })();
-    }),
+        const stream = streamProjectEvents(
+          { projectId: input.projectId, organizationId: context.activeOrganizationId },
+          { signal, createUnavailableError: () => errors.LIVE_UPDATES_UNAVAILABLE() },
+        );
+        // Kinds added after #95 ride only the collection stream. Clients of
+        // THIS legacy endpoint were compiled against a contract without them,
+        // and an unknown discriminant fails their zod parse mid-stream.
+        return (async function* () {
+          for await (const event of stream) {
+            if (event.kind === "manifest" || event.kind === "previews") continue;
+            yield event;
+          }
+        })();
+      },
+    ),
   },
 
   stack: stackRouter,

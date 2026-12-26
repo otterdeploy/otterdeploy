@@ -1,5 +1,10 @@
+import type { OrganizationId } from "@otterdeploy/shared/id";
+
+import { ORPCError } from "@orpc/server";
 import { auth } from "@otterdeploy/auth";
 import { matchError, Result } from "better-result";
+
+import type { Context } from "../../context";
 
 import { orgScopedProcedure, requirePermission } from "../..";
 
@@ -55,6 +60,7 @@ function toInvitationView(i: {
   };
 }
 
+import { baseDomainRouter } from "./base-domain-router";
 import {
   autoConfigureBaseDomainViaCloudflare,
   getOrganizationSettings,
@@ -66,12 +72,30 @@ import {
 import { platformSettingsRouter } from "./platform-settings-router";
 
 // Every handler below derives the org it acts on from `context.activeOrganizationId`
-// (the caller's own session/API-key org), NEVER from `input.organizationId`.
-// The path/input still carries `organizationId` (REST needs it in the URL,
-// and the contract types it as required) but it is intentionally unused for
-// authorization or data access, trusting it let one org's owner/admin
-// read or mutate ANY other org's base domain, Cloudflare config, or member
-// list just by editing the id in the request. See od-5j8.8.
+// (the caller's own session/API-key org), NEVER from `input.organizationId`:
+// trusting it let one org's owner/admin read or mutate ANY other org's base
+// domain, Cloudflare config, or member list just by editing the id in the
+// request (od-5j8.8). The path/input still carries `organizationId` (REST
+// needs it in the URL) and it is not ignored: the org-scoped middleware
+// refuses a request whose `organizationId` is not the active organization
+// (409 ORGANIZATION_SWITCHED), so a save sent from organization
+// A's settings page after another tab switched the session to B never writes
+// B's settings. See authz/acting-organization.ts.
+/** Member administration reads are a signed-in user's, never an API key's. */
+const SESSION_REQUIRED = "Listing members and invitations needs a signed-in user, not an API key.";
+
+/**
+ * Tags the request log with the organization, then refuses a caller with no
+ * signed-in user: better-auth lists for the user whose session the request
+ * headers carry, and an API key has none (the call used to crash into a 500).
+ */
+function requireSessionCaller(
+  context: Pick<Context, "session" | "log"> & { activeOrganizationId: OrganizationId },
+): void {
+  context.log.set({ target: { type: "organization", id: context.activeOrganizationId } });
+  if (!context.session) throw new ORPCError("FORBIDDEN", { message: SESSION_REQUIRED });
+}
+
 export const organizationRouter = {
   settings: orgScopedProcedure.organization.settings.handler(async ({ context }) => {
     context.log.set({
@@ -106,6 +130,7 @@ export const organizationRouter = {
       if (result.isErr()) throw result.error;
       context.log.set({
         verify: { ok: result.value.ok, reason: result.value.reason },
+        wildcard: { repair: result.value.wildcard },
       });
       return result.value;
     },
@@ -117,7 +142,10 @@ export const organizationRouter = {
       const result = await listZonesForToken(input.token);
       if (result.isErr()) {
         throw matchError(result.error, {
-          CloudflareConfigError: (err) => errors.INVALID_INPUT({ message: err.message }),
+          CloudflareConfigError: (err) =>
+            err.reason === "unreachable"
+              ? errors.CLOUDFLARE_UNREACHABLE({ message: err.message })
+              : errors.INVALID_INPUT({ message: err.message }),
         });
       }
       return result.value;
@@ -125,7 +153,7 @@ export const organizationRouter = {
   ),
 
   setCloudflareConfig: orgUpdateProcedure.organization.setCloudflareConfig.handler(
-    async ({ input, context }) => {
+    async ({ input, context, errors }) => {
       context.log.set({
         target: { type: "organization", id: context.activeOrganizationId },
         cloudflare: {
@@ -138,6 +166,13 @@ export const organizationRouter = {
         token: input.token,
         zoneId: input.zoneId,
       });
+      // A token Cloudflare rejects, or a save with no zone picked, is the
+      // caller's input: a 400 that says why, not an untyped 500.
+      if (result.isErr() && result.error._tag === "CloudflareConfigError") {
+        const { reason, message } = result.error;
+        if (reason === "unreachable") throw errors.CLOUDFLARE_UNREACHABLE({ message });
+        throw new ORPCError("BAD_REQUEST", { message });
+      }
       if (result.isErr()) throw result.error;
       return result.value;
     },
@@ -151,7 +186,10 @@ export const organizationRouter = {
       const result = await autoConfigureBaseDomainViaCloudflare(context.activeOrganizationId);
       if (result.isErr()) {
         throw matchError(result.error, {
-          CloudflareConfigError: (err) => errors.INVALID_INPUT({ message: err.message }),
+          CloudflareConfigError: (err) =>
+            err.reason === "unreachable"
+              ? errors.CLOUDFLARE_UNREACHABLE({ message: err.message })
+              : errors.INVALID_INPUT({ message: err.message }),
           OrganizationNotFoundError: (err) => err,
         });
       }
@@ -169,15 +207,17 @@ export const organizationRouter = {
   //     see ./platform-settings-router
   ...platformSettingsRouter,
 
+  // ─── Base-domain DNS check, change impact, Cloudflare zone:
+  //     see ./base-domain-router
+  ...baseDomainRouter,
+
   // ─── Members + invitations (better-auth org plugin) ───────────────
   // organizationId passed to auth.api.* below is always context.activeOrganizationId,
   // never input.organizationId: better-auth's own handlers additionally
   // re-derive/re-check the caller's membership in that org, but we don't
   // rely on that alone: this router's own scope guard must hold on its own.
   listMembers: orgScopedProcedure.organization.listMembers.handler(async ({ context }) => {
-    context.log.set({
-      target: { type: "organization", id: context.activeOrganizationId },
-    });
+    requireSessionCaller(context);
     const res = await Result.tryPromise({
       try: () =>
         auth.api.listMembers({
@@ -234,9 +274,7 @@ export const organizationRouter = {
   ),
 
   listInvitations: orgScopedProcedure.organization.listInvitations.handler(async ({ context }) => {
-    context.log.set({
-      target: { type: "organization", id: context.activeOrganizationId },
-    });
+    requireSessionCaller(context);
     const res = await Result.tryPromise({
       try: () =>
         auth.api.listInvitations({

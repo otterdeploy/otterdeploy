@@ -66,6 +66,16 @@ export const env = createEnv({
     TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
     TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
     TWILIO_FROM_NUMBER: z.string().min(1).optional(),
+    // Push: the Firebase service-account key file, its JSON as one value
+    // (Firebase console → Project settings → Service accounts → Generate new
+    // private key). Validated where it is used (packages/jobs delivery/fcm.ts),
+    // so a malformed value fails the push with a clear message instead of
+    // failing boot.
+    FCM_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
+    // DEPRECATED, never used to send: the legacy FCM server key. Google shut
+    // that API down from 2024-07-22, so a push configured only with this fails
+    // with a message pointing at FCM_SERVICE_ACCOUNT_JSON. Migrate by setting
+    // FCM_SERVICE_ACCOUNT_JSON and removing this.
     FCM_SERVER_KEY: z.string().min(1).optional(),
 
     // Caddy recommends a permissioned Unix socket whenever untrusted
@@ -74,6 +84,13 @@ export const env = createEnv({
     // bind-mounted data directory.
     CADDY_ADMIN_URL: z.url().default(`unix://${defaultCaddySocketPath}`),
     CADDY_ADMIN_BIND: z.string().min(1).default(`unix/${defaultCaddySocketPath}|0600`),
+
+    // Idle-socket timeout (ms) for the Docker clients that serve API requests
+    // (lists, inspects, stats: packages/api/src/lib/docker-client.ts). Unset
+    // means the product default there (30s). Streams and long operations
+    // (log follow, events, pulls, builds) use their own clients and are not
+    // bounded by this.
+    DOCKER_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
 
     // Public IP the swarm manager exposes — embedded in sslip.io fallback
     // domains (`<ip>.sslip.io`) so a fresh install resolves without the
@@ -291,11 +308,34 @@ export const env = createEnv({
     BUILDER_HELPER_IMAGE: z.string().min(1).default("otterdeploy-builder:latest"),
     BUILDER_HELPER_NETWORK: z.string().min(1).default("otterdeploy_default"),
 
+    // Tenant build isolation (od-48w). Builds run in a ROOTLESS buildkitd
+    // sandbox the builder provisions itself (apps/builder/src/build-sandbox.ts).
+    // BUILDKIT_HOST optionally points buildx's `remote` driver at an
+    // operator-managed BuildKit instead; empty (the default) = the sandbox.
+    BUILDKIT_HOST: z.string().default(""),
+    // Explicit single-operator opt-out: build on the unisolated host daemon.
+    // Off by default so a multi-tenant install cannot silently run untrusted
+    // RUN steps where an escape is host root. Only honoured when BUILDKIT_HOST
+    // is empty. Local dev (docker-compose.yml) sets it.
+    BUILDER_ALLOW_UNISOLATED: z
+      .union([z.boolean(), z.string()])
+      .transform((v) => v === true || v === "true" || v === "1")
+      .default(false),
+
     // Basic-auth creds for the Workbench BullMQ dashboard (/jobs on the
     // server). Both must be set for the dashboard to mount — it can
     // retry/remove jobs, so it never runs unauthenticated.
     WORKBENCH_USER: z.string().min(1).optional(),
     WORKBENCH_PASS: z.string().min(1).optional(),
+
+    // A GitHub personal access token (no scopes needed) the control plane uses
+    // for its PUBLIC-repo reads: the head-commit lookup and repo inspection.
+    // Without one those calls are anonymous, and GitHub gives an anonymous
+    // caller 60 requests an hour per IP. Everything that can be answered with
+    // git itself (ls-remote, a shallow clone) never touches the API; this only
+    // raises the ceiling for what is left (commit message/author, and the
+    // fallback when git cannot reach the repo). Sent to api.github.com only.
+    GITHUB_API_TOKEN: z.string().min(1).optional(),
 
     // Social sign-in (SSO). All optional — a provider is only registered when
     // BOTH its client id + secret are set, so leaving these unset is a clean
@@ -322,7 +362,15 @@ export const env = createEnv({
     // as a plain container on a per-project bridge network — single node, no
     // Swarm required. `swarm` is opt-in for scaling across nodes (replicas,
     // overlay networking). See docs/designs/runtime.md.
-    DEPLOY_RUNTIME: z.enum(["docker", "swarm"]).default("docker"),
+    DEPLOY_RUNTIME: z.enum(["docker", "swarm", "otterd"]).default("docker"),
+    // otterd runtime: where nodes dial the otterd control plane, as written
+    // into .env by the installer. Printed into the node enroll command.
+    OTTERD_CP_CONTROL_URL: z.string().startsWith("wss://").optional(),
+    // The otterd control plane's install-admin token. Also guards the
+    // migration admin API this server serves; unset ⇒ that API is off.
+    OTTERD_CP_ADMIN_TOKEN: z.string().min(32).optional(),
+    // The install edge serving install.sh and otterd releases.
+    OTTERDEPLOY_GET_ORIGIN: z.url().default("https://get.otterdeploy.com"),
 
     // ─── Platform self-updater (packages/api/src/routers/system) ────────────
     // The image tag the compose stack booted with — written into .env by the

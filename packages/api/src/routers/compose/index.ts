@@ -2,25 +2,26 @@
  * oRPC handlers for `type: compose` resources. Thin wrappers over the compose
  * service layer (parse / queries / deploy). See docs/designs/compose.md.
  */
-import { projectScopedProcedure, requirePermission } from "../..";
-import { removeResourceDir } from "../../lib/data-dir";
+import { projectScopedProcedure, requireInstallAdminPermission, requirePermission } from "../..";
+import { recordAuditChanges } from "../../audit/changes";
 import { parseCompose, summarizeCompose } from "../../stack/compose";
-import { removeComposeStack } from "../../swarm";
-import { removeComposeFromManifest, syncManifestComposeContent } from "../project/manifest";
+import { syncManifestComposeContent } from "../project/manifest";
+import { getProjectInOrg } from "../project/queries";
 import { enqueueComposeBuild, enqueueInlineComposeBuild } from "./build-trigger";
-import { cleanupOrphanedComposeVars } from "./cleanup-vars";
 import { createComposeResource } from "./create";
-import { deployCompose, removeComposeDomains } from "./deploy";
+import { deleteComposeStack } from "./delete-stack";
+import { deployCompose } from "./deploy";
 import { collectVarRefs, interpolate } from "./env";
 import {
   type ComposeRecord,
-  deleteComposeRecord,
-  getComposeRecord,
-  listComposeRecords,
+  getComposeRecordInOrg,
+  listComposeRecordsInOrg,
+  setDockerSocketGrant,
+  stackHostBindGrants,
   updateComposeContent,
 } from "./queries";
-import { removeStackServices } from "./reconcile";
-import { reclaimStackVolumes, stackVolumeNames } from "./volumes";
+import { composeVariablesRouter } from "./router-variables";
+import { listProjectEnvKeys } from "./stack-env";
 
 function toView(rec: ComposeRecord) {
   return {
@@ -31,12 +32,15 @@ function toView(rec: ComposeRecord) {
     stackName: rec.compose.stackName,
     services: rec.compose.services,
     exposed: rec.compose.exposed,
+    dockerSocketGranted: stackHostBindGrants(rec.compose).dockerSocket,
   };
 }
 
 export const composeRouter = {
+  ...composeVariablesRouter,
+
   // Stateless preview for the wizard: validate + summarize a pasted file.
-  parse: projectScopedProcedure.compose.parse.handler(async ({ input }) => {
+  parse: projectScopedProcedure.compose.parse.handler(async ({ input, context }) => {
     const parsed = parseCompose(input.content);
     if (parsed.isErr()) {
       return {
@@ -50,6 +54,18 @@ export const composeRouter = {
         warnings: [],
       };
     }
+    // Only the caller's own project answers which names it already uses: a
+    // foreign project id reads as a project with no variables.
+    const project = await getProjectInOrg({
+      projectId: input.projectId,
+      organizationId: context.activeOrganizationId,
+    });
+    const projectKeys = project?.environmentId
+      ? await listProjectEnvKeys({
+          projectId: input.projectId,
+          environmentId: project.environmentId,
+        })
+      : new Set<string>();
     return {
       valid: true,
       error: null,
@@ -58,7 +74,12 @@ export const composeRouter = {
       // Compose `name:`, else the first service: a sensible stack-name default.
       name: parsed.value.name ?? parsed.value.services[0]?.name ?? null,
       // `${VAR}` refs the file uses, the wizard prompts the user to fill these.
-      vars: collectVarRefs(parsed.value),
+      // `inProject` lets it say which names the project already uses: the new
+      // stack keeps its own value and leaves the project's alone.
+      vars: collectVarRefs(parsed.value).map((ref) => ({
+        ...ref,
+        inProject: projectKeys.has(ref.name),
+      })),
       // Resolve `${VAR:-default}` in the image so the preview shows the real
       // ref (project vars aren't loaded here, so only defaults apply).
       services: summarizeCompose(parsed.value).map((s) => ({
@@ -69,13 +90,13 @@ export const composeRouter = {
     };
   }),
 
-  list: projectScopedProcedure.compose.list.handler(async ({ input }) => {
-    const rows = await listComposeRecords(input.projectId);
+  list: projectScopedProcedure.compose.list.handler(async ({ input, context }) => {
+    const rows = await listComposeRecordsInOrg(context.activeOrganizationId, input.projectId);
     return rows.map(toView);
   }),
 
-  get: projectScopedProcedure.compose.get.handler(async ({ input, errors }) => {
-    const rec = await getComposeRecord(input.projectId, input.resourceId);
+  get: projectScopedProcedure.compose.get.handler(async ({ input, context, errors }) => {
+    const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
     if (!rec) throw errors.NOT_FOUND();
     return toView(rec);
   }),
@@ -101,7 +122,7 @@ export const composeRouter = {
 
   redeploy: requirePermission({ service: ["deploy"] }).compose.redeploy.handler(
     async ({ input, context, errors }) => {
-      const rec = await getComposeRecord(input.projectId, input.resourceId);
+      const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
       if (!rec) throw errors.NOT_FOUND();
 
       // Git-sourced stacks always redeploy through the build worker: it
@@ -118,6 +139,7 @@ export const composeRouter = {
           };
         }
         const enq = await enqueueComposeBuild({
+          organizationId: context.activeOrganizationId,
           projectId: input.projectId,
           resourceId: input.resourceId,
           gitRepoUrl: rec.compose.gitRepoUrl,
@@ -161,7 +183,7 @@ export const composeRouter = {
   // the manifest). Takes effect on the next redeploy.
   updateContent: requirePermission({ service: ["update"] }).compose.updateContent.handler(
     async ({ input, context, errors }) => {
-      const rec = await getComposeRecord(input.projectId, input.resourceId);
+      const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
       if (!rec) throw errors.NOT_FOUND();
       // A git stack's compose file lives in its repo. Editing it here would
       // drift from the source of truth and be overwritten on the next build.
@@ -201,62 +223,49 @@ export const composeRouter = {
         input.composeContent,
         files,
       );
-      const updated = (await getComposeRecord(input.projectId, input.resourceId)) ?? rec;
+      const updated = (await getComposeRecordInOrg(context.activeOrganizationId, input)) ?? rec;
       return toView(updated);
     },
   ),
 
   delete: requirePermission({ service: ["delete"] }).compose.delete.handler(
     async ({ input, context, errors }) => {
-      const rec = await getComposeRecord(input.projectId, input.resourceId);
+      const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
       if (!rec) throw errors.NOT_FOUND();
-      // Capture the stack's seeded `${VAR}` keys before its record is gone.
-      const composeContent = rec.compose.composeContent;
-      // Strip the stack from the manifest FIRST: before any physical teardown.
-      // Once a delete is initiated the stack is no longer "desired", so even if
-      // a child teardown fails partway, the next diff can only ever show a
-      // (recoverable) delete, NEVER a phantom `create` ghost. A deployed stack
-      // must never revert to pending-create.
-      await removeComposeFromManifest(
-        { projectId: input.projectId, organizationId: context.activeOrganizationId },
-        rec.resource.name,
-      );
-      // Tear down each child service resource (swarm service + routes + row),
-      // then the stack's own routes + record. removeComposeStack also clears any
-      // legacy services still labelled with the stack id (pre-real-resource).
-      await removeStackServices(input.resourceId, context.log);
-      await removeComposeStack({ resourceId: input.resourceId }, context.log);
-      await removeComposeDomains(input.resourceId);
-      await deleteComposeRecord(input.projectId, input.resourceId);
-      // Drop the stack's host artifact dir (deleteComposeRecord removes the row
-      // directly, bypassing deleteResourceById's cleanup). No-op unless the data
-      // folder is in use. The dir is env-keyed (null environmentId = main env).
-      await removeResourceDir({
-        organizationId: context.activeOrganizationId,
-        projectId: input.projectId,
-        environmentId: rec.resource.environmentId ?? null,
-        resourceId: input.resourceId,
-      });
-      // Drop the project variables this stack seeded that nothing else uses.
-      await cleanupOrphanedComposeVars(
+      await deleteComposeStack(
+        rec,
         {
           projectId: input.projectId,
-          deletedResourceId: input.resourceId,
-          composeContent,
+          organizationId: context.activeOrganizationId,
+          keepVolumes: input.keepVolumes ?? false,
         },
         context.log,
       );
-      // Last, after the services are gone: the named volumes. Deterministic
-      // names mean a stack re-created under this name would otherwise adopt
-      // them, old database password included. Best-effort and retried; the
-      // outcome is logged, never raised (the stack is already deleted).
-      const volumeNames = stackVolumeNames(rec.compose.services, rec.compose.stackName);
-      if (input.keepVolumes) {
-        context.log.set({ composeVolumes: { kept: volumeNames } });
-      } else {
-        await reclaimStackVolumes(volumeNames, context.log);
-      }
       return { ok: true };
     },
   ),
+
+  // Install admin AND the org's service:update. Install-admin status alone is
+  // not enough to touch a project (requireInstallAdminPermission), and no org
+  // role, owner included, can grant host root. Audited by the
+  // procedure trail; the diff names the grant that changed.
+  setDockerSocketGrant: requireInstallAdminPermission({
+    service: ["update"],
+  }).compose.setDockerSocketGrant.handler(async ({ input, context, errors }) => {
+    const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
+    if (!rec) throw errors.NOT_FOUND();
+    // The install-admin gate already refused API keys and anonymous callers,
+    // so this is the session user who made the decision.
+    await setDockerSocketGrant({
+      resourceId: input.resourceId,
+      granted: input.granted,
+      userId: context.session?.user.id ?? null,
+    });
+    recordAuditChanges(context, {
+      before: { dockerSocketGranted: stackHostBindGrants(rec.compose).dockerSocket },
+      after: { dockerSocketGranted: input.granted },
+    });
+    const updated = (await getComposeRecordInOrg(context.activeOrganizationId, input)) ?? rec;
+    return toView(updated);
+  }),
 };

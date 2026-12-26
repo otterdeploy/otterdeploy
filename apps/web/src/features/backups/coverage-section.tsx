@@ -18,6 +18,7 @@ import type { CatalogDatabase } from "@/features/databases/data";
 
 import { useDatabaseCatalog } from "@/features/databases/data";
 import { fmtBytes, relTime } from "@/features/databases/shared";
+import { useEnvSlugResolver } from "@/features/shell/use-env-slug-resolver";
 import { DatabaseLogo } from "@/shared/components/brand/database-logo";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -25,8 +26,6 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
 
 import type { Schedule } from "./data/schedules";
-
-import { SectionH } from "./shared";
 
 type Protection =
   | { kind: "protected"; schedules: Schedule[] }
@@ -101,16 +100,13 @@ export function CoverageSection({
 
   return (
     <>
-      <div className="mb-3 flex items-center gap-2">
-        <SectionH
-          title="Coverage"
-          sub="Every database in the org and whether a schedule protects it"
-        />
-        <div className="flex-1" />
-        {unprotected > 0 && (
-          <span className="font-mono text-[11px] text-warning">{unprotected} unprotected</span>
-        )}
-      </div>
+      {/* The page header titles this view; only the count it adds stays. */}
+      {unprotected > 0 && (
+        <p className="mb-3 text-[13px] font-medium text-warning">
+          {unprotected} {unprotected === 1 ? "database is" : "databases are"} not protected by a
+          schedule
+        </p>
+      )}
 
       {isPending ? (
         <div className="mb-8 flex flex-col gap-2">
@@ -166,6 +162,7 @@ function CoverageRow({
   onCreateSchedule: (resourceId: ResourceId) => void;
   onBackupNow: () => void;
 }) {
+  const envSlugFor = useEnvSlugResolver();
   return (
     <div
       className={cn(
@@ -174,10 +171,11 @@ function CoverageRow({
       )}
     >
       <Link
-        to="/$orgSlug/$projectSlug/graph/$resourceId"
+        to="/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId"
         params={{
           orgSlug,
           projectSlug: zSlug(ID_PREFIX.project).parse(db.projectSlug),
+          envSlug: envSlugFor({ projectSlug: db.projectSlug }),
           resourceId: db.resourceId,
         }}
         className="flex min-w-0 flex-1 items-center gap-3"

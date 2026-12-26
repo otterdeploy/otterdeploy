@@ -4,9 +4,11 @@ import { project } from "@otterdeploy/db/schema";
  * Project CRUD: schemas + contract slice.
  */
 import { ID_PREFIX, zId, zSlug } from "@otterdeploy/shared/id";
+import { reservedSlugConflict } from "@otterdeploy/shared/reserved-slugs";
 import { createSelectSchema } from "drizzle-zod";
 import * as z from "zod";
 
+import { projectRefs } from "../../../authz/project-refs";
 import { basePath, projectNotFoundErrors, tag } from "./shared";
 import { environmentIdField, projectIdField } from "./shared";
 
@@ -30,6 +32,8 @@ export const projectSchema = createSelectSchema(project)
     manifestVersion: true,
     lastAppliedManifest: true,
     lastManifestAppliedAt: true,
+    // Import bookkeeping, read only by the platform import.
+    importedFrom: true,
   })
   .extend({
     id: projectIdField,
@@ -40,6 +44,22 @@ export const projectSchema = createSelectSchema(project)
     // drizzle-zod infers jsonb loosely; pin the wire shape explicitly so the
     // graph reads a typed `Record<nodeId, {x,y}>`.
     graphLayout: graphLayoutSchema,
+  });
+
+/**
+ * A slug chosen at create or rename: normalized, bounded, and not one the
+ * dashboard already answers beside it (`@otterdeploy/shared/reserved-slugs`).
+ * Reading an existing slug uses `zSlug` instead, which must keep accepting
+ * slugs taken before a word was reserved.
+ */
+const projectSlugInput = z
+  .string()
+  .slugify()
+  .min(2)
+  .max(48)
+  .refine((slug) => reservedSlugConflict("project", slug) === null, {
+    error: (issue) =>
+      reservedSlugConflict("project", String(issue.input)) ?? "Reserved project slug",
   });
 
 export const projectListItemSchema = projectSchema.extend({
@@ -76,10 +96,14 @@ const createProjectInput = z.object({
    * Server generates a fresh one when omitted.
    */
   id: projectIdField.optional(),
-  /** Same idea for the default environment created alongside the project. */
+  /**
+   * The project's main environment: a standalone one this org made with
+   * `env.create` (claimed), or a fresh id (created under it). Anything else is
+   * refused with ENVIRONMENT_UNAVAILABLE. Generated when omitted.
+   */
   environmentId: environmentIdField.optional(),
   name: z.string().min(1),
-  slug: z.string().slugify().min(2).max(48),
+  slug: projectSlugInput,
 });
 
 export const getProjectInput = z.object({
@@ -93,7 +117,7 @@ const getProjectBySlugInput = z.object({
 const updateProjectInput = z.object({
   id: projectIdField,
   name: z.string().min(1).optional(),
-  slug: z.string().slugify().min(2).max(48).optional(),
+  slug: projectSlugInput.optional(),
   // Per-project custom domain. Setting this changes where the project's
   // services land (web.<customDomain> instead of falling through to the
   // org's baseDomain). Writing the column clears any previous
@@ -114,6 +138,7 @@ const updateProjectInput = z.object({
 
 const deleteProjectInput = z.object({
   id: projectIdField,
+  deleteContents: z.boolean().optional(),
 });
 
 const saveGraphLayoutInput = z.object({
@@ -127,39 +152,67 @@ const saveGraphLayoutInput = z.object({
   replace: z.boolean().optional(),
 });
 
+/**
+ * Create/rename hit a slug some project on this install already holds (slugs
+ * are unique across ALL organizations). `suggestedSlug` is a free
+ * alternative the client can offer as-is.
+ */
+const projectSlugConflictError = {
+  status: 409,
+  message: "Project slug already in use",
+  data: z.object({ slug: z.string(), suggestedSlug: z.string() }),
+} as const;
+
 export const projectContractSlice = {
   get: oc
+    .meta(projectRefs({ id: "project" }))
     .errors(projectNotFoundErrors)
     .meta({ path: `${basePath}/{id}`, tag, method: "GET" })
     .input(getProjectInput)
     .output(projectSchema),
   getBySlug: oc
+    .meta(projectRefs({ slug: "projectSlug" }))
     .errors(projectNotFoundErrors)
     .meta({ path: `${basePath}/by-slug/{slug}`, tag, method: "GET" })
     .input(getProjectBySlugInput)
     .output(projectSchema),
   list: oc.meta({ path: basePath, tag, method: "GET" }).output(z.array(projectListItemSchema)),
   create: oc
+    .meta(projectRefs({ id: "none" }))
     .errors({
-      CONFLICT: { status: 409, message: "Project already exists" as const },
+      CONFLICT: projectSlugConflictError,
+      // The supplied `environmentId` may not be claimed: another
+      // project holds it, or it is another org's standalone environment. One
+      // answer for all of them, so it says nothing about who owns the id.
+      ENVIRONMENT_UNAVAILABLE: {
+        status: 409,
+        message: "Environment cannot be claimed by this project" as const,
+      },
     })
     .meta({ path: basePath, tag, method: "POST" })
     .input(createProjectInput)
     .output(projectSchema),
   update: oc
+    .meta(projectRefs({ id: "project" }))
     .errors({
       ...projectNotFoundErrors,
-      CONFLICT: { status: 409, message: "Project slug already in use" as const },
+      CONFLICT: projectSlugConflictError,
     })
     .meta({ path: `${basePath}/{id}`, tag, method: "PATCH" })
     .input(updateProjectInput)
     .output(projectSchema),
   delete: oc
+    .meta(projectRefs({ id: "project" }))
     .errors({
       ...projectNotFoundErrors,
       // Refused while service/compose resources exist. Their runtimes are
       // only reclaimed by the per-resource delete path, so a project delete
       // underneath them would orphan containers/images on the host.
+      RESOURCE_DELETE_FAILED: {
+        status: 409,
+        message: "Project resource could not be deleted" as const,
+        data: z.object({ resourceName: z.string() }),
+      },
       CONFLICT: {
         status: 409,
         message: "Project still has services. Delete them first" as const,
@@ -170,6 +223,7 @@ export const projectContractSlice = {
     .input(deleteProjectInput)
     .output(z.object({ ok: z.boolean() })),
   saveGraphLayout: oc
+    .meta(projectRefs({ id: "project" }))
     .errors(projectNotFoundErrors)
     .meta({ path: `${basePath}/{id}/graph-layout`, tag, method: "PATCH" })
     .input(saveGraphLayoutInput)

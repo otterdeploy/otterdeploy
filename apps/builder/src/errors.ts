@@ -64,6 +64,23 @@ export class BuildStepError extends TaggedError("BuildStepError")<{
   }
 }
 
+/** The rootless build sandbox required to run an untrusted tenant build could
+ *  not be readied, and the install has not explicitly opted in to building on
+ *  the unisolated host daemon. Failing closed is the point (od-48w): a tenant
+ *  `RUN` step must never execute where an escape is host root. `reason` says
+ *  why and, when the host needs preparing, the exact command. */
+export class BuildIsolationError extends TaggedError("BuildIsolationError")<{
+  reason: string;
+  message: string;
+}>() {
+  constructor(reason: string) {
+    super({
+      reason,
+      message: `isolated build sandbox unavailable: ${reason}. The build was refused rather than run unisolated on the host; System health shows the same status. A single-operator install that builds only trusted code can set BUILDER_ALLOW_UNISOLATED=true instead.`,
+    });
+  }
+}
+
 /** The deployment row carries no gitSha / gitRef. It isn't a git-triggered
  *  build, so there's nothing to check out. */
 export class InvalidDeploymentError extends TaggedError("InvalidDeploymentError")<{
@@ -108,13 +125,40 @@ export class DeployHookError extends TaggedError("DeployHookError")<{
 export class SwarmConvergenceError extends TaggedError("SwarmConvergenceError")<{
   serviceName: string;
   health: string | null;
+  /** Why the runtime did not reach `running` (the readiness gate's verdict,
+   *  e.g. "never became ready: nothing accepted a connection on port 3000"). */
+  reason: string | null;
   message: string;
 }>() {
-  constructor(args: { serviceName: string; health: string | null }) {
+  constructor(args: { serviceName: string; health: string | null; reason?: string | null }) {
+    const reason = args.reason ?? null;
     super({
       serviceName: args.serviceName,
       health: args.health,
-      message: `swarm convergence failed for service ${args.serviceName} (health=${args.health ?? "n/a"})`,
+      reason,
+      // The reason IS the message when there is one: it is what the deployment
+      // shows, and "convergence failed (health=n/a)" told nobody anything.
+      message:
+        reason ??
+        `swarm convergence failed for service ${args.serviceName} (health=${args.health ?? "n/a"})`,
+    });
+  }
+}
+
+/** The deployment row left pending/building before this build could claim or
+ *  settle it: an operator cancelled it, the reconcile failed it, or another
+ *  writer settled it. Not a build failure. The row already says what
+ *  happened, so nothing marks it failed or notifies. */
+export class DeploymentSupersededError extends TaggedError("DeploymentSupersededError")<{
+  deploymentId: DeploymentId;
+  step: string;
+  message: string;
+}>() {
+  constructor(args: { deploymentId: DeploymentId; step: string }) {
+    super({
+      deploymentId: args.deploymentId,
+      step: args.step,
+      message: `deployment is no longer in flight (cancelled or settled elsewhere); stopped at "${args.step}"`,
     });
   }
 }

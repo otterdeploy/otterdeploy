@@ -8,6 +8,8 @@ import type { ChangeDetails, CurrentService, CurrentServicePort } from "./diff";
 import type { ComposeManifest, DatabaseManifest, ServiceManifest } from "./schema";
 
 import { withPromotedPrimary } from "../../lib/primary-port";
+import { diffHealthcheck } from "./diff-healthcheck";
+import { diffResourceLimitFields, diffRestartFields } from "./diff-resources";
 import { diffSourceFields, type FieldChanges } from "./diff-source";
 
 // ── Service field diff ─────────────────────────────────────────────────
@@ -61,32 +63,7 @@ function diffLifecycleFields(
     fc.postDeploy = { from: current.postDeploy, to: desired.postDeploy };
   }
 
-  if (desired.restart !== undefined) {
-    const desiredRestartWindow = desired.restart.windowMs ?? null;
-    if (desiredRestartWindow !== current.restartWindowMs) {
-      fc.restartWindowMs = { from: current.restartWindowMs, to: desiredRestartWindow };
-    }
-  }
-}
-
-function diffResourceLimitFields(
-  desired: ServiceManifest,
-  current: CurrentService,
-  fc: FieldChanges,
-): void {
-  if (desired.resources === undefined) return;
-  const desiredDisk = desired.resources.diskMb ?? null;
-  if (desiredDisk !== current.diskLimitMb) {
-    fc.diskLimitMb = { from: current.diskLimitMb, to: desiredDisk };
-  }
-  const desiredSwap = desired.resources.swapMb ?? null;
-  if (desiredSwap !== current.swapLimitMb) {
-    fc.swapLimitMb = { from: current.swapLimitMb, to: desiredSwap };
-  }
-  const desiredPids = desired.resources.pidsLimit ?? null;
-  if (desiredPids !== current.pidsLimit) {
-    fc.pidsLimit = { from: current.pidsLimit, to: desiredPids };
-  }
+  diffRestartFields(desired, current, fc);
 }
 
 /** Compute the changed-field map between a desired service manifest and the
@@ -97,7 +74,22 @@ export function diffServiceFields(desired: ServiceManifest, current: CurrentServ
   diffExecFields(desired, current, fc);
   diffLifecycleFields(desired, current, fc);
   diffResourceLimitFields(desired, current, fc);
+  diffHealthcheck(desired, current, fc);
+  const missing = missingDomains(desired, current);
+  if (missing.length > 0)
+    fc.domains = { from: current.domains, to: [...(current.domains ?? []), ...missing] };
   return fc;
+}
+
+/**
+ * Declared domains the service does not serve yet. Additive only: a live
+ * domain the manifest does not name stays (domains are also managed in the
+ * domains UI), so the manifest can add one but never silently remove one.
+ */
+export function missingDomains(desired: ServiceManifest, current: CurrentService): string[] {
+  if (!desired.domains?.length || current.domains === undefined) return [];
+  const live = new Set(current.domains.map((d) => d.toLowerCase()));
+  return desired.domains.map((d) => d.domain.toLowerCase()).filter((d) => !live.has(d));
 }
 
 // ── Env diff ───────────────────────────────────────────────────────────

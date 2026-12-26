@@ -2,12 +2,23 @@ import type { CacheConfig } from "drizzle-orm/cache/core/types";
 
 import { env } from "@otterdeploy/env/server";
 import { type UnknownRecord, isJsonObject } from "@otterdeploy/shared/json";
-import { withTimeout } from "@otterdeploy/shared/promise";
-import { Result } from "better-result";
 import { getTableName, type Table } from "drizzle-orm";
 import { Cache, type MutationOption } from "drizzle-orm/cache/core";
 import { entityKind } from "drizzle-orm/entity";
 import { log as globalLog } from "evlog";
+
+import {
+  CACHE_WRITE_SETTLE_MS,
+  GEN_TTL_SECONDS,
+  GET_SCRIPT,
+  genKey,
+  INVALIDATE_SCRIPT,
+  parseGetReply,
+  PUT_SCRIPT,
+  ReadSnapshots,
+  settleKey,
+} from "./cache-coherence";
+import { cacheRedisCircuit, RedisCircuitOpenError } from "./redis-circuit";
 
 const KEY_PREFIX = "drizzle:cache:";
 const TABLE_SET_PREFIX = "drizzle:cache:tables:";
@@ -38,14 +49,13 @@ export function apiCacheTableSetKey(tableName: string): string {
 const DATE_TAG = "__otterCacheDate__";
 const BIGINT_TAG = "__otterCacheBigInt__";
 
-// Hard ceiling on every Redis round-trip the cache makes. `enableOfflineQueue:
-// false` rejects commands while DISCONNECTED, but a command already in flight
-// when the connection wedges can leave a promise that never settles, and
-// because the cache sits in front of every query (global: true), one such
-// promise silently hangs the query, the request, and the page awaiting it
-// (od-664). A cache that answers slower than this is worse than no cache;
-// degrade to a miss and let Postgres answer.
-const REDIS_OP_TIMEOUT_MS = 2_000;
+// Every Redis round-trip the cache makes goes through `cacheRedisCircuit`
+// (./redis-circuit.ts): a 2 s deadline per call (a command in flight when the
+// connection wedges can otherwise leave a promise that never settles, and
+// because the cache sits in front of every query, that hangs the query, the
+// request, and the page awaiting it), and a circuit breaker so a Redis
+// outage costs a request one deadline rather than one per command. A skipped
+// call is a cache miss / no-op; Postgres answers.
 
 // `this` is the replacer's holder object: raw pre-serialization driver rows
 // whose values include Dates and BigInts (runtime values, not JSON) so
@@ -83,6 +93,8 @@ interface RedisCacheOptions {
   ttl?: number;
   /** When true, drizzle caches every query unless explicitly skipped. */
   global?: boolean;
+  /** Settle window after a write (ms); see CACHE_WRITE_SETTLE_MS. */
+  settleMs?: number;
 }
 
 /**
@@ -98,12 +110,20 @@ export class RedisCache extends Cache {
 
   private readonly defaultTtl: number;
   private readonly useGlobally: boolean;
+  private readonly settleMs: number;
   private readonly client: Bun.RedisClient;
+  /** Counters each missed read saw, for its put (./cache-coherence.ts). */
+  private readonly snapshots = new ReadSnapshots();
 
-  constructor({ ttl = 60, global = false }: RedisCacheOptions = {}) {
+  constructor({
+    ttl = 60,
+    global = false,
+    settleMs = CACHE_WRITE_SETTLE_MS,
+  }: RedisCacheOptions = {}) {
     super();
     this.defaultTtl = ttl;
     this.useGlobally = global;
+    this.settleMs = settleMs;
     this.client = new Bun.RedisClient(env.REDIS_URL, {
       // Reject commands immediately while disconnected; Result wrapping
       // below turns the rejection into a graceful cache-miss / no-op.
@@ -117,16 +137,22 @@ export class RedisCache extends Cache {
 
   async get(
     key: string,
-    _tables: string[],
+    tables: string[],
     isTag = false,
     _isAutoInvalidate?: boolean,
   ): Promise<unknown[] | undefined> {
     const fullKey = (isTag ? TAG_PREFIX : KEY_PREFIX) + key;
 
-    const result = await Result.tryPromise(() =>
-      withTimeout(this.client.get(fullKey), REDIS_OP_TIMEOUT_MS, "cache GET"),
+    const result = await cacheRedisCircuit.run("cache GET", () =>
+      this.client.send("EVAL", [
+        GET_SCRIPT,
+        String(1 + tables.length),
+        fullKey,
+        ...tables.map((table) => genKey(table)),
+      ]),
     );
     if (result.isErr()) {
+      if (RedisCircuitOpenError.is(result.error)) return undefined;
       globalLog.warn({
         message: "[cache] Redis GET failed; treating as cache miss",
         key: fullKey,
@@ -135,8 +161,13 @@ export class RedisCache extends Cache {
       return undefined;
     }
 
-    const raw = result.value;
-    if (raw == null) return undefined;
+    const reply = parseGetReply(result.value);
+    if (!reply) return undefined;
+    if (!reply.hit) {
+      this.snapshots.record(fullKey, tables, reply.gens);
+      return undefined;
+    }
+    const raw = reply.value;
     try {
       const parsed: unknown = JSON.parse(raw, reviveRichValues);
       // Only query-result arrays are ever cached (put() serializes driver
@@ -162,39 +193,38 @@ export class RedisCache extends Cache {
     const ttl = config?.ex ?? this.defaultTtl;
     const fullKey = (isTag ? TAG_PREFIX : KEY_PREFIX) + key;
     const value = JSON.stringify(response, tagRichValues);
+    // Always consumed; a value tied to no table is never stale: no checks.
+    const snapshot = this.snapshots.take(fullKey, tables.length > 0);
+    const genTables = snapshot?.tables ?? [];
 
-    const setResult = await Result.tryPromise(() =>
-      withTimeout(this.client.set(fullKey, value, "EX", ttl), REDIS_OP_TIMEOUT_MS, "cache SET"),
+    // One script: the value and its table-index entries land together or not
+    // at all. As separate commands an invalidation could run between the SET
+    // and the SADD and miss the key, leaving it served until its TTL. The
+    // same step refuses a value a write may already have superseded.
+    const setResult = await cacheRedisCircuit.run("cache SET", () =>
+      this.client.send("EVAL", [
+        PUT_SCRIPT,
+        String(1 + tables.length + genTables.length + tables.length),
+        fullKey,
+        ...tables.map((table) => TABLE_SET_PREFIX + table),
+        ...genTables.map((table) => genKey(table)),
+        ...tables.map((table) => settleKey(table)),
+        value,
+        String(ttl),
+        String(ttl * 2),
+        String(tables.length),
+        String(genTables.length),
+        String(tables.length),
+        ...(snapshot?.gens ?? []),
+      ]),
     );
     if (setResult.isErr()) {
+      if (RedisCircuitOpenError.is(setResult.error)) return;
       globalLog.warn({
         message: "[cache] Redis SET failed; skipping put",
         key: fullKey,
         error: setResult.error,
       });
-      return;
-    }
-
-    for (const table of tables) {
-      const setKey = TABLE_SET_PREFIX + table;
-      const indexResult = await Result.tryPromise(() =>
-        withTimeout(
-          (async () => {
-            await this.client.sadd(setKey, fullKey);
-            await this.client.expire(setKey, ttl * 2);
-          })(),
-          REDIS_OP_TIMEOUT_MS,
-          "cache table-index update",
-        ),
-      );
-      if (indexResult.isErr()) {
-        globalLog.warn({
-          message: "[cache] Redis table-index update failed",
-          table,
-          key: fullKey,
-          error: indexResult.error,
-        });
-      }
     }
   }
 
@@ -219,39 +249,43 @@ export class RedisCache extends Cache {
       TABLE_SET_PREFIX + tableName,
       apiCacheTableSetKey(tableName),
     ]);
-    const keysToDelete: string[] = [];
+    const tagKeys = tags.map((tag) => TAG_PREFIX + tag);
+    if (setKeys.length === 0 && tagKeys.length === 0) return;
+    const genKeys = tableNames.map((tableName) => genKey(tableName));
+    const dirtyKeys = tableNames.map((tableName) => settleKey(tableName));
 
-    if (setKeys.length > 0) {
-      const [first, ...rest] = setKeys;
-      const sunionResult = await Result.tryPromise(() =>
-        withTimeout(this.client.sunion(first ?? "", ...rest), REDIS_OP_TIMEOUT_MS, "cache SUNION"),
-      );
-      if (sunionResult.isErr()) {
-        globalLog.warn({
-          message: "[cache] Redis SUNION failed; skipping invalidation",
-          tables: tableNames,
-          error: sunionResult.error,
-        });
-        return;
-      }
-      keysToDelete.push(...sunionResult.value, ...setKeys);
-    }
-
-    if (tags.length > 0) {
-      keysToDelete.push(...tags.map((tag) => TAG_PREFIX + tag));
-    }
-
-    if (keysToDelete.length > 0) {
-      const delResult = await Result.tryPromise(() =>
-        withTimeout(this.client.del(...keysToDelete), REDIS_OP_TIMEOUT_MS, "cache DEL"),
-      );
-      if (delResult.isErr()) {
-        globalLog.warn({
-          message: "[cache] Redis DEL failed during invalidation",
-          keyCount: keysToDelete.length,
-          error: delResult.error,
-        });
-      }
+    // One script: collect every key indexed under these tables and delete it
+    // with the indexes in a single step. As separate SUNION and DEL calls, a
+    // put landing between them had its index entry deleted with the set while
+    // its value survived, unreachable by any later invalidation: a stale read
+    // for the whole TTL (a just-saved manifest read back as the empty one for
+    // ~60 s). Forced: invalidation is attempted even while the
+    // circuit is open, a skipped DEL could serve a stale read once Redis is
+    // back.
+    const invalidated = await cacheRedisCircuit.run(
+      "cache INVALIDATE",
+      () =>
+        this.client.send("EVAL", [
+          INVALIDATE_SCRIPT,
+          String(setKeys.length + tagKeys.length + genKeys.length + dirtyKeys.length),
+          ...setKeys,
+          ...tagKeys,
+          ...genKeys,
+          ...dirtyKeys,
+          String(setKeys.length),
+          String(tagKeys.length),
+          String(tableNames.length),
+          String(this.settleMs),
+          String(GEN_TTL_SECONDS),
+        ]),
+      { force: true },
+    );
+    if (invalidated.isErr()) {
+      globalLog.warn({
+        message: "[cache] Redis invalidation failed",
+        tables: tableNames,
+        error: invalidated.error,
+      });
     }
   }
 }

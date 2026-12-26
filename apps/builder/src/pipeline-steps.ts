@@ -8,13 +8,14 @@
  * helper preserves the exact behavior it had inline.
  */
 
+import type { SwarmServiceRuntime } from "@otterdeploy/api/swarm";
 import type { Builder, BuildConfig } from "@otterdeploy/shared/build-config";
 import type { DeploymentId } from "@otterdeploy/shared/id";
 
 import { getInstallationToken } from "@otterdeploy/api/git/github-app";
 import { emitPlatformEvent } from "@otterdeploy/api/notifications/emit";
 import { db } from "@otterdeploy/db";
-import { deployment, project, resource } from "@otterdeploy/db/schema";
+import { deployment, project, resource, serviceResource } from "@otterdeploy/db/schema";
 import { idSchema } from "@otterdeploy/shared/id";
 import { Result } from "better-result";
 import { eq } from "drizzle-orm";
@@ -26,8 +27,10 @@ import type { LogSink } from "./log-stream";
 import { runDeployHooks } from "./deploy-hook";
 import { dockerPush } from "./docker-push";
 import {
+  BuildIsolationError,
   BuildStepError,
   DeployHookError,
+  DeploymentSupersededError,
   InvalidDeploymentError,
   SwarmConvergenceError,
   SwarmUpdateError,
@@ -40,7 +43,9 @@ import { markFailed } from "./state";
 export type BuildPipelineError =
   | PipelineLoadError
   | BuildStepError
+  | BuildIsolationError
   | DeployHookError
+  | DeploymentSupersededError
   | InvalidDeploymentError
   | SwarmUpdateError
   | SwarmConvergenceError;
@@ -52,6 +57,21 @@ export function step<T>(label: string, fn: () => Promise<T>): Promise<Result<T, 
     try: fn,
     catch: (cause) => new BuildStepError({ step: label, cause }),
   });
+}
+
+/** Run one of the guarded state writes (markBuilding / markRunning) as a
+ *  step. A write the row refused (it left pending/building: cancelled, failed
+ *  by the reconcile, settled elsewhere) ends the build as superseded rather
+ *  than as a failure. */
+export async function transitionStep(
+  label: "mark-building" | "mark-running",
+  deploymentId: DeploymentId,
+  mark: (id: DeploymentId) => Promise<boolean>,
+): Promise<Result<void, BuildStepError | DeploymentSupersededError>> {
+  const acted = await step(label, () => mark(deploymentId));
+  if (acted.isErr()) return Result.err(acted.error);
+  if (!acted.value) return Result.err(new DeploymentSupersededError({ deploymentId, step: label }));
+  return Result.ok(undefined);
 }
 
 /** Resolve how the repo is bound. A revoked GitHub App install soft-deletes by
@@ -93,7 +113,7 @@ export async function mintInstallationToken(
           // carries the `build step "token" failed:` prefix step() added, so
           // reusing it would double the prefix.
           cause: new Error(
-            `couldn't mint a GitHub token for this installation. It may have been removed or suspended; reconnect GitHub in Settings → Git (${
+            `couldn't mint a GitHub token for this installation. It may have been removed or suspended; reconnect GitHub in Workspace → Git providers (${
               err.cause instanceof Error ? err.cause.message : String(err.cause)
             })`,
           ),
@@ -187,6 +207,62 @@ export async function runPostDeploy(args: {
   }
 }
 
+/**
+ * A rollout the runtime rolled back: the previous version keeps serving, so
+ * the service row goes back to that version's image (and digest). Best-effort:
+ * a failed write is logged, never a second failure on top of the first.
+ */
+/** The slice of the pipeline context a rollout verdict reads: the resource it
+ *  rolled, and the service row as it was BEFORE this build repointed it. */
+export interface RolloutSubject {
+  resource: Pick<PipelineContext["resource"], "id">;
+  service: Pick<PipelineContext["service"], "image" | "imageDigest">;
+}
+
+async function restorePreviousImage(
+  ctx: RolloutSubject,
+  sink: Pick<LogSink, "system">,
+): Promise<void> {
+  const restored = await Result.tryPromise({
+    try: () =>
+      db
+        .update(serviceResource)
+        .set({ image: ctx.service.image, imageDigest: ctx.service.imageDigest })
+        .where(eq(serviceResource.resourceId, ctx.resource.id)),
+    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+  });
+  sink.system(
+    restored.isOk()
+      ? `kept the previous version (${ctx.service.image}) as the service's image`
+      : `could not restore the previous image on the service row: ${restored.error}`,
+  );
+}
+
+/**
+ * The rollout's verdict. Anything but `running` fails the deployment with the
+ * runtime's own reason (the readiness gate's "nothing accepted a connection on
+ * port 3000", not "convergence failed"). When the runtime kept the previous
+ * version, the service row is pointed back at its image too, or the next
+ * restart / env change would redeploy the version that just failed
+ *. Preview rolls never wrote the base row, so never restore it.
+ */
+export async function checkRollout(
+  ctx: RolloutSubject,
+  runtime: SwarmServiceRuntime,
+  isPreview: boolean,
+  sink: Pick<LogSink, "system">,
+): Promise<Result<void, SwarmConvergenceError>> {
+  if (runtime.status === "running") return Result.ok(undefined);
+  if (runtime.rolledBack && !isPreview) await restorePreviousImage(ctx, sink);
+  return Result.err(
+    new SwarmConvergenceError({
+      serviceName: runtime.serviceName,
+      health: runtime.health,
+      reason: runtime.errorMessage,
+    }),
+  );
+}
+
 /** Mark the deployment row failed + emit logs for a build failure. Never
  *  throws: a failed `markFailed` is logged, not surfaced. The caller derives
  *  the surfaced message from the Result's error channel. */
@@ -196,6 +272,12 @@ export async function handleFailure(
   err: BuildPipelineError,
 ): Promise<void> {
   const message = err.message;
+  if (err instanceof DeploymentSupersededError) {
+    // Cancelled (or settled) out from under the build: the row is already
+    // terminal, so there is nothing to mark and no failure to announce.
+    sink.system(`build stopped: ${message}`);
+    return;
+  }
   sink.system(`build failed: ${message}`);
   await markFailed(deploymentId, message).catch((stateErr) => {
     globalLog.error({
@@ -205,7 +287,8 @@ export async function handleFailure(
   });
   // Best-effort: fan a `build.failed` event out to subscribed channels. The
   // only failure notification the builder produces (the row is marked failed
-  // here, not via the API's deploy.failed path). Never blocks the failure flow.
+  // here, not via the API's deploy.failed path); the fan-out also delivers it
+  // to `deploy.failed` subscribers. Never blocks the failure flow.
   await emitBuildFailed(deploymentId, message).catch(() => undefined);
   if (err instanceof PipelineLoadError) {
     globalLog.warn({

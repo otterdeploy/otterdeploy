@@ -29,6 +29,7 @@ import {
   effectiveEnvRowSchema,
   envVarSchema,
   serviceDomainSchema,
+  serviceMutationSchema,
   serviceSchema,
 } from "./contract-schemas";
 
@@ -43,6 +44,11 @@ const sharedErrors = {
   INVALID_INPUT: { status: 400, message: "Invalid input" as const },
   REF_MISSING: { status: 400, message: "Referenced resource does not exist" as const },
   REF_CYCLE: { status: 400, message: "Variable reference cycle" as const },
+  // A `${{vault.<provider>.<ref>}}` the operator can fix: no such provider, or
+  // a ref it does not hold. The message names the reference.
+  VAULT_UNRESOLVED: { status: 400, message: "A vault reference could not be resolved" as const },
+  // The provider could not be asked (its API, or the stored credential).
+  VAULT_UNAVAILABLE: { status: 502, message: "The secret provider could not be reached" as const },
   NO_HTTP_PORT: { status: 400, message: "Service has no HTTP port to expose" as const },
   UNKNOWN_PORT: {
     status: 400,
@@ -50,6 +56,12 @@ const sharedErrors = {
   },
   DOMAIN_CONFLICT: { status: 409, message: "Domain is already in use or invalid" as const },
   DOMAIN_NOT_FOUND: { status: 404, message: "Domain not found" as const },
+  // The runtime cannot start anything on the server asked for (plain Docker
+  // runs every workload on the control plane). The message names the server.
+  PLACEMENT_UNSUPPORTED: {
+    status: 422,
+    message: "This install runs services on the control plane only" as const,
+  },
   MISSING_BUILD_BINDING: {
     status: 412,
     message:
@@ -80,12 +92,15 @@ export const serviceContract = {
       CONFLICT: sharedErrors.CONFLICT,
       INVALID_INPUT: sharedErrors.INVALID_INPUT,
       MISSING_BUILD_BINDING: sharedErrors.MISSING_BUILD_BINDING,
+      PLACEMENT_UNSUPPORTED: sharedErrors.PLACEMENT_UNSUPPORTED,
       REF_MISSING: sharedErrors.REF_MISSING,
       REF_CYCLE: sharedErrors.REF_CYCLE,
+      VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+      VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: basePath, tag, method: "POST" })
     .input(createServiceInput)
-    .output(serviceSchema),
+    .output(serviceMutationSchema),
 
   update: oc
     .errors({
@@ -96,7 +111,7 @@ export const serviceContract = {
     })
     .meta({ path: `${basePath}/{resourceId}`, tag, method: "PATCH" })
     .input(updateServiceInput)
-    .output(serviceSchema),
+    .output(serviceMutationSchema),
 
   delete: oc
     .errors({
@@ -110,19 +125,55 @@ export const serviceContract = {
   restart: oc
     .errors({
       NOT_FOUND: sharedErrors.NOT_FOUND,
+      // A redeploy resolves the stored env: a reference that no longer
+      // resolves is named, not hidden behind a 500.
+      INVALID_INPUT: sharedErrors.INVALID_INPUT,
+      REF_MISSING: sharedErrors.REF_MISSING,
+      REF_CYCLE: sharedErrors.REF_CYCLE,
+      VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+      VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: `${basePath}/{resourceId}/restart`, tag, method: "POST" })
     .input(getServiceInput)
-    .output(serviceSchema),
+    .output(serviceMutationSchema),
 
-  // Roll a service back to a prior deployment's image (image-only, current
-  // env/config is kept). Records a new reason="rollback" deployment.
+  // Redeploy an image service: pull its image again and replace what runs
+  // (health-gated). Records a reason="redeploy" deployment. Git services
+  // redeploy by building (`build`).
+  redeploy: oc
+    .errors({
+      NOT_FOUND: sharedErrors.NOT_FOUND,
+      NOT_IMAGE_SOURCED: {
+        status: 400,
+        message: "Only image services redeploy by pulling; build a git service instead." as const,
+      },
+    })
+    .meta({ path: `${basePath}/{resourceId}/redeploy`, tag, method: "POST" })
+    .input(getServiceInput)
+    .output(serviceMutationSchema),
+
+  // Roll a service back to a prior deployment's image and the ports, health
+  // check and command it ran with (current env is kept). Records a new
+  // reason="rollback" deployment; one rollback of a service at a time.
   rollback: oc
     .errors({
       NOT_FOUND: sharedErrors.NOT_FOUND,
+      // A redeploy resolves the stored env: a reference that no longer
+      // resolves is named, not hidden behind a 500.
+      INVALID_INPUT: sharedErrors.INVALID_INPUT,
+      REF_MISSING: sharedErrors.REF_MISSING,
+      REF_CYCLE: sharedErrors.REF_CYCLE,
+      VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+      VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
       NOT_ROLLBACKABLE: {
         status: 400,
         message: "This deployment can't be rolled back to" as const,
+      },
+      // The roll itself failed (a concurrent roll won, or the runtime
+      // errored): the rollback's deployment is failed, retrying is safe.
+      ROLLBACK_FAILED: {
+        status: 409,
+        message: "The rollback did not take" as const,
       },
     })
     .meta({
@@ -165,6 +216,13 @@ export const serviceContract = {
   pause: oc
     .errors({
       NOT_FOUND: sharedErrors.NOT_FOUND,
+      // A redeploy resolves the stored env: a reference that no longer
+      // resolves is named, not hidden behind a 500.
+      INVALID_INPUT: sharedErrors.INVALID_INPUT,
+      REF_MISSING: sharedErrors.REF_MISSING,
+      REF_CYCLE: sharedErrors.REF_CYCLE,
+      VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+      VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: `${basePath}/{resourceId}/pause`, tag, method: "POST" })
     .input(getServiceInput)
@@ -173,6 +231,13 @@ export const serviceContract = {
   resume: oc
     .errors({
       NOT_FOUND: sharedErrors.NOT_FOUND,
+      // A redeploy resolves the stored env: a reference that no longer
+      // resolves is named, not hidden behind a 500.
+      INVALID_INPUT: sharedErrors.INVALID_INPUT,
+      REF_MISSING: sharedErrors.REF_MISSING,
+      REF_CYCLE: sharedErrors.REF_CYCLE,
+      VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+      VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: `${basePath}/{resourceId}/resume`, tag, method: "POST" })
     .input(getServiceInput)
@@ -211,6 +276,7 @@ export const serviceContract = {
   setPlacement: oc
     .errors({
       NOT_FOUND: sharedErrors.NOT_FOUND,
+      PLACEMENT_UNSUPPORTED: sharedErrors.PLACEMENT_UNSUPPORTED,
       // The service has node-local volumes that will NOT follow it. Retry with
       // `acknowledgeVolumeLoss: true` to move anyway and start with empty ones.
       PLACEMENT_VOLUME_LOSS: {
@@ -218,6 +284,13 @@ export const serviceContract = {
         message: "Moving this service leaves its volumes behind." as const,
         data: z.object({ mounts: z.array(z.string()) }),
       },
+      // The move redeploys: a stored reference that no longer resolves is
+      // named, not hidden behind a 500.
+      INVALID_INPUT: sharedErrors.INVALID_INPUT,
+      REF_MISSING: sharedErrors.REF_MISSING,
+      REF_CYCLE: sharedErrors.REF_CYCLE,
+      VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+      VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: `${basePath}/{resourceId}/placement`, tag, method: "POST" })
     .input(
@@ -275,6 +348,8 @@ export const serviceContract = {
         INVALID_INPUT: sharedErrors.INVALID_INPUT,
         REF_MISSING: sharedErrors.REF_MISSING,
         REF_CYCLE: sharedErrors.REF_CYCLE,
+        VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+        VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
       })
       .meta({ path: `${basePath}/{resourceId}/env/{key}`, tag, method: "PUT" })
       .input(setEnvInput)
@@ -283,6 +358,13 @@ export const serviceContract = {
     unset: oc
       .errors({
         NOT_FOUND: sharedErrors.NOT_FOUND,
+        // A redeploy resolves the stored env: a reference that no longer
+        // resolves is named, not hidden behind a 500.
+        INVALID_INPUT: sharedErrors.INVALID_INPUT,
+        REF_MISSING: sharedErrors.REF_MISSING,
+        REF_CYCLE: sharedErrors.REF_CYCLE,
+        VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+        VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
       })
       .meta({ path: `${basePath}/{resourceId}/env/{key}`, tag, method: "DELETE" })
       .input(unsetEnvInput)
@@ -294,6 +376,8 @@ export const serviceContract = {
         INVALID_INPUT: sharedErrors.INVALID_INPUT,
         REF_MISSING: sharedErrors.REF_MISSING,
         REF_CYCLE: sharedErrors.REF_CYCLE,
+        VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+        VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
       })
       .meta({ path: `${basePath}/{resourceId}/env`, tag, method: "POST" })
       .input(bulkEnvInput)
@@ -454,13 +538,31 @@ export const serviceContract = {
       .output(z.array(serviceMountSchema)),
 
     add: oc
-      .errors({ NOT_FOUND: sharedErrors.NOT_FOUND })
+      .errors({
+        NOT_FOUND: sharedErrors.NOT_FOUND,
+        // A redeploy resolves the stored env: a reference that no longer
+        // resolves is named, not hidden behind a 500.
+        INVALID_INPUT: sharedErrors.INVALID_INPUT,
+        REF_MISSING: sharedErrors.REF_MISSING,
+        REF_CYCLE: sharedErrors.REF_CYCLE,
+        VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+        VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
+      })
       .meta({ path: `${basePath}/{resourceId}/mounts`, tag, method: "POST" })
       .input(addMountInput)
       .output(serviceMountSchema),
 
     remove: oc
-      .errors({ NOT_FOUND: sharedErrors.NOT_FOUND })
+      .errors({
+        NOT_FOUND: sharedErrors.NOT_FOUND,
+        // A redeploy resolves the stored env: a reference that no longer
+        // resolves is named, not hidden behind a 500.
+        INVALID_INPUT: sharedErrors.INVALID_INPUT,
+        REF_MISSING: sharedErrors.REF_MISSING,
+        REF_CYCLE: sharedErrors.REF_CYCLE,
+        VAULT_UNRESOLVED: sharedErrors.VAULT_UNRESOLVED,
+        VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
+      })
       .meta({ path: `${basePath}/{resourceId}/mounts`, tag, method: "DELETE" })
       .input(removeMountInput)
       .output(z.object({ ok: z.boolean() })),

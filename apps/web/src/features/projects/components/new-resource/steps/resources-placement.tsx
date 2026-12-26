@@ -18,7 +18,7 @@ import { orpc } from "@/shared/server/orpc";
 import { useFormContext } from "../form-context";
 import { SectionHeader } from "../form-primitives";
 
-export interface SwarmNode {
+interface SwarmNode {
   id: string;
   name: string;
   cpuTotal: number;
@@ -129,11 +129,7 @@ export function PlacementSection() {
                     variant="outline"
                     className="h-7"
                     render={() => (
-                      <Link
-                        to="/$orgSlug/servers"
-                        params={{ orgSlug }}
-                        search={{ tab: "overview" }}
-                      >
+                      <Link to="/$orgSlug/servers" params={{ orgSlug }}>
                         Register a server
                       </Link>
                     )}

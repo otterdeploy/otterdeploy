@@ -28,10 +28,24 @@ import * as z from "zod";
 
 const CLOUDFLARE_API = "https://api.cloudflare.com/client/v4";
 
+/** Budget for one Cloudflare call. Every call here sits on an operator's
+ *  request (save settings, list zones, upsert a record), which used to hang
+ *  for as long as the connection did. */
+const CLOUDFLARE_REQUEST_TIMEOUT_MS = 15_000;
+
+/** "Invalid API Token": also what `/user/tokens/verify` answers for an
+ *  account-owned token, which is verified under its account instead. */
+const CLOUDFLARE_INVALID_TOKEN_CODE = 1000;
+
 /** `code` for a failure that never reached the API (DNS, TLS, timeout,
  *  unparseable body). Cloudflare's own error codes are positive, so 0 is
  *  unambiguous. */
 export const CLOUDFLARE_TRANSPORT_CODE = 0;
+
+/** Printable ASCII, no spaces: every shape of Cloudflare API token. */
+const CLOUDFLARE_TOKEN_SHAPE = /^[\x21-\x7e]+$/;
+const NOT_A_CLOUDFLARE_TOKEN =
+  "That is not a Cloudflare API token (it has characters a token never has).";
 
 export class CloudflareError extends TaggedError("CloudflareError")<{
   message: string;
@@ -62,6 +76,21 @@ const cfStatusSchema = z.looseObject({
     .optional(),
 });
 
+/** Cloudflare's own error, with the wait it asks for when it rate limits: a
+ *  429 blocks the token for minutes, so the operator is told for how long
+ *  rather than left to retry into the block. */
+function apiFailure(
+  res: Response,
+  first: { code?: number; message?: string } | undefined,
+): CloudflareError {
+  const message = first?.message ?? `Cloudflare API ${res.status} ${res.statusText}`;
+  const retryAfter = res.status === 429 ? res.headers.get("retry-after") : null;
+  return new CloudflareError(
+    retryAfter ? `${message} (rate limited; retry after ${retryAfter}s)` : message,
+    first?.code ?? res.status,
+  );
+}
+
 /**
  * One request, returning the WHOLE envelope: pagination needs `result_info`,
  * which {@link cfFetch} discards. Both live here so the `success`/`errors`
@@ -75,6 +104,13 @@ async function cfEnvelope<T>(
   resultSchema: z.ZodType<T>,
   init: RequestInit = {},
 ): Promise<Result<CFEnvelope<T>, CloudflareError>> {
+  // A Cloudflare API token is printable ASCII. Anything else cannot even be
+  // put in an Authorization header: `Headers.set` threw a TypeError out of a
+  // module that promises not to throw, an untyped 500. It is a
+  // token Cloudflare would reject, so it is reported as one.
+  if (!CLOUDFLARE_TOKEN_SHAPE.test(token)) {
+    return Result.err(new CloudflareError(NOT_A_CLOUDFLARE_TOKEN, CLOUDFLARE_INVALID_TOKEN_CODE));
+  }
   // Merge via `Headers`: it accepts every HeadersInit shape (plain object,
   // entry array, Headers instance) where an object spread only handled the
   // first. Caller-provided headers still win over the defaults.
@@ -82,7 +118,12 @@ async function cfEnvelope<T>(
   if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const res = await Result.tryPromise({
-    try: () => fetch(`${CLOUDFLARE_API}${path}`, { ...init, headers }),
+    try: () =>
+      fetch(`${CLOUDFLARE_API}${path}`, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(CLOUDFLARE_REQUEST_TIMEOUT_MS),
+      }),
     catch: (cause) =>
       new CloudflareError(
         cause instanceof Error ? cause.message : String(cause),
@@ -116,15 +157,7 @@ async function cfEnvelope<T>(
       ),
     );
   }
-  if (!status.data.success) {
-    return Result.err(
-      new CloudflareError(
-        status.data.errors?.[0]?.message ??
-          `Cloudflare API ${res.value.status} ${res.value.statusText}`,
-        status.data.errors?.[0]?.code ?? res.value.status,
-      ),
-    );
-  }
+  if (!status.data.success) return Result.err(apiFailure(res.value, status.data.errors?.[0]));
 
   const envelope = z
     .looseObject({
@@ -184,7 +217,19 @@ export async function verifyCloudflareToken(
   token: string,
 ): Promise<Result<{ active: boolean; status: string }, CloudflareError>> {
   const result = await cfFetch("/user/tokens/verify", token, tokenVerifySchema);
-  return result.map((r) => ({ active: r.status === "active", status: r.status }));
+  if (result.isOk() || result.error.code !== CLOUDFLARE_INVALID_TOKEN_CODE) {
+    return result.map((r) => ({ active: r.status === "active", status: r.status }));
+  }
+  // An account-owned token (what Cloudflare recommends for integrations) is
+  // only known to `/accounts/{id}/tokens/verify`, and the account id is not
+  // something the operator gives us. The product only ever uses the token
+  // for zones and DNS records, so a token that sees at least one zone is a
+  // working token. One that sees none (Cloudflare answers a disabled token's
+  // zone list with an empty page) keeps the rejection.
+  const zones = await cfFetch("/zones?per_page=5", token, z.array(cloudflareZoneSchema));
+  return zones.isOk() && zones.value.length > 0
+    ? Result.ok({ active: true, status: "active" })
+    : Result.err(result.error);
 }
 
 export async function listCloudflareZones(
@@ -234,11 +279,7 @@ export async function upsertCloudflareDnsRecord(input: {
   proxied?: boolean;
   ttl?: number;
 }): Promise<Result<{ id: string }, CloudflareError>> {
-  const existing = await cfFetch(
-    `/zones/${encodeURIComponent(input.zoneId)}/dns_records?type=${input.type}&name=${encodeURIComponent(input.name)}`,
-    input.token,
-    z.array(dnsRecordSchema),
-  );
+  const existing = await findDnsRecords(input);
   if (existing.isErr()) return Result.err(existing.error);
 
   const target = existing.value[0];
@@ -258,6 +299,26 @@ export async function upsertCloudflareDnsRecord(input: {
     );
     return patched.map(() => ({ id: target.id }));
   }
+  return createCloudflareDnsRecord(input);
+}
+
+type DnsRecordInput = Parameters<typeof upsertCloudflareDnsRecord>[0];
+
+/** The zone's records with exactly this name and type. */
+function findDnsRecords(
+  input: Pick<DnsRecordInput, "token" | "zoneId" | "type" | "name">,
+): Promise<Result<{ id: string }[], CloudflareError>> {
+  return cfFetch(
+    `/zones/${encodeURIComponent(input.zoneId)}/dns_records?type=${input.type}&name=${encodeURIComponent(input.name)}`,
+    input.token,
+    z.array(dnsRecordSchema),
+  );
+}
+
+/** Create one record. The caller has already established the name is free. */
+export async function createCloudflareDnsRecord(
+  input: DnsRecordInput,
+): Promise<Result<{ id: string }, CloudflareError>> {
   const created = await cfFetch(
     `/zones/${encodeURIComponent(input.zoneId)}/dns_records`,
     input.token,
@@ -274,4 +335,43 @@ export async function upsertCloudflareDnsRecord(input: {
     },
   );
   return created.map((r) => ({ id: r.id }));
+}
+
+export interface CloudflareDnsRecord {
+  id: string;
+  type: string;
+  content: string;
+  proxied: boolean;
+}
+
+const fullDnsRecordSchema = z.looseObject({
+  id: z.string(),
+  type: z.string(),
+  content: z.string(),
+  proxied: z.boolean().default(false),
+});
+
+/** Every record on the zone with exactly this name, of any type: what a
+ *  caller must look at before deciding a name is free to write. */
+export function listCloudflareDnsRecordsByName(input: {
+  token: string;
+  zoneId: string;
+  name: string;
+}): Promise<Result<CloudflareDnsRecord[], CloudflareError>> {
+  return cfFetch(
+    `/zones/${encodeURIComponent(input.zoneId)}/dns_records?name=${encodeURIComponent(input.name)}`,
+    input.token,
+    z.array(fullDnsRecordSchema),
+  );
+}
+
+/** One zone by id: how a stored zone id becomes a name the operator knows.
+ *  Also the cheapest live proof that a stored token still works. */
+export async function getCloudflareZone(
+  token: string,
+  zoneId: string,
+): Promise<Result<CloudflareZone, CloudflareError>> {
+  return (await cfFetch(`/zones/${encodeURIComponent(zoneId)}`, token, cloudflareZoneSchema)).map(
+    (zone) => ({ id: zone.id, name: zone.name, status: zone.status }),
+  );
 }

@@ -7,12 +7,16 @@
  * reachability check on add classifies where the host currently resolves,
  * which drives both the cert decision and whether it serves immediately:
  *
- *   pointed: resolves to our server IP ⇒ live now, real Let's Encrypt
- *               cert. Publishing that record is itself proof of control.
- *   proxied: resolves into a Cloudflare edge range ⇒ that address is
- *               shared, so it proves nothing: the TXT gate still applies.
- *               Once verified, Cloudflare terminates TLS and the origin
- *               serves `tls internal`.
+ *   pointed: resolves to our server IP ⇒ real Let's Encrypt cert. On a
+ *               single-org install publishing that record is itself proof
+ *               of control, so it is live now.
+ *   proxied: resolves into a Cloudflare edge range ⇒ Cloudflare
+ *               terminates TLS and the origin serves `tls internal`.
+ *               Counts as proof only on a single-org install.
+ *
+ * On a multi-org install neither is proof of WHICH org owns the name, so
+ * every custom host waits on the per-route TXT challenge (see
+ * `provenByDns`).
  *   unpointed, not pointed here yet ⇒ inert until the TXT proof or the A
  *               record lands (the UI shows both records to publish).
  *
@@ -31,29 +35,30 @@ import { randomBytes } from "node:crypto";
 
 import type { ProjectNotFoundError } from "../project/errors";
 
-import { reconcile } from "../../caddy";
+import { queueEdgeReload, queueReloadOf } from "../../caddy/edge-sync";
+import { insertResourceRoute, promotePrimaryRoute } from "../../caddy/primary-route";
 import {
-  clearPrimaryForResource,
   deleteProxyRoute,
   getProxyRouteByDomain,
   getProxyRouteById,
-  insertProxyRoute,
   listProxyRoutesByResourceId,
   type ProxyRouteRecord,
   updateProxyRoute,
 } from "../../caddy/queries";
 import { verifyDomainTxt } from "../../lib/dns-verify";
 import { checkDomainReachability } from "../../lib/domain-reachability";
-import { loadProject, loadResource } from "./context";
+import { loadResource } from "./context";
 import {
   acmeFor,
   acmeForExistingRoute,
+  isMultiOrgInstall,
   isReservedControlPlaneDomain,
   normalizeDomain,
   serverIpFor,
   type ServiceDomainView,
   toDomainView,
 } from "./domain-rules";
+import { captureAddressEnv, rollAddressChangesInBackground } from "./domains-address-roll";
 import { provenByDns, resolveUpstreamPort } from "./domains-check";
 import {
   DomainConflictError,
@@ -64,42 +69,10 @@ import {
 } from "./errors";
 import { type ResourceRef } from "./inputs";
 import { setPublicExposure, setServicePublicDomain, type ServiceRecord } from "./queries";
-import { redeployAndFanOut } from "./redeploy";
+import { serviceRuntimeName } from "./runtime-name";
 import { isUniqueViolation } from "./views";
 
 type NotFound = ProjectNotFoundError | ServiceNotFoundError;
-
-/**
- * Re-deploy this service and everything that references it, because its
- * public identity just changed.
- *
- * `DOMAIN` / `PUBLIC_URL` / `DOMAINS` are computed exports derived from the
- * proxy routes (see `serviceExports`), so adding, removing, or re-pointing a
- * host changes what `${{stack.<svc>.PUBLIC_URL}}` resolves to for this service
- * AND for every sibling that addresses it. Rendering Caddy alone moved the
- * route but left the containers holding the old address: an app told its own
- * URL at boot (MAIN_URL, NEXTAUTH_URL, a NEXT_PUBLIC_* baked into a bundle)
- * kept advertising the hostname it was first deployed with, so the operator
- * renamed a domain and got a site that loaded on the new host while its own
- * API calls went to the old one. Caddy render + redeploy, always together.
- *
- * Best-effort by design: the domain write has already been committed and the
- * route is already serving. A swarm that cannot roll right now must not turn
- * a successful domain change into an error the operator has to undo.
- */
-async function republishAddressDependents(input: ResourceRef, log: RequestLogger): Promise<void> {
-  const project = await loadProject(input);
-  if (project.isErr()) return;
-  const rolled = await redeployAndFanOut(
-    input.projectId,
-    input.resourceId,
-    project.value.slug,
-    log,
-  );
-  if (rolled.isErr()) {
-    log.set({ domainRepublish: { resourceId: input.resourceId, error: rolled.error.message } });
-  }
-}
 
 export async function addServiceDomain(
   input: ResourceRef & { domain: string; port?: number },
@@ -124,27 +97,30 @@ export async function addServiceDomain(
 
   const serverIp = await serverIpFor(input);
   const reachability = await checkDomainReachability({ domain, serverIp });
-  // DNS that already resolves to this server is proof of control (see
-  // `provenByDns`): those hosts serve immediately. Anything else stays inert
-  // behind the per-route TXT challenge until Recheck observes it.
-  const live = provenByDns(reachability.state);
-  const existing = await listProxyRoutesByResourceId(input.resourceId);
-
+  // On a single-org install, DNS that already resolves to this server is
+  // proof of control (see `provenByDns`): those hosts serve immediately.
+  // Anything else, and everything on a multi-org install, stays inert behind
+  // the per-route TXT challenge until Recheck observes it.
+  const live = provenByDns(reachability.state, { multiOrg: await isMultiOrgInstall() });
+  // The runtime name, environment suffix included: a staging service's host
+  // must reach staging's container, not production's.
+  const upstreamHost = await serviceRuntimeName(record);
+  // What the service and its dependents resolve their env to BEFORE the host
+  // exists, so only the ones whose env the new address changes roll after.
+  const addressBefore = await captureAddressEnv(input);
   let route: ProxyRouteRecord;
   try {
-    route = await insertProxyRoute({
+    route = await insertResourceRoute({
       projectId: input.projectId,
       resourceId: input.resourceId,
       type: "http",
       domain,
-      upstreamHost: record.service.serviceName,
+      upstreamHost,
       upstreamPort: upstreamPort.value,
       protocol: "http",
       usesAcme: live && acmeFor(domain, reachability.state),
       enabled: live,
       source: "custom",
-      // First host on the service is the one everything else mirrors.
-      isPrimary: existing.length === 0,
       dnsState: reachability.state,
       dnsCheckedAt: new Date(),
       domainVerifyToken: randomBytes(24).toString("base64url"),
@@ -165,8 +141,15 @@ export async function addServiceDomain(
       publicDomain: route.isPrimary ? domain : (record.service.publicDomain ?? domain),
     });
   }
-  if (route.enabled) await reconcile(log);
-  await republishAddressDependents(input, log);
+  // Queue the reload rather than wait for it: the row is durable now, and a
+  // Caddy reload can take tens of seconds. The route answers
+  // `edgeState: pending`; the reload settles it synced or failed, and that
+  // change reaches the panel over the project event stream.
+  if (route.enabled) route = await queueReloadOf(route);
+  // A service whose env mentions its own address, and every sibling
+  // addressing it, rolls behind the response; one that nothing references
+  // does not roll at all.
+  rollAddressChangesInBackground(input, addressBefore);
 
   log.set({
     domain: { action: "add", domain, dnsState: reachability.state, port: upstreamPort.value, live },
@@ -202,11 +185,13 @@ export async function recheckServiceDomain(
 
   const serverIp = await serverIpFor(input);
   const reachability = await checkDomainReachability({ domain: route.domain, serverIp });
-  // Generated hosts are ours by construction, and a host that now resolves to
-  // this server has proven itself the same way ACME would. Either way there
-  // is nothing left for the TXT challenge to establish.
+  // Generated hosts are ours by construction, and on a single-org install a
+  // host that now resolves to this server has proven itself the same way
+  // ACME would. Either way there is nothing left for the TXT challenge to
+  // establish. On a multi-org install only the TXT record proves which org.
   const ownership =
-    route.source === "generated" || provenByDns(reachability.state)
+    route.source === "generated" ||
+    provenByDns(reachability.state, { multiOrg: await isMultiOrgInstall() })
       ? { ok: true }
       : await verifyDomainTxt({
           domain: route.domain,
@@ -230,20 +215,21 @@ export async function recheckServiceDomain(
     });
   const enabled = ownershipVerified && record.service.publicEnabled;
 
-  const updated = await updateProxyRoute(input.routeId, {
+  let updated = await updateProxyRoute(input.routeId, {
     dnsState: reachability.state,
     dnsCheckedAt: new Date(),
     usesAcme,
     domainVerifiedAt,
     enabled,
-    upstreamHost: record.service.serviceName,
+    upstreamHost: await serviceRuntimeName(record),
   });
   if (!updated) return Result.err(new DomainNotFoundError({ routeId: input.routeId }));
 
   // Re-render if the cert decision flipped (e.g. DNS just started pointing
-  // here → switch from self-signed to ACME) and the route is live.
+  // here → switch from self-signed to ACME) and the route is live. Queued,
+  // not awaited: the row carries the reload's outcome.
   if (updated.enabled !== route.enabled || (updated.enabled && usesAcme !== route.usesAcme)) {
-    await reconcile(log);
+    updated = await queueReloadOf(updated);
   }
 
   log.set({ domain: { action: "recheck", domain: route.domain, dnsState: reachability.state } });
@@ -257,16 +243,16 @@ export async function setPrimaryServiceDomain(
   const owned = await loadOwnedRoute(input);
   if (owned.isErr()) return Result.err(owned.error);
 
-  await clearPrimaryForResource(input.resourceId);
-  const updated = await updateProxyRoute(input.routeId, { isPrimary: true });
+  const addressBefore = await captureAddressEnv(input);
+  const updated = await promotePrimaryRoute(input.resourceId, input.routeId);
   if (!updated) return Result.err(new DomainNotFoundError({ routeId: input.routeId }));
   await setServicePublicDomain(input.resourceId, updated.domain);
 
   // No reconcile: the routed host set is unchanged, only which one we
-  // advertise as canonical. A redeploy IS needed even so — `PUBLIC_URL` and
+  // advertise as canonical. A roll may be needed even so — `PUBLIC_URL` and
   // `DOMAIN` export the PRIMARY host, so promoting a different route changes
-  // the address every dependent resolves.
-  await republishAddressDependents(input, log);
+  // the address every dependent resolves. Behind the response.
+  rollAddressChangesInBackground(input, addressBefore);
   log.set({ domain: { action: "set-primary", domain: updated.domain } });
   return Result.ok(toDomainView(updated, await serverIpFor(input)));
 }
@@ -280,6 +266,7 @@ export async function removeServiceDomain(
   const { route } = owned.value;
 
   const all = await listProxyRoutesByResourceId(input.resourceId);
+  const addressBefore = await captureAddressEnv(input);
   await deleteProxyRoute(input.routeId);
   const survivors = all.filter((r) => r.id !== input.routeId);
 
@@ -292,15 +279,16 @@ export async function removeServiceDomain(
     // Promote a survivor: prefer a live host, fall back to any remaining
     // route, and mirror it.
     const next = survivors.find((r) => r.enabled) ?? survivors[0];
-    if (next) {
-      await updateProxyRoute(next.id, { isPrimary: true });
-      await setServicePublicDomain(input.resourceId, next.domain);
-    }
+    const promoted = next ? await promotePrimaryRoute(input.resourceId, next.id) : undefined;
+    if (promoted) await setServicePublicDomain(input.resourceId, promoted.domain);
   }
 
   // The removed host was (possibly) live; re-render to stop serving it.
-  await reconcile(log);
-  await republishAddressDependents(input, log);
+  // Queued, not awaited. There is no row left to carry the
+  // outcome, so a failed reload is retried by the edge watch, which sees the
+  // database's routes differ from the ones last loaded.
+  queueEdgeReload();
+  rollAddressChangesInBackground(input, addressBefore);
   log.set({ domain: { action: "remove", domain: route.domain } });
   return Result.ok({ ok: true });
 }

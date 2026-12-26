@@ -16,26 +16,34 @@
  * FIRST deploy with an unknown-variable error and succeeded only on the
  * second. See [[seedServiceExposure]], called from reconcile.ts's pass 1.5.
  */
+import type { ComposeExposed } from "@otterdeploy/shared/compose";
 import type { DeploymentId, OrganizationId, ProjectId, ResourceId } from "@otterdeploy/shared/id";
 import type { RequestLogger } from "evlog";
 
-import { db } from "@otterdeploy/db";
-import { deployment } from "@otterdeploy/db/schema/project";
 import { UPSTREAM_PROTOCOL_H2C, UPSTREAM_PROTOCOL_LABEL } from "@otterdeploy/shared/compose";
 import { mapLimit } from "@otterdeploy/shared/promise";
 import { Result } from "better-result";
-import { eq } from "drizzle-orm";
 import { createLogger } from "evlog";
 
 import type { ParsedComposeService } from "../../stack/compose";
 import type { SwarmServiceRuntime } from "../../swarm";
 
-import { setPrimaryRouteUpstreamProtocol } from "../../caddy/queries";
-import { insertDeployment, markDeploymentFailed } from "../project/deployments";
+import { listProxyRoutesByResourceId, setPrimaryRouteUpstreamProtocol } from "../../caddy/queries";
+import {
+  insertDeployment,
+  markDeploymentFailed,
+  markDeploymentRunning,
+} from "../project/deployments";
 import { normalizePublicHostInput } from "../service/domain-rules";
 import { exposeService } from "../service/expose";
-import { getServiceRecord, setServicePublicDomain } from "../service/queries";
+import {
+  getPrimaryHttpPort,
+  getServiceRecord,
+  replaceServicePorts,
+  setServicePublicDomain,
+} from "../service/queries";
 import { provisionFresh, redeployOne } from "../service/redeploy";
+import { setExposedSeedPending } from "./exposed-seed";
 import { friendlyServiceCollisionMessage } from "./queries";
 
 /**
@@ -49,9 +57,9 @@ export interface RolloutContext {
   organizationId: OrganizationId;
   projectSlug: string;
   stackResourceId: ResourceId;
-  /** Compose-service name → seed domain ("" = generated host). See
-   *  StackReconcileContext.exposedSeeds. */
-  exposedSeeds: ReadonlyMap<string, string>;
+  /** Compose-service name → its exposure seed (domain "" = generated host).
+   *  See StackReconcileContext.exposedSeeds. */
+  exposedSeeds: ReadonlyMap<string, ComposeExposed>;
 }
 
 /** One service that pass 1 committed a row for, ready to roll out. */
@@ -81,11 +89,16 @@ export function describeReconcileFailure(e: unknown, svcName: string): string {
  * applies ONCE, the moment a compose service is first materialized as a real
  * service_resource: via the exact same `exposeService` primitive the
  * child's own Settings toggle calls, so it lands in the single per-service
- * source of truth instead of a stack-level shadow record. Callers only fire
- * this when `isCreate` is true, so it never re-fires on a later reconcile and
- * never undoes an operator's own expose/unexpose. Best-effort: an exposure
- * failure is logged to the deploy progress but never fails the service's
- * otherwise-successful rollout.
+ * source of truth instead of a stack-level shadow record. Best-effort: an
+ * exposure failure is logged to the deploy progress but never fails the
+ * service's otherwise-successful rollout.
+ *
+ * A seed that failed is not dropped: its entry is marked
+ * `seedPending`, and every later deploy of the stack tries it again until it
+ * lands. Only a pending seed re-fires, and only while the child has no route
+ * at all, so a landed seed never re-fires and never undoes an operator's own
+ * expose/unexpose (unexpose keeps the routes; an operator who exposed the
+ * child by hand meanwhile has routes too, and the pending mark is cleared).
  */
 export async function seedServiceExposure(
   ctx: RolloutContext,
@@ -98,9 +111,18 @@ export async function seedServiceExposure(
   log: RequestLogger | undefined,
   progress: (line: string) => void,
 ): Promise<void> {
-  if (!isCreate) return;
-  const seedDomain = ctx.exposedSeeds.get(svcName);
-  if (seedDomain === undefined) return;
+  const seed = ctx.exposedSeeds.get(svcName);
+  if (seed === undefined) return;
+  if (!isCreate) {
+    if (seed.seedPending !== true) return;
+    if ((await listProxyRoutesByResourceId(resourceId)).length > 0) {
+      // The operator published (or unpublished) the child themselves.
+      await setExposedSeedPending(ctx.stackResourceId, svcName, false);
+      return;
+    }
+    await ensureSeedPort(ctx.projectId, resourceId, seed.port);
+  }
+  const seedDomain = seed.domain;
   const seedLog = log ?? createLogger({ operation: "compose.seed-expose" });
 
   // The wizard/manifest named an explicit public domain for this service
@@ -139,6 +161,40 @@ export async function seedServiceExposure(
     );
     await applyUpstreamProtocol(svcName, resourceId, labels, progress);
   }
+  // Landed: never again. Failed: the next deploy of the stack retries it.
+  const landed = seeded.isOk() && seeded.value.isOk();
+  if (landed === (seed.seedPending === true)) {
+    await setExposedSeedPending(ctx.stackResourceId, svcName, !landed);
+  }
+}
+
+/**
+ * A pending seed's port, made the child's primary http port when it has none.
+ *
+ * A child created before the seed's port was declared on create (see
+ * `withExposedPort` in ./reconcile-map.ts) came up with no port, which is
+ * exactly why its expose failed ("has no HTTP port to expose"). Retrying the
+ * expose alone would fail the same way forever. A child that already has an
+ * http port keeps it: that is the operator's (or the file's) choice.
+ */
+async function ensureSeedPort(
+  projectId: ProjectId,
+  resourceId: ResourceId,
+  seedPort: number,
+): Promise<void> {
+  const record = await getServiceRecord(projectId, resourceId);
+  if (!record || getPrimaryHttpPort(record.ports)) return;
+  // A udp/tcp entry at that port is left alone: the edge cannot front it.
+  if (record.ports.some((p) => p.containerPort === seedPort)) return;
+  await replaceServicePorts(resourceId, [
+    ...record.ports.map((p) => ({
+      containerPort: p.containerPort,
+      protocol: p.protocol,
+      appProtocol: p.appProtocol,
+      isPrimary: false,
+    })),
+    { containerPort: seedPort, protocol: "tcp", appProtocol: "http", isPrimary: true },
+  ]);
 }
 
 /**
@@ -211,10 +267,9 @@ async function settleServiceRollout<E>(input: {
     progress(`Service ${svcName}: failed, ${detail}`);
     return false;
   }
-  await db
-    .update(deployment)
-    .set({ status: "running", completedAt: new Date() })
-    .where(eq(deployment.id, input.deploymentId));
+  // Only a still-in-flight row: a cancel that landed during the rollout wins.
+  // The service itself did come up, so it still counts as rolled out.
+  await markDeploymentRunning(input.deploymentId);
   progress(`Service ${svcName}: rolled out.`);
   return true;
 }

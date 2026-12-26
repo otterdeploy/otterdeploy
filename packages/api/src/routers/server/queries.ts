@@ -223,6 +223,14 @@ export async function deleteServerRecord(input: {
   // would refuse to deploy at all. Clearing it means "schedulable again", which
   // is the honest state once the machine is gone.
   return db.transaction(async (tx) => {
+    // Delete first: a missing or foreign id changes nothing and is not-found
+    // (the old `tx.rollback()` threw, which surfaced as a 500).
+    const [deleted] = await tx
+      .delete(server)
+      .where(and(eq(server.id, input.serverId), eq(server.organizationId, input.organizationId)))
+      .returning({ id: server.id });
+    if (!deleted) return undefined;
+
     const orgProjects = tx
       .select({ id: project.id })
       .from(project)
@@ -269,17 +277,6 @@ export async function deleteServerRecord(input: {
         ),
       );
 
-    const [deleted] = await tx
-      .delete(server)
-      .where(and(eq(server.id, input.serverId), eq(server.organizationId, input.organizationId)))
-      .returning({ id: server.id });
-
-    // Server wasn't ours. Roll the unpin back rather than quietly editing
-    // another org's resources.
-    if (!deleted) {
-      tx.rollback();
-      return undefined;
-    }
     publishOrgEvent(input.organizationId, "servers");
     return { id: deleted.id, unpinnedResources: unpinned.length };
   });
@@ -294,16 +291,27 @@ export async function deleteServerRecord(input: {
  *
  * Idempotent: relies on the (organizationId, host) unique index added in
  * the server schema, so concurrent first-list races resolve to a single
- * row via ON CONFLICT DO NOTHING.
+ * row via ON CONFLICT.
+ *
+ * Runs on every `server.list`, so a row already canonical is not written:
+ * an unconditional upsert costs a row version, a lock and a `server` cache
+ * invalidation per list.
  */
 export async function bootstrapLocalhostIfMissing(organizationId: OrgId): Promise<void> {
+  const hostname = hostHostname() || null;
+  const [existing] = await db
+    .select({ name: server.name, hostname: server.hostname })
+    .from(server)
+    .where(and(eq(server.organizationId, organizationId), eq(server.host, "127.0.0.1")))
+    .limit(1);
+  if (existing && existing.name === "localhost" && existing.hostname === hostname) return;
+
   const cpuCount = os.cpus().length;
   const memTotalGb = Math.max(1, Math.round(os.totalmem() / 1024 ** 3));
-  const hostname = hostHostname() || null;
 
-  // Upsert: insert new orgs, and back-fill the canonical name/hostname pair
-  // on existing rows that were created before the schema split (when the OS
-  // hostname was stored as `name`).
+  // Insert new orgs; back-fill the canonical name/hostname pair on rows
+  // created before the schema split (when the OS hostname was stored as
+  // `name`).
   await db
     .insert(server)
     .values({

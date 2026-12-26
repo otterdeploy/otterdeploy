@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 
+import { projectRefs } from "../../authz/project-refs";
 import { networksContract } from "./contract-networks";
 
 const tag = "docker";
@@ -40,6 +41,21 @@ const containerSchema = z.object({
    *  project). False marks strays the operator started by hand: on a
    *  raw-daemon view those are exactly what you came to find. */
   managed: z.boolean(),
+  /** Whose container this is (see ./container-owner): a project's resource,
+   *  the install's own platform, or neither. Names are resolved server-side
+   *  so the Containers tab can group without a per-project fetch. */
+  owner: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("resource"),
+      resourceId: z.string(),
+      resourceName: z.string().nullable(),
+      projectSlug: z.string().nullable(),
+      projectName: z.string().nullable(),
+      environmentSlug: z.string().nullable(),
+    }),
+    z.object({ kind: z.literal("platform"), role: z.string().nullable() }),
+    z.object({ kind: z.literal("unmanaged") }),
+  ]),
 });
 
 const imageSchema = z.object({
@@ -176,6 +192,9 @@ const listImagesInput = z.object({
 
 const idInput = z.object({ id: z.string().min(1) });
 
+/** A Docker object id (container, image) names nothing a project owns. */
+const dockerObjectRefs = projectRefs({ id: "none" });
+
 export const dockerContract = {
   containers: {
     list: oc
@@ -184,11 +203,13 @@ export const dockerContract = {
       .input(listContainersInput)
       .output(z.array(containerSchema)),
     inspect: oc
+      .meta(dockerObjectRefs)
       .errors({ ...serverError, ...notFoundError })
       .meta({ path: `${basePath}/containers/inspect`, tag, method: "GET" })
       .input(idInput)
       .output(containerInspectSchema),
     logs: oc
+      .meta(dockerObjectRefs)
       .errors({ ...serverError, ...notFoundError })
       .meta({ path: `${basePath}/containers/logs`, tag, method: "GET" })
       .input(
@@ -207,11 +228,13 @@ export const dockerContract = {
       .input(listImagesInput)
       .output(z.array(imageSchema)),
     inspect: oc
+      .meta(dockerObjectRefs)
       .errors({ ...serverError, ...notFoundError })
       .meta({ path: `${basePath}/images/inspect`, tag, method: "GET" })
       .input(idInput)
       .output(imageInspectSchema),
     remove: oc
+      .meta(dockerObjectRefs)
       .errors({ ...serverError, ...notFoundError, ...conflictError })
       .meta({ path: `${basePath}/images/remove`, tag, method: "POST" })
       .input(z.object({ id: z.string().min(1), force: z.boolean().optional() }))

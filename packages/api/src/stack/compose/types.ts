@@ -50,6 +50,13 @@ export interface ParsedResources {
 
 export type ParsedRestart = "no" | "always" | "on-failure" | "unless-stopped";
 
+/** One `env_file` entry. Compose refuses to start a service whose REQUIRED
+ *  env_file is missing; `required: false` (long form) lets it skip. */
+export interface ParsedEnvFile {
+  path: string;
+  required: boolean;
+}
+
 export interface ParsedComposeService {
   name: string;
   /** Image ref, or `null` when the service builds from source. */
@@ -57,10 +64,17 @@ export interface ParsedComposeService {
   build: ParsedBuild | null;
   command: string[] | null;
   entrypoint: string[] | null;
+  /** `environment` entries that carry a value (`KEY=value`, `KEY: value`). */
   env: Record<string, string>;
-  /** `env_file` paths (relative to the stack tree); read + merged into `env`
-   *  at deploy time from the materialized files. */
-  envFile: string[];
+  /**
+   * `environment` entries with no value (`- KEY`, `KEY:`): compose passes the
+   * same-named variable through, and leaves the key unset when there is none.
+   * Never an empty string.
+   */
+  passthroughEnv: string[];
+  /** `env_file` targets, relative to the compose file; read + merged under
+   *  `env` at deploy time (see routers/compose/env-files.ts). */
+  envFile: ParsedEnvFile[];
   ports: ParsedPort[];
   volumes: ParsedMount[];
   networks: string[];
@@ -68,6 +82,15 @@ export interface ParsedComposeService {
   replicas: number;
   resources: ParsedResources;
   restart: ParsedRestart;
+  /**
+   * Compose `stop_grace_period` as written ("1m30s"): how long the runtime
+   * waits after the stop signal before killing the container. Null when the
+   * file does not say. A database child that is killed mid-checkpoint panics on
+   * its next start, so the file's own value is honoured.
+   */
+  stopGracePeriod: string | null;
+  /** Compose `stop_signal` (`SIGINT`, `SIGQUIT`, ...), or null for the image's own. */
+  stopSignal: string | null;
   dependsOn: string[];
   /**
    * Compose `labels`, normalized to a flat map (compose allows both the map

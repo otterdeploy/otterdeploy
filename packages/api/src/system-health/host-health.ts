@@ -22,6 +22,7 @@ import { freemem, totalmem } from "node:os";
 import type { HostDiskIo, HostNetworkInterface } from "./proc-io";
 
 import { getBranchPoolHealth, type BranchPoolHealth } from "./branch-pool";
+import { buildSandboxRecommendations, readBuildSandboxStatus } from "./build-sandbox";
 import { readProcTelemetry } from "./host-telemetry";
 import { parseArcSize, type HostCpu, type HostLoad } from "./proc-cpu";
 import { readFilesystems, type HostFilesystem } from "./proc-filesystems";
@@ -123,6 +124,9 @@ export interface HostHealth {
   /** Per interface (loopback excluded). */
   network: HostNetworkInterface[] | null;
   docker: DockerUsage | null;
+  /** The Docker engine's version (`docker info` ServerVersion), or null when
+   *  the daemon did not answer. Written to the server row on ingest. */
+  dockerVersion: string | null;
   /** ZFS database-branching pool, when this install provisioned one. */
   branchPool: BranchPoolHealth | null;
   recommendations: HealthRecommendation[];
@@ -248,8 +252,28 @@ async function readDockerUsage(): Promise<DockerUsage | null> {
   }
 }
 
+/** The engine version, from the same socket the usage numbers come from. */
+async function readDockerVersion(): Promise<string | null> {
+  const docker = Docker.fromEnv();
+  try {
+    const info = await docker.system.info();
+    return info.isOk() && info.value.ServerVersion ? info.value.ServerVersion : null;
+  } finally {
+    docker.destroy();
+  }
+}
+
 export async function getHostHealth(): Promise<HostHealth> {
-  const [memory, disk, filesystems, telemetry, dockerUsage, branchPool] = await Promise.all([
+  const [
+    memory,
+    disk,
+    filesystems,
+    telemetry,
+    dockerUsage,
+    branchPool,
+    buildSandbox,
+    dockerVersion,
+  ] = await Promise.all([
     readMemory(),
     readDisk(),
     readFilesystems(),
@@ -266,6 +290,13 @@ export async function getHostHealth(): Promise<HostHealth> {
       ),
       DOCKER_USAGE_TIMEOUT_MS,
     ),
+    readBuildSandboxStatus(),
+    withTimeout(
+      Result.tryPromise({ try: () => readDockerVersion(), catch: () => null }).then((r) =>
+        r.isOk() ? r.value : null,
+      ),
+      DOCKER_USAGE_TIMEOUT_MS,
+    ),
   ]);
   return {
     memory,
@@ -276,8 +307,12 @@ export async function getHostHealth(): Promise<HostHealth> {
     diskIo: telemetry.diskIo,
     network: telemetry.network,
     docker: dockerUsage,
+    dockerVersion,
     branchPool,
-    recommendations: deriveRecommendations(memory, disk, dockerUsage, branchPool),
+    recommendations: [
+      ...buildSandboxRecommendations(buildSandbox),
+      ...deriveRecommendations(memory, disk, dockerUsage, branchPool),
+    ],
     sampledAt: new Date().toISOString(),
   };
 }

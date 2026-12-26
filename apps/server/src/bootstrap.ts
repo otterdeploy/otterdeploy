@@ -17,13 +17,21 @@ import {
 } from "@otterdeploy/api/edge-logs";
 import { edgeLogPersistEnabled } from "@otterdeploy/api/lib/platform-runtime-settings";
 import { ensureServerIp, ensureServerIpv6 } from "@otterdeploy/api/lib/server-ip";
+import { migrationFinalized } from "@otterdeploy/api/otterd/migration/store";
 import { runProvisionJob } from "@otterdeploy/api/routers/server/provision-runner";
+import { runServiceRollout } from "@otterdeploy/api/routers/service/rollout";
 import { finalizeUpdateRunOnBoot } from "@otterdeploy/api/routers/system/apply";
+import { reconcileDockerNetworks } from "@otterdeploy/api/runtime/docker-network-reconcile";
 import { initializeSwarm } from "@otterdeploy/api/swarm";
 import { reloadAuth } from "@otterdeploy/auth";
 import { runMigrations } from "@otterdeploy/db/migrate";
 import { env } from "@otterdeploy/env/server";
-import { createWorkers, jobs as allJobs, ProvisionServerPayload } from "@otterdeploy/jobs";
+import {
+  createWorkers,
+  jobs as allJobs,
+  ProvisionServerPayload,
+  ServiceRolloutPayload,
+} from "@otterdeploy/jobs";
 import { Result } from "better-result";
 import { log } from "evlog";
 
@@ -77,6 +85,13 @@ async function resolvePublicAddresses(): Promise<void> {
   }
 }
 
+/** The innermost `cause` message: Postgres's own words under drizzle's wrapper. */
+function rootCauseMessage(cause: unknown): string {
+  let current = cause;
+  while (current instanceof Error && current.cause instanceof Error) current = current.cause;
+  return current instanceof Error ? current.message : String(current);
+}
+
 async function bootstrap() {
   // Apply any pending DB migrations BEFORE anything reads the schema. Idempotent
   // (tracked in drizzle.__drizzle_migrations, so a no-op once up to date) and
@@ -91,7 +106,15 @@ async function bootstrap() {
   migrated.match({
     ok: () => log.info({ startup: { step: "migrate", status: "ready" } }),
     err: (err) => {
-      log.error({ startup: { step: "migrate", status: "failed" }, error: err.message });
+      // drizzle wraps a failing statement as "Failed query: <the whole SQL>",
+      // with Postgres's own message on `cause`. A migration that refuses to
+      // run (e.g. global_project_slugs on cross-org duplicate slugs) says what
+      // the operator must do in that message, so surface it on its own.
+      log.error({
+        startup: { step: "migrate", status: "failed" },
+        error: err.message,
+        reason: rootCauseMessage(err.cause),
+      });
       process.exit(1);
     },
   });
@@ -186,18 +209,25 @@ async function bootstrap() {
       }),
   });
 
+  // The otterd runtime schedules through its own control plane, as does an
+  // install whose migration onto otterd is finalized; a Swarm on this host
+  // would only be state nothing uses.
   const swarm = await Result.tryPromise({
-    try: () => initializeSwarm(),
+    try: async () =>
+      env.DEPLOY_RUNTIME === "otterd" || (await migrationFinalized()) ? null : initializeSwarm(),
     catch: (cause) => new BootstrapError({ step: "swarm", cause }),
   });
   swarm.match({
-    ok: () => log.info({ startup: { step: "swarm", status: "ready" } }),
+    ok: (r) => log.info({ startup: { step: "swarm", status: r === null ? "skipped" : "ready" } }),
     err: (err) =>
       log.error({
         startup: { step: "swarm", status: "failed" },
         error: err.message,
       }),
   });
+
+  // Fail startup rather than advertise an isolated runtime after a failed transition.
+  await reconcileDockerNetworks();
 
   await resolvePublicAddresses();
 
@@ -232,17 +262,27 @@ async function bootstrap() {
         // toolchain). server.provision's real handler lives in @otterdeploy/api
         // (SSH + manager socket) and can't live in packages/jobs, so we swap it
         // in here: same override mechanism the builder uses for deploys.
+        // service.rollout (an image service's health-gated rollout, run off
+        // the request) is wired the same way: its handler drives the runtime.
         jobs: allJobs
           .filter((j) => j.name !== "deploy.triggered")
-          .map((j) =>
-            j.name === "server.provision"
-              ? {
-                  ...j,
-                  handler: (payload: unknown) =>
-                    runProvisionJob(ProvisionServerPayload.parse(payload)),
-                }
-              : j,
-          ),
+          .map((j) => {
+            if (j.name === "server.provision") {
+              return {
+                ...j,
+                handler: (payload: unknown) =>
+                  runProvisionJob(ProvisionServerPayload.parse(payload)),
+              };
+            }
+            if (j.name === "service.rollout") {
+              return {
+                ...j,
+                handler: (payload: unknown) =>
+                  runServiceRollout(ServiceRolloutPayload.parse(payload)),
+              };
+            }
+            return j;
+          }),
       }),
     catch: (cause) => new BootstrapError({ step: "workers", cause }),
   });

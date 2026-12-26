@@ -156,6 +156,13 @@ export const EXAMPLES: Record<string, Example[]> = {
     { note: "issue a short-lived credential instead", run: "db url postgres --ephemeral" },
   ],
   "db creds list": [{ note: "list issued credentials", run: "db creds list postgres" }],
+  "db rotate-password": [
+    {
+      note: "rotate the password and redeploy every service that uses it",
+      run: "db rotate-password postgres",
+    },
+    { note: "skip the prompt (CI)", run: "db rotate-password postgres --yes" },
+  ],
 
   "backups run": [
     { note: "back up a database now", run: "backups run postgres" },
@@ -179,6 +186,18 @@ export const EXAMPLES: Record<string, Example[]> = {
     { note: "create a project", run: "project create --name Storefront --slug storefront" },
   ],
   "org use": [{ note: "switch the active organization", run: "org use otter-labs" }],
+  // A URL, where `org use` takes a slug: the two read alike and are not, so
+  // the shape is worth showing once.
+  "context use": [
+    {
+      note: "switch which control plane commands talk to",
+      run: "context use https://otter.acme.com",
+    },
+  ],
+  logout: [
+    { note: "sign out of the current control plane", run: "logout" },
+    { note: "sign out of every one of them", run: "logout --all" },
+  ],
   "tokens create": [
     { note: "create an API key for CI", run: "tokens create --name ci --expires 90d" },
   ],

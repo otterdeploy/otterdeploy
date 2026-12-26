@@ -20,6 +20,7 @@ import type { DeploymentId, PreviewId, ResourceId } from "@otterdeploy/shared/id
 import type { JsonObject } from "@otterdeploy/shared/json";
 
 import { db } from "@otterdeploy/db";
+import { user } from "@otterdeploy/db/schema/auth";
 import { deployment, project, resource } from "@otterdeploy/db/schema/project";
 import { hasPrefix, ID_PREFIX } from "@otterdeploy/shared/id";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -54,10 +55,18 @@ export interface DeploymentRow {
   gitCommitAuthor: string | null;
   gitCommitAuthorAvatar: string | null;
   sourceSha: string | null;
+  /** Who asked for this deployment, when someone did. Not the commit author. */
+  triggeredByUserId: string | null;
   errorMessage: string | null;
   completedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Who asked for a deployment, as its history names them. */
+export interface DeploymentActor {
+  name: string;
+  image: string | null;
 }
 
 interface InsertInput {
@@ -87,6 +96,49 @@ interface InsertInput {
     commitAuthor?: string | null;
     commitAuthorAvatar?: string | null;
   };
+}
+
+/**
+ * What a build of this service is, for its deployment history: its first
+ * (`create`), or a later one (`redeploy`). Any deployment already recorded,
+ * whatever became of it, makes this one not the first.
+ */
+export async function gitBuildReason(resourceId: ResourceId): Promise<"create" | "redeploy"> {
+  const [prior] = await db
+    .select({ id: deployment.id })
+    .from(deployment)
+    .where(and(eq(deployment.resourceId, resourceId), isNull(deployment.previewId)))
+    .limit(1)
+    .$withCache(false);
+  return prior ? "redeploy" : "create";
+}
+
+export type ListedDeployment = DeploymentRow & { triggeredBy: DeploymentActor | null };
+
+/** All deployments for a resource, newest first, with who asked for each.
+ *  Status is the value stored in the row. Derived live by
+ *  `listResourceDeployments`. */
+export async function listDeploymentsByResource(
+  resourceId: ResourceId,
+  // Base rows by default; a preview id scopes to that PR's deployments (the
+  // preview panel's history view).
+  previewId: PreviewId | null = null,
+): Promise<ListedDeployment[]> {
+  const rows = await db
+    .select({ row: deployment, actorName: user.name, actorImage: user.image })
+    .from(deployment)
+    .leftJoin(user, eq(user.id, deployment.triggeredByUserId))
+    .where(
+      and(
+        eq(deployment.resourceId, resourceId),
+        previewId ? eq(deployment.previewId, previewId) : isNull(deployment.previewId),
+      ),
+    )
+    .orderBy(desc(deployment.createdAt));
+  return rows.map(({ row, actorName, actorImage }) => ({
+    ...row,
+    triggeredBy: actorName === null ? null : { name: actorName, image: actorImage ?? null },
+  }));
 }
 
 export async function insertDeployment(input: InsertInput): Promise<DeploymentRow> {
@@ -123,21 +175,31 @@ export async function insertDeployment(input: InsertInput): Promise<DeploymentRo
   return row;
 }
 
-/** Mark an existing deployment terminal (failed). Used when provisioning
+/** Mark an in-flight deployment terminal (failed). Used when provisioning
  *  throws before swarm can take over the lifecycle. Most state transitions
- *  happen lazily via task observation in the list endpoint instead. */
+ *  happen lazily via task observation in the list endpoint instead.
+ *
+ *  Only from pending/building, like every terminal write on this row (see
+ *  the builder's markFailed): a cancelled, superseded or already-settled row
+ *  stays what it is. Returns whether this call settled the row; false is not
+ *  an error, it means an earlier terminal write won, and then nothing is
+ *  published or announced (that write owned the notification). */
 export async function markDeploymentFailed(
   deploymentId: DeploymentId,
   errorMessage: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const settled = await db
     .update(deployment)
     .set({
       status: "failed",
       errorMessage,
       completedAt: new Date(),
     })
-    .where(eq(deployment.id, deploymentId));
+    .where(
+      and(eq(deployment.id, deploymentId), inArray(deployment.status, ["pending", "building"])),
+    )
+    .returning({ id: deployment.id });
+  if (settled.length === 0) return false;
 
   // Fan a deploy.failed event out to subscribed notification channels.
   // Best-effort: emitPlatformEvent never throws into this path.
@@ -158,7 +220,7 @@ export async function markDeploymentFailed(
     void publishResourceChanged(info.resourceId);
     // The column is an unbranded text FK; hasPrefix is a real narrowing check
     // (every org id is minted "org_…" by the auth generateId hook).
-    if (!hasPrefix(info.organizationId, ID_PREFIX.organization)) return;
+    if (!hasPrefix(info.organizationId, ID_PREFIX.organization)) return true;
     await emitPlatformEvent({
       organizationId: info.organizationId,
       eventId: "deploy.failed",
@@ -172,6 +234,29 @@ export async function markDeploymentFailed(
       },
     });
   }
+  return true;
+}
+
+/** Mark an in-flight deployment terminal (running): the rollout its caller
+ *  drove came up. Only from pending/building (see markDeploymentFailed): an
+ *  operator's cancel or the reconcile's failure that landed first wins, and
+ *  the row is not brought back to life. Returns whether this call settled it.
+ *  `errorMessage` carries a partial outcome (a stack with some failed
+ *  services); null clears it. */
+export async function markDeploymentRunning(
+  deploymentId: DeploymentId,
+  errorMessage: string | null = null,
+): Promise<boolean> {
+  const settled = await db
+    .update(deployment)
+    .set({ status: "running", completedAt: new Date(), errorMessage })
+    .where(
+      and(eq(deployment.id, deploymentId), inArray(deployment.status, ["pending", "building"])),
+    )
+    .returning({ resourceId: deployment.resourceId });
+  const [row] = settled;
+  if (row) void publishResourceChanged(row.resourceId);
+  return row !== undefined;
 }
 
 /** Drop a deployment row. Used by the recovery path in

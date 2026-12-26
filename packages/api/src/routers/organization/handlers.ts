@@ -6,21 +6,23 @@
 
 import type { OrganizationId } from "@otterdeploy/shared/id";
 
-import { db } from "@otterdeploy/db";
-import { PLATFORM_SETTINGS_ID, platformSettings } from "@otterdeploy/db/schema/platform";
 import { Result, TaggedError } from "better-result";
-import { eq } from "drizzle-orm";
 
+import { writeBaseDomainRecords, type PointRecordOutcome } from "../../lib/base-domain-dns";
 import {
+  CLOUDFLARE_TRANSPORT_CODE,
+  type CloudflareError,
   listCloudflareZones,
-  upsertCloudflareDnsRecord,
   verifyCloudflareToken,
   type CloudflareZone,
 } from "../../lib/cloudflare";
-import { VERIFY_TXT_PREFIX, verifyDomainTxt, type VerifyOutcome } from "../../lib/dns-verify";
+import { verifyDomainTxt, type VerifyOutcome } from "../../lib/dns-verify";
+import { repairBaseDomainWildcard, type WildcardRepair } from "./base-domain";
+import { OrganizationNotFoundError } from "./errors";
 import {
   getOrganizationById,
   markOrganizationBaseDomainVerified,
+  readPlatformServerIps,
   setOrganizationBaseDomain,
   setOrganizationCloudflareConfig,
 } from "./queries";
@@ -55,15 +57,6 @@ function toView(
   };
 }
 
-class OrganizationNotFoundError extends TaggedError("OrganizationNotFoundError")<{
-  organizationId: OrgId;
-  message: string;
-}>() {
-  constructor(organizationId: OrgId) {
-    super({ organizationId, message: `organization ${organizationId} not found` });
-  }
-}
-
 export async function getOrganizationSettings(
   orgId: OrgId,
 ): Promise<Result<OrgSettingsView, OrganizationNotFoundError>> {
@@ -78,20 +71,49 @@ export async function updateOrganizationBaseDomain(input: {
 }): Promise<Result<OrgSettingsView, OrganizationNotFoundError>> {
   const row = await setOrganizationBaseDomain(input.organizationId, input.baseDomain);
   if (!row) return Result.err(new OrganizationNotFoundError(input.organizationId));
+  await repairBaseDomainWildcard(row);
   return Result.ok(toView(row));
+}
+
+/** The record one-click wrote or found, null when it left another one alone. */
+function recordIdOf(outcome: PointRecordOutcome): string | null {
+  return outcome.state === "elsewhere" ? null : outcome.recordId;
 }
 
 export interface VerifyDomainResponse extends VerifyOutcome {
   settings: OrgSettingsView | null;
 }
 
+type CloudflareConfigReason = "token" | "zone" | "domain" | "api" | "unreachable";
+
 class CloudflareConfigError extends TaggedError("CloudflareConfigError")<{
-  reason: "token" | "zone" | "domain" | "api";
+  reason: CloudflareConfigReason;
   message: string;
 }>() {
-  constructor(reason: "token" | "zone" | "domain" | "api", message: string) {
+  constructor(reason: CloudflareConfigReason, message: string) {
     super({ reason, message });
   }
+}
+
+/**
+ * A Cloudflare call that failed, as what the operator should hear. A failure
+ * that never reached Cloudflare (DNS, TLS, timeout) is not Cloudflare's
+ * verdict on the token: it was reported as "Cloudflare rejected token: <the
+ * fetch error>", blaming the token and echoing the transport's own text.
+ * It is `unreachable` now, in our words.
+ */
+function cloudflareFailure(
+  reason: Exclude<CloudflareConfigReason, "unreachable">,
+  error: CloudflareError,
+  describe: (message: string) => string,
+): CloudflareConfigError {
+  if (error.code === CLOUDFLARE_TRANSPORT_CODE) {
+    return new CloudflareConfigError(
+      "unreachable",
+      "Could not reach Cloudflare from this server. Check its outbound network, then try again.",
+    );
+  }
+  return new CloudflareConfigError(reason, describe(error.message));
 }
 
 export async function listZonesForToken(
@@ -103,7 +125,7 @@ export async function listZonesForToken(
   const verify = await verifyCloudflareToken(token);
   if (verify.isErr()) {
     return Result.err(
-      new CloudflareConfigError("token", `Cloudflare rejected token: ${verify.error.message}`),
+      cloudflareFailure("token", verify.error, (m) => `Cloudflare rejected token: ${m}`),
     );
   }
   if (!verify.value.active) {
@@ -113,7 +135,7 @@ export async function listZonesForToken(
   }
 
   const zones = await listCloudflareZones(token);
-  if (zones.isErr()) return Result.err(new CloudflareConfigError("api", zones.error.message));
+  if (zones.isErr()) return Result.err(cloudflareFailure("api", zones.error, (m) => m));
   return Result.ok(zones.value);
 }
 
@@ -130,9 +152,7 @@ export async function saveOrganizationCloudflareConfig(input: {
     // already-dead credentials.
     const verify = await verifyCloudflareToken(input.token);
     if (verify.isErr()) {
-      return Result.err(
-        new CloudflareConfigError("token", `Token rejected: ${verify.error.message}`),
-      );
+      return Result.err(cloudflareFailure("token", verify.error, (m) => `Token rejected: ${m}`));
     }
     if (!verify.value.active) {
       return Result.err(
@@ -160,6 +180,9 @@ export async function autoConfigureBaseDomainViaCloudflare(orgId: OrgId): Promis
       ok: boolean;
       txtRecordId: string | null;
       aRecordId: string | null;
+      wildcardRecordId: string | null;
+      apex: PointRecordOutcome["state"];
+      wildcard: PointRecordOutcome["state"];
       verify: { ok: boolean; reason: VerifyOutcome["reason"] };
       settings: OrgSettingsView;
     },
@@ -185,16 +208,11 @@ export async function autoConfigureBaseDomainViaCloudflare(orgId: OrgId): Promis
     );
   }
 
-  // Look up the platform's serverIp so the A record points at the right
-  // host. sslip fallback wouldn't help here. Auto-configure is only
-  // meaningful when the operator has a real IP to publish under their
-  // own domain.
-  const [settings] = await db
-    .select({ serverIp: platformSettings.serverIp })
-    .from(platformSettings)
-    .where(eq(platformSettings.id, PLATFORM_SETTINGS_ID))
-    .limit(1);
-  if (!settings?.serverIp) {
+  // The A records point at the platform's serverIp. The sslip fallback would
+  // not help here: auto-configure only means something when there is a real
+  // IP to publish under the operator's own domain.
+  const { serverIp, serverIpv6 } = await readPlatformServerIps();
+  if (!serverIp) {
     return Result.err(
       new CloudflareConfigError(
         "domain",
@@ -203,29 +221,17 @@ export async function autoConfigureBaseDomainViaCloudflare(orgId: OrgId): Promis
     );
   }
 
-  // TXT for verification + A for the apex itself. We don't create the
-  // `apps.<domain>` / `db.<domain>` records here: those are wildcards
-  // the operator can add manually for now (each resource lives at a
-  // unique subdomain so we'd otherwise be creating one A record per
-  // resource on every deploy, which gets noisy fast). A follow-up could
-  // create a `*.apps` / `*.db` wildcard CNAME and call it done.
-  const txt = await upsertCloudflareDnsRecord({
+  // TXT for verification, A for the apex, and the wildcard every service
+  // hostname (`<service>-<project>.<base>`) resolves through.
+  const written = await writeBaseDomainRecords({
     token: row.cloudflareApiToken,
     zoneId: row.cloudflareZoneId,
-    type: "TXT",
-    name: `${VERIFY_TXT_PREFIX}.${row.baseDomain}`,
-    content: row.baseDomainVerifyToken,
+    baseDomain: row.baseDomain,
+    serverIp,
+    serverIpv6,
+    verifyToken: row.baseDomainVerifyToken,
   });
-  if (txt.isErr()) return Result.err(new CloudflareConfigError("api", txt.error.message));
-
-  const a = await upsertCloudflareDnsRecord({
-    token: row.cloudflareApiToken,
-    zoneId: row.cloudflareZoneId,
-    type: "A",
-    name: row.baseDomain,
-    content: settings.serverIp,
-  });
-  if (a.isErr()) return Result.err(new CloudflareConfigError("api", a.error.message));
+  if (written.isErr()) return Result.err(cloudflareFailure("api", written.error, (m) => m));
 
   // Cloudflare-managed DNS typically propagates within ~10s. We
   // attempt verification immediately; if it fails (record not yet
@@ -243,8 +249,11 @@ export async function autoConfigureBaseDomainViaCloudflare(orgId: OrgId): Promis
 
   return Result.ok({
     ok: verifyResult.ok,
-    txtRecordId: txt.value.id,
-    aRecordId: a.value.id,
+    txtRecordId: written.value.txtRecordId,
+    aRecordId: recordIdOf(written.value.apex),
+    wildcardRecordId: recordIdOf(written.value.wildcard),
+    apex: written.value.apex.state,
+    wildcard: written.value.wildcard.state,
     verify: { ok: verifyResult.ok, reason: verifyResult.reason },
     settings: toView(updated),
   });
@@ -252,9 +261,10 @@ export async function autoConfigureBaseDomainViaCloudflare(orgId: OrgId): Promis
 
 export async function verifyOrganizationBaseDomain(
   orgId: OrgId,
-): Promise<Result<VerifyDomainResponse, OrganizationNotFoundError>> {
+): Promise<Result<VerifyDomainResponse & { wildcard: WildcardRepair }, OrganizationNotFoundError>> {
   const row = await getOrganizationById(orgId);
   if (!row) return Result.err(new OrganizationNotFoundError(orgId));
+  const wildcard = await repairBaseDomainWildcard(row);
 
   if (!row.baseDomain) {
     return Result.ok({
@@ -264,6 +274,7 @@ export async function verifyOrganizationBaseDomain(
       found: [],
       reason: "missing-token",
       settings: toView(row),
+      wildcard,
     });
   }
 
@@ -273,7 +284,7 @@ export async function verifyOrganizationBaseDomain(
   });
 
   if (!outcome.ok) {
-    return Result.ok({ ...outcome, settings: toView(row) });
+    return Result.ok({ ...outcome, settings: toView(row), wildcard });
   }
 
   // Stamp verified: the next read of org.settings will show
@@ -282,5 +293,6 @@ export async function verifyOrganizationBaseDomain(
   return Result.ok({
     ...outcome,
     settings: updated ? toView(updated) : toView(row),
+    wildcard,
   });
 }

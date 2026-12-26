@@ -15,6 +15,7 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
 
+import { projectRefs } from "../../../authz/project-refs";
 import { zJsonObject } from "../../../lib/z-json";
 import { manifestSchema } from "../../../stack/manifest";
 import { getProjectInput } from "./project";
@@ -65,6 +66,16 @@ const manifestSaveOutput = z.object({
  *  and the safe answer is to refuse rather than silently scope to main. */
 const unknownEnvironment = {
   BAD_REQUEST: { status: 400, message: "Unknown environment" as const },
+} as const;
+
+/** An environment block that does not merge into a valid manifest. The
+ *  document is wrong, so 400. The handler replaces the message with one naming
+ *  the environment, the resource and the field. */
+const invalidOverride = {
+  INVALID_MANIFEST: {
+    status: 400,
+    message: "Environment overrides do not merge into a valid manifest" as const,
+  },
 } as const;
 
 const manifestDiffInput = z.object({
@@ -129,14 +140,22 @@ const manifestApplyOutput = z.object({
     }),
   ),
   lastAppliedAt: z.string(),
+  /** Image services this apply started rolling. Each rollout continues in the
+   *  background: follow its deployment for the outcome. */
+  rollouts: z.array(
+    z.object({ name: z.string(), resourceId: z.string(), deploymentId: z.string() }),
+  ),
 });
 
-// discard: undo pending changes. Resets the saved manifest to the
-// most recent successfully-applied snapshot (the `lastAppliedManifest`
-// column on the project row). After discard, manifest == current state
-// and the pending-changes bar disappears.
+// discard: undo the pending changes ONE environment shows. Each resource the
+// environment's diff lists (or each in `only`) goes back to how that
+// environment last applied it. After discard that environment's bar is
+// empty; other environments keep what they applied.
 const manifestDiscardInput = z.object({
   projectId: getProjectInput.shape.id,
+  // The environment whose bar is being discarded, as passed to `diff`.
+  // Omitted = the project's main environment.
+  environment: z.string().min(1).optional(),
   // Discard only these resources, leaving every other staged edit alone.
   // Omitted = discard everything, the original behaviour. Lets the pending-
   // changes bar drop one unwanted change without also throwing away the
@@ -192,6 +211,12 @@ const manifestApplyChangeInput = z.object({
   manifest: manifestSchema,
   expectedVersion: z.number().int().nonnegative(),
   environment: z.string().min(1).optional(),
+  // Upload-sourced services whose new source the caller sends right after
+  // this apply, as `otterdeploy deploy` does. Their field and env changes are
+  // saved and ride that upload's build: the running image is NOT rolled onto
+  // them first. A changed port above all, which the old image never listens
+  // on. Names that are not upload services are ignored.
+  sourceUploads: z.array(z.string().min(1)).max(200).optional(),
 });
 
 const manifestApplyChangeOutput = z.object({
@@ -205,6 +230,11 @@ const manifestApplyChangeOutput = z.object({
     }),
   ),
   lastAppliedAt: z.string(),
+  /** Image services this apply started rolling. Each rollout continues in the
+   *  background: follow its deployment for the outcome. */
+  rollouts: z.array(
+    z.object({ name: z.string(), resourceId: z.string(), deploymentId: z.string() }),
+  ),
 });
 
 const manifestExportInput = z.object({
@@ -222,34 +252,95 @@ const conflict = {
   },
 };
 
+/** The manifest's `project` names a different project than the one it is
+ *  being saved to. Refused, never silently corrected: the CLI resolves its
+ *  target from that field, so rewriting it would hide which project the file
+ *  really points at. */
+const projectMismatch = {
+  PROJECT_MISMATCH: {
+    status: 400,
+    message: "This manifest names a different project" as const,
+  },
+} as const;
+
+/**
+ * Apply found no saved manifest to reconcile. It used to answer SUCCESS with
+ * `appliedCount: 0` and nothing skipped, which a caller cannot tell apart from
+ * "already up to date" while nothing it asked for exists.
+ */
+/** A newly staged `server:` names a machine this install's runtime cannot
+ *  start anything on (plain Docker runs every workload on the control plane).
+ *  The message names the server. */
+const placementUnsupported = {
+  PLACEMENT_UNSUPPORTED: {
+    status: 422,
+    message: "This install runs services on the control plane only" as const,
+  },
+};
+
+/** The plan would delete a resource nothing in the manifest removed from this
+ *  environment. Refused before anything runs: a faulty plan must not be able
+ *  to delete a running service. The message names the resources. */
+const untracedDelete = {
+  UNTRACED_DELETE: {
+    status: 409,
+    message: "Refusing to delete a resource the manifest did not remove" as const,
+  },
+};
+
+const noManifest = {
+  NO_MANIFEST: {
+    status: 409,
+    message: "This project has no saved manifest to apply. Save one, then apply." as const,
+  },
+};
+
 export const manifestContractSlice = {
   get: oc
+    .meta(projectRefs({ id: "project" }))
     .errors(projectNotFoundErrors)
     .meta({ path: `${basePath}/{projectId}/manifest`, tag, method: "GET" })
     .input(getProjectInput)
     .output(manifestGetOutput),
   save: oc
-    .errors({ ...projectNotFoundErrors, ...conflict })
+    .meta(projectRefs({ "manifest.composes.*.gitRepoId": "none" }))
+    .errors({ ...projectNotFoundErrors, ...conflict, ...placementUnsupported, ...projectMismatch })
     .meta({ path: `${basePath}/{projectId}/manifest`, tag, method: "PUT" })
     .input(manifestSaveInput)
     .output(manifestSaveOutput),
   diff: oc
-    .errors({ ...projectNotFoundErrors, ...unknownEnvironment })
+    .meta(projectRefs({ "manifest.composes.*.gitRepoId": "none" }))
+    .errors({ ...projectNotFoundErrors, ...unknownEnvironment, ...invalidOverride })
     .meta({ path: `${basePath}/{projectId}/manifest/diff`, tag, method: "POST" })
     .input(manifestDiffInput)
     .output(manifestDiffOutput),
   apply: oc
-    .errors({ ...projectNotFoundErrors, ...unknownEnvironment })
+    .errors({
+      ...projectNotFoundErrors,
+      ...unknownEnvironment,
+      ...noManifest,
+      ...invalidOverride,
+      ...untracedDelete,
+    })
     .meta({ path: `${basePath}/{projectId}/manifest/apply`, tag, method: "POST" })
     .input(manifestApplyInput)
     .output(manifestApplyOutput),
   applyChange: oc
-    .errors({ ...projectNotFoundErrors, ...conflict, ...unknownEnvironment })
+    .meta(projectRefs({ "manifest.composes.*.gitRepoId": "none" }))
+    .errors({
+      ...projectNotFoundErrors,
+      ...conflict,
+      ...unknownEnvironment,
+      ...placementUnsupported,
+      ...invalidOverride,
+      ...projectMismatch,
+      ...untracedDelete,
+    })
     .meta({ path: `${basePath}/{projectId}/manifest/apply-change`, tag, method: "POST" })
     .input(manifestApplyChangeInput)
     .output(manifestApplyChangeOutput),
   discard: oc
-    .errors(projectNotFoundErrors)
+    .errors({ ...projectNotFoundErrors, ...unknownEnvironment, ...invalidOverride })
     .meta({ path: `${basePath}/{projectId}/manifest/discard`, tag, method: "POST" })
     .input(manifestDiscardInput)
     .output(manifestDiscardOutput),

@@ -1,52 +1,19 @@
-import { Result, matchError } from "better-result";
+import { matchError } from "better-result";
 
 import { orgScopedProcedure, requirePermission } from "../../index";
 import { environmentIdOrReject } from "../../lib/environment/resolve-slug-reject";
-import { parseCompose, summarizeCompose } from "../../stack/compose";
-import { diffManifest, resolveEnvironment, type Change, type Manifest } from "../../stack/manifest";
+import { resolveEnvironment } from "../../stack/manifest";
 import { renderProjectFromRows, toComposeYaml } from "../../stack/render";
 import { getProject } from "./handlers";
-import {
-  discardManifest,
-  loadAppliedSnapshot,
-  loadManifest,
-  manifestRemovals,
-  resolvedManifest,
-  saveManifest,
-} from "./manifest";
+import { documentAndResolved, loadManifest, resolvedManifest, saveManifest } from "./manifest";
 import { applyManifest } from "./manifest-apply";
-import { loadRefTable, makeEnvRefResolver } from "./manifest-apply-refs";
+import { refuseUnrunnablePlacement } from "./manifest-apply-placement";
+import { enrichComposeCreates } from "./manifest-compose-enrich";
+import { discardPending } from "./manifest-discard";
+import { planEnvironmentChanges, refusingUntracedDeletes } from "./manifest-plan";
+import { manifestRemovals } from "./manifest-removals";
 import { renameResource } from "./manifest-rename-apply";
-import { loadCurrentState } from "./manifest-state";
-import { deleteDraftCredentialsNotIn } from "./queries";
 import { resolveProjectEnvironmentScope } from "./queries/resource";
-
-/**
- * Attach a parsed service summary to each compose `create` change so the graph
- * can render the staged stack as a ghost group node WITH its service cards,
- * not an empty "No services parsed yet" box. Parsing lives here (the handler),
- * not in the pure `diffManifest`, so the diff stays YAML-free and testable.
- * Git stacks have no inline file to parse; their cards appear after the build.
- */
-function enrichComposeCreates(changes: Change[], manifest: Manifest): Change[] {
-  return changes.map((c) => {
-    if (c.resource !== "compose" || c.kind !== "create") return c;
-    const spec = manifest.composes[c.name];
-    if (!spec || spec.source !== "inline") return c;
-    const parsed = parseCompose(spec.content);
-    if (parsed.isErr()) return c;
-    return {
-      ...c,
-      details: {
-        ...c.details,
-        services: summarizeCompose(parsed.value),
-        // Carry the template brand so the pending ghost group renders the
-        // stack's logo immediately, before the first deploy persists it.
-        ...(spec.logoBrand ? { logoBrand: spec.logoBrand } : {}),
-      },
-    };
-  });
-}
 
 export const manifestRouter = {
   get: orgScopedProcedure.project.manifest.get.handler(async ({ input, context, errors }) => {
@@ -76,6 +43,17 @@ export const manifestRouter = {
       }
       const removed = manifestRemovals(stored.value.manifest, input.manifest);
 
+      // Refused at stage time, so the form that staged it can say why and stay
+      // open, rather than staging a change apply can only ever skip.
+      const placement = await refuseUnrunnablePlacement({
+        previous: stored.value.manifest,
+        next: input.manifest,
+        organizationId: context.activeOrganizationId,
+      });
+      if (placement.isErr()) {
+        throw errors.PLACEMENT_UNSUPPORTED({ message: placement.error.message });
+      }
+
       if (input.dryRun) {
         // The stored version is returned so the caller can use it as its
         // `expectedVersion` on the real save that follows.
@@ -90,6 +68,8 @@ export const manifestRouter = {
         throw matchError(outcome.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ManifestVersionConflictError: () => errors.CONFLICT(),
+          ManifestProjectMismatchError: (error) =>
+            errors.PROJECT_MISMATCH({ message: error.message }),
         });
       }
       return { ...outcome.value, removed, dryRun: false };
@@ -98,21 +78,24 @@ export const manifestRouter = {
 
   diff: orgScopedProcedure.project.manifest.diff.handler(async ({ input, context, errors }) => {
     context.log.set({ target: { type: "project", id: input.projectId } });
+    // The project must be the caller's before anything of it is read. An
+    // inline manifest skips `resolvedManifest` (the only org-scoped read
+    // below), and the diff it computes carries the project's current state.
+    const ref = { projectId: input.projectId, organizationId: context.activeOrganizationId };
+    const owned = await getProject({ id: ref.projectId, organizationId: ref.organizationId });
+    if (owned.isErr()) {
+      throw matchError(owned.error, { ProjectNotFoundError: () => errors.NOT_FOUND() });
+    }
     // A caller-supplied manifest is previewed WITHOUT being saved: a diff is a
     // read, and making it a write is what let `--dry-run` overwrite the
     // baseline it claimed not to touch. Falls back to the saved manifest.
     const resolved = input.manifest
-      ? Result.ok(resolveEnvironment(input.manifest, input.environment))
-      : await resolvedManifest(
-          {
-            projectId: input.projectId,
-            organizationId: context.activeOrganizationId,
-          },
-          input.environment,
-        );
+      ? resolveEnvironment(input.manifest, input.environment)
+      : await resolvedManifest(ref, input.environment);
     if (resolved.isErr()) {
       throw matchError(resolved.error, {
         ProjectNotFoundError: () => errors.NOT_FOUND(),
+        ManifestMergeError: (error) => errors.INVALID_MANIFEST({ message: error.message }),
       });
     }
     if (!resolved.value) return { resolved: null, changes: [] };
@@ -123,25 +106,8 @@ export const manifestRouter = {
     // No environment pointer means nothing to diff against. An empty preview
     // beats a plan that claims every resource is new.
     if (!scope) return { resolved: resolved.value, changes: [] };
-    const [current, refTable, applied] = await Promise.all([
-      loadCurrentState(input.projectId, scope),
-      loadRefTable(input.projectId),
-      // What the manifest has actually applied. Without it every live resource
-      // missing from the manifest reads as a pending DELETE, including ones the
-      // manifest never owned.
-      loadAppliedSnapshot({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-      }),
-    ]);
-    // Resolve ${database:…}/${service:…} refs before comparing. Apply stores
-    // the RESOLVED value in the env rows, so a raw-text compare surfaced a
-    // permanent phantom "update" for every ref-valued declaration.
     const changes = enrichComposeCreates(
-      diffManifest(resolved.value, current, {
-        resolveEnvValue: makeEnvRefResolver(refTable),
-        applied,
-      }),
+      await planEnvironmentChanges(input.projectId, scope, resolved.value),
       resolved.value,
     );
     return { resolved: resolved.value, changes };
@@ -167,62 +133,58 @@ export const manifestRouter = {
   apply: requirePermission({ project: ["update"] }).project.manifest.apply.handler(
     async ({ input, context, errors }) => {
       context.log.set({ target: { type: "project", id: input.projectId } });
-      const resolved = await resolvedManifest(
+      const loaded = await documentAndResolved(
         {
           projectId: input.projectId,
           organizationId: context.activeOrganizationId,
         },
         input.environment,
       );
-      if (resolved.isErr()) {
-        throw matchError(resolved.error, {
+      if (loaded.isErr()) {
+        throw matchError(loaded.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
+          ManifestMergeError: (error) => errors.INVALID_MANIFEST({ message: error.message }),
         });
       }
-      if (!resolved.value) {
-        return {
-          appliedCount: 0,
-          skipped: [],
-          lastAppliedAt: new Date().toISOString(),
-        };
-      }
-      return applyManifest({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-        manifest: resolved.value,
-        environmentId: await environmentIdOrReject(input.projectId, input.environment, errors),
-        only: input.only,
-        log: context.log,
-      });
+      // Nothing saved (or a stored manifest that no longer parses, which
+      // loadManifest reports and reads as absent). Answering success with
+      // appliedCount 0 here was indistinguishable from "up to date".
+      if (!loaded.value) throw errors.NO_MANIFEST();
+      const { document, resolved } = loaded.value;
+      const environmentId = await environmentIdOrReject(input.projectId, input.environment, errors);
+      return refusingUntracedDeletes(
+        () =>
+          applyManifest({
+            projectId: input.projectId,
+            organizationId: context.activeOrganizationId,
+            manifest: resolved,
+            document: { manifest: document, environment: input.environment },
+            environmentId,
+            only: input.only,
+            actorUserId: context.session?.user.id ?? null,
+            log: context.log,
+          }),
+        (error) => errors.UNTRACED_DELETE({ message: error.message }),
+      );
     },
   ),
 
   discard: requirePermission({ project: ["update"] }).project.manifest.discard.handler(
     async ({ input, context, errors }) => {
       context.log.set({ target: { type: "project", id: input.projectId } });
-      const result = await discardManifest(
+      const result = await discardPending(
+        { projectId: input.projectId, organizationId: context.activeOrganizationId },
         {
-          projectId: input.projectId,
-          organizationId: context.activeOrganizationId,
+          environment: input.environment,
+          environmentId: await environmentIdOrReject(input.projectId, input.environment, errors),
+          only: input.only,
         },
-        input.only,
       );
       if (result.isErr()) {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
+          ManifestMergeError: (error) => errors.INVALID_MANIFEST({ message: error.message }),
         });
-      }
-      // Drop draft credentials for any staged database the discard removed.
-      // Keep only the ones the reverted manifest still declares.
-      const reverted = await loadManifest({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-      });
-      if (reverted.isOk()) {
-        await deleteDraftCredentialsNotIn(
-          input.projectId,
-          Object.keys(reverted.value.manifest?.databases ?? {}),
-        );
       }
       return result.value;
     },
@@ -250,6 +212,29 @@ export const manifestRouter = {
     async ({ input, context, errors }) => {
       context.log.set({ target: { type: "project", id: input.projectId } });
 
+      const stored = await loadManifest({
+        projectId: input.projectId,
+        organizationId: context.activeOrganizationId,
+      });
+      if (stored.isErr()) {
+        throw matchError(stored.error, { ProjectNotFoundError: () => errors.NOT_FOUND() });
+      }
+      const placement = await refuseUnrunnablePlacement({
+        previous: stored.value.manifest,
+        next: input.manifest,
+        organizationId: context.activeOrganizationId,
+      });
+      if (placement.isErr()) {
+        throw errors.PLACEMENT_UNSUPPORTED({ message: placement.error.message });
+      }
+
+      // Resolve before saving: an override that does not merge is refused
+      // without staging a manifest this call could never apply.
+      const resolved = resolveEnvironment(input.manifest, input.environment);
+      if (resolved.isErr()) {
+        throw errors.INVALID_MANIFEST({ message: resolved.error.message });
+      }
+
       const saved = await saveManifest(
         {
           projectId: input.projectId,
@@ -261,39 +246,31 @@ export const manifestRouter = {
         throw matchError(saved.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ManifestVersionConflictError: () => errors.CONFLICT(),
+          ManifestProjectMismatchError: (error) =>
+            errors.PROJECT_MISMATCH({ message: error.message }),
         });
       }
 
-      const resolved = await resolvedManifest(
-        {
-          projectId: input.projectId,
-          organizationId: context.activeOrganizationId,
-        },
-        input.environment,
+      // Apply exactly what was just saved. Re-reading it raced a concurrent
+      // discard (which could leave nothing to apply) and gained nothing.
+      const environmentId = await environmentIdOrReject(input.projectId, input.environment, errors);
+      const applied = await refusingUntracedDeletes(
+        () =>
+          applyManifest({
+            projectId: input.projectId,
+            organizationId: context.activeOrganizationId,
+            manifest: resolved.value,
+            document: { manifest: input.manifest, environment: input.environment },
+            // Must match the environment the manifest was just resolved for. A
+            // manifest resolved for staging applied against production's rows
+            // would diff staging's desired state onto production's resources.
+            environmentId,
+            sourceUploads: input.sourceUploads,
+            actorUserId: context.session?.user.id ?? null,
+            log: context.log,
+          }),
+        (error) => errors.UNTRACED_DELETE({ message: error.message }),
       );
-      if (resolved.isErr()) {
-        throw matchError(resolved.error, {
-          ProjectNotFoundError: () => errors.NOT_FOUND(),
-        });
-      }
-      if (!resolved.value) {
-        return {
-          version: saved.value.version,
-          appliedCount: 0,
-          skipped: [],
-          lastAppliedAt: new Date().toISOString(),
-        };
-      }
-      const applied = await applyManifest({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-        manifest: resolved.value,
-        // Must match the environment the manifest was just resolved for. A
-        // manifest resolved for staging applied against production's rows
-        // would diff staging's desired state onto production's resources.
-        environmentId: await environmentIdOrReject(input.projectId, input.environment, errors),
-        log: context.log,
-      });
       return { version: saved.value.version, ...applied };
     },
   ),

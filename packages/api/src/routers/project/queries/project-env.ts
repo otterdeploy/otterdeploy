@@ -21,10 +21,14 @@
 import type { EnvironmentId, ProjectEnvVarId, ProjectId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
-import { projectEnvVar } from "@otterdeploy/db/schema/project";
-import { and, asc, eq } from "drizzle-orm";
+import { project, projectEnvVar } from "@otterdeploy/db/schema/project";
+import { envSetVersion } from "@otterdeploy/shared/env-version";
+import { Result } from "better-result";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 
-import { decryptUnsealedEnvRows, encryptEnvValue } from "../../../lib/env-crypto";
+import { decryptEnvValue, decryptUnsealedEnvRows, encryptEnvValue } from "../../../lib/env-crypto";
+import { EnvVersionConflictError } from "../../service/env-version-error";
+import { changedSharedKeys, markSharedVarDependentsChanged } from "./project-env-dependents";
 export interface ProjectEnvVarRow {
   id: ProjectEnvVarId;
   projectId: ProjectId;
@@ -97,7 +101,7 @@ export async function upsertProjectEnvVar(input: {
 }): Promise<ProjectEnvVarRow> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
-      .select({ sealed: projectEnvVar.sealed })
+      .select({ sealed: projectEnvVar.sealed, value: projectEnvVar.value })
       .from(projectEnvVar)
       .where(
         and(
@@ -106,7 +110,9 @@ export async function upsertProjectEnvVar(input: {
           eq(projectEnvVar.key, input.key),
         ),
       )
-      .limit(1);
+      .limit(1)
+      // The old value decides whether anything changed: never a cached read.
+      .$withCache(false);
 
     // Seed-only and the key is already there: hand back what is stored rather
     // than replacing it. Read through the same decrypt path the list query
@@ -154,6 +160,14 @@ export async function upsertProjectEnvVar(input: {
       })
       .returning();
     if (!row) throw new Error("projectEnvVar upsert returned no row");
+    // A new or different value is not live in the services that reference it
+    // until they roll. A sealed row's old plaintext is not read.
+    const unchanged =
+      existing !== undefined &&
+      !existing.sealed &&
+      !sealed &&
+      (await decryptEnvValue(existing.value)) === input.value;
+    if (!unchanged) await markSharedVarDependentsChanged(tx, input.scope, new Set([input.key]));
     // Echo the caller's plaintext back for unsealed rows (the UI renders the
     // returned row); sealed rows keep ciphertext so masking holds.
     return sealed ? row : { ...row, value: input.value };
@@ -164,15 +178,22 @@ export async function upsertProjectEnvVar(input: {
  *  doesn't exist. Keeps idempotent client behaviour. Deleting is the one
  *  form of "undo" a sealed variable supports (no read-back). */
 export async function deleteProjectEnvVar(input: { scope: Scope; key: string }): Promise<void> {
-  await db
-    .delete(projectEnvVar)
-    .where(
-      and(
-        eq(projectEnvVar.projectId, input.scope.projectId),
-        eq(projectEnvVar.environmentId, input.scope.environmentId),
-        eq(projectEnvVar.key, input.key),
-      ),
-    );
+  await db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(projectEnvVar)
+      .where(
+        and(
+          eq(projectEnvVar.projectId, input.scope.projectId),
+          eq(projectEnvVar.environmentId, input.scope.environmentId),
+          eq(projectEnvVar.key, input.key),
+        ),
+      )
+      .returning({ key: projectEnvVar.key });
+    // A reference to a removed key now resolves differently.
+    if (deleted.length > 0) {
+      await markSharedVarDependentsChanged(tx, input.scope, new Set([input.key]));
+    }
+  });
 }
 
 /**
@@ -195,7 +216,34 @@ export async function bulkReplaceProjectEnvVars(
   scope: Scope,
   next: ReadonlyArray<{ key: string; value: string; isSecret?: boolean }>,
 ): Promise<ProjectEnvVarRow[]> {
+  const result = await bulkReplaceProjectEnvVarsAt(scope, next, undefined);
+  // Without an expected version there is nothing to conflict with.
+  return result.unwrapOr([]);
+}
+
+/**
+ * The bulk replace, refused with EnvVersionConflictError when
+ * `expectedVersion` is given and the environment's set (as `list` shows it,
+ * sealed values masked) no longer has it. Checked under the
+ * project row's lock, so two replaces that loaded the same set cannot both
+ * pass.
+ */
+export async function bulkReplaceProjectEnvVarsAt(
+  scope: Scope,
+  next: ReadonlyArray<{ key: string; value: string; isSecret?: boolean }>,
+  expectedVersion: string | undefined,
+): Promise<Result<ProjectEnvVarRow[], EnvVersionConflictError>> {
   return db.transaction(async (tx) => {
+    // One whole-map replace of a project's env at a time, for the reason
+    // bulkReplaceServiceEnvVars gives: two interleaved replaces both
+    // inserted the full map and the second one 500'd on
+    // project_env_var_unique. Never from the query cache (it takes no lock).
+    await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(eq(project.id, scope.projectId))
+      .for("no key update")
+      .$withCache(false);
     const sealedRows: ProjectEnvVarRow[] = await tx
       .select()
       .from(projectEnvVar)
@@ -207,6 +255,34 @@ export async function bulkReplaceProjectEnvVars(
         ),
       );
     const sealedKeys = new Set(sealedRows.map((r) => r.key));
+    // What the replace changes, for the services that reference it (and the
+    // set's version, for a caller that names the one it loaded).
+    const before = await decryptUnsealedEnvRows(
+      await tx
+        .select({
+          key: projectEnvVar.key,
+          value: projectEnvVar.value,
+          isSecret: projectEnvVar.isSecret,
+          sealed: projectEnvVar.sealed,
+        })
+        .from(projectEnvVar)
+        .where(
+          and(
+            eq(projectEnvVar.projectId, scope.projectId),
+            eq(projectEnvVar.environmentId, scope.environmentId),
+            eq(projectEnvVar.sealed, false),
+          ),
+        )
+        .$withCache(false),
+    );
+
+    if (expectedVersion !== undefined) {
+      const currentVersion = envSetVersion([...before, ...sealedRows]);
+      if (currentVersion !== expectedVersion) {
+        // Nothing written yet: the transaction commits a no-op.
+        return Result.err(new EnvVersionConflictError({ expectedVersion, currentVersion }));
+      }
+    }
 
     await tx
       .delete(projectEnvVar)
@@ -234,13 +310,44 @@ export async function bulkReplaceProjectEnvVars(
         })),
       );
       const plaintextByKey = new Map(toInsert.map((v) => [v.key, v.value]));
-      const rows = await tx.insert(projectEnvVar).values(values).returning();
+      // Upsert: a single-key write takes no lock and can land between this
+      // DELETE and INSERT; the replace is the later write, so it wins, except
+      // over a key that was sealed in between.
+      const rows = await tx
+        .insert(projectEnvVar)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [projectEnvVar.projectId, projectEnvVar.environmentId, projectEnvVar.key],
+          set: { value: sql`excluded.value`, isSecret: sql`excluded.is_secret` },
+          setWhere: sql`${projectEnvVar.sealed} = false`,
+        })
+        .returning();
       inserted = rows.map((row) => ({
         ...row,
         value: plaintextByKey.get(row.key) ?? row.value,
       }));
     }
 
-    return [...inserted, ...sealedRows].sort((a, b) => a.key.localeCompare(b.key));
+    await markSharedVarDependentsChanged(tx, scope, changedSharedKeys(before, toInsert));
+    return Result.ok([...inserted, ...sealedRows].sort((a, b) => a.key.localeCompare(b.key)));
   });
+}
+
+/**
+ * The keys of the resolver's `${{environment.X}}` bag that hold a secret: the
+ * row is sealed or marked secret. The bag itself stays verbatim for the deploy
+ * path; this is what lets a READ surface mask a reference to one.
+ */
+export async function listSecretProjectEnvKeys(scope: Scope): Promise<Set<string>> {
+  const rows = await db
+    .select({ key: projectEnvVar.key })
+    .from(projectEnvVar)
+    .where(
+      and(
+        eq(projectEnvVar.projectId, scope.projectId),
+        eq(projectEnvVar.environmentId, scope.environmentId),
+        or(eq(projectEnvVar.sealed, true), eq(projectEnvVar.isSecret, true)),
+      ),
+    );
+  return new Set(rows.map((r) => r.key));
 }

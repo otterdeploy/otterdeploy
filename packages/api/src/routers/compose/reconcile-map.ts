@@ -17,19 +17,14 @@ import { resolveBindSource } from "../../lib/compose-materialize";
 import { allowedHostBind } from "../../lib/host-binds";
 import {
   composeSwarmServiceName,
+  createComposeHostLabel,
   durationMs,
   type ParsedComposeService,
 } from "../../stack/compose";
 import { projectNetworkName } from "../../swarm/network-name";
 import { type CreateServiceInput } from "../service/queries";
 import { sanitizeSlug } from "../service/views";
-import { interpolate, substituteComposeEnv } from "./env";
-
-const sanitize = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+import { interpolate, passthroughEnvValues, substituteComposeEnv } from "./env";
 
 /** Compose `restart:` → the service resource's restart condition enum. */
 function toRestartCondition(r: ParsedComposeService["restart"]): "none" | "on-failure" | "any" {
@@ -134,7 +129,7 @@ function toMounts(svc: ParsedComposeService, ctx: StackReconcileContext): Mapped
       continue;
     }
     if (v.type !== "bind" || !v.source) continue;
-    const granted = allowedHostBind(v.source);
+    const granted = allowedHostBind(v.source, ctx.hostBindGrants);
     if (granted) {
       out.push({
         type: "bind",
@@ -148,11 +143,61 @@ function toMounts(svc: ParsedComposeService, ctx: StackReconcileContext): Mapped
       continue;
     }
     if (!ctx.stackDir) continue;
+    if (ctx.repoBindSources && !ctx.repoBindSources.has(v.source)) continue;
     const abs = resolveBindSource(v.source, ctx.stackDir);
     if (!abs) continue;
     out.push({ type: "bind", target: v.target, source: abs, content: null, readOnly: v.readOnly });
   }
   return out;
+}
+
+type ServicePorts = CreateServiceInput["ports"];
+
+/** The file's `ports:` as service ports. The first http-ish (tcp) one is the
+ *  primary, the one a public domain fronts. */
+function declaredPorts(svc: ParsedComposeService): ServicePorts {
+  const seenPorts = new Set<number>();
+  let primaryAssigned = false;
+  const ports: ServicePorts = [];
+  for (const p of svc.ports) {
+    if (seenPorts.has(p.target)) continue;
+    seenPorts.add(p.target);
+    const appProtocol = p.protocol === "udp" ? ("tcp" as const) : ("http" as const);
+    const isPrimary = !primaryAssigned && appProtocol === "http";
+    if (isPrimary) primaryAssigned = true;
+    ports.push({
+      containerPort: p.target,
+      protocol: p.protocol,
+      appProtocol,
+      isPrimary,
+    });
+  }
+  return ports;
+}
+
+/**
+ * The ports with the stack's exposure seed made routable: the seeded port is
+ * the primary HTTP port, declared if the file never published it.
+ *
+ * A compose file rarely needs `ports:` for a service behind the edge, and
+ * Compose's `expose:` is documentation only, so a stack exposing `app:3000`
+ * with neither came up with NO port on the child. The seed's `exposeService`
+ * then refused ("has no HTTP port to expose"), the refusal went to the deploy
+ * log only, and the stack read `running` while nothing could reach it. The seed
+ * already says which port the route fronts; this is where that reaches the row.
+ * A udp entry at that port is left alone: the edge cannot front it, and the
+ * seed reports that.
+ */
+function withExposedPort(ports: ServicePorts, exposedPort: number | undefined): ServicePorts {
+  if (exposedPort === undefined) return ports;
+  const existing = ports.find((p) => p.containerPort === exposedPort);
+  if (existing && existing.appProtocol !== "http") return ports;
+  const marked = ports.map((p) => ({ ...p, isPrimary: p === existing }));
+  if (existing) return marked;
+  return [
+    ...marked,
+    { containerPort: exposedPort, protocol: "tcp", appProtocol: "http", isPrimary: true },
+  ];
 }
 
 export function toServiceFields(
@@ -170,6 +215,8 @@ export function toServiceFields(
     | "entrypoint"
     | "replicas"
     | "restartCondition"
+    | "stopGracePeriodMs"
+    | "stopSignal"
     | "healthcheckCmd"
     | "healthcheckIntervalMs"
     | "healthcheckTimeoutMs"
@@ -192,7 +239,11 @@ export function toServiceFields(
   // The manifest's per-child env wins over the file's default for the same
   // key: it is what an operator set on this child, recorded so a restore can
   // put it back (od-uhot). Seed only — the update branch never re-applies it.
-  const resolvedEnv = { ...composeEnv, ...(ctx.manifestServiceEnv?.get(svc.name) ?? {}) };
+  const resolvedEnv = {
+    ...composeEnv,
+    ...passthroughEnvValues(svc.passthroughEnv, ctx.projectVars),
+    ...ctx.manifestServiceEnv?.get(svc.name),
+  };
   // Flag credentials as they are written. Nothing on the compose path ever set
   // this, so every child service stored its secrets unflagged and any UI that
   // trusts the flag rendered AUTHENTIK_SECRET_KEY and POSTGRES_PASSWORD in the
@@ -203,27 +254,11 @@ export function toServiceFields(
     value,
     isSecret: isSecretKey(key),
   }));
-  // First http-ish port (tcp) is the primary, the one a public domain fronts.
-  const seenPorts = new Set<number>();
-  let primaryAssigned = false;
-  const ports: CreateServiceInput["ports"] = [];
-  for (const p of svc.ports) {
-    if (seenPorts.has(p.target)) continue;
-    seenPorts.add(p.target);
-    const appProtocol = p.protocol === "udp" ? ("tcp" as const) : ("http" as const);
-    const isPrimary = !primaryAssigned && appProtocol === "http";
-    if (isPrimary) primaryAssigned = true;
-    ports.push({
-      containerPort: p.target,
-      protocol: p.protocol,
-      appProtocol,
-      isPrimary,
-    });
-  }
+  const ports = withExposedPort(declaredPorts(svc), ctx.exposedSeeds.get(svc.name)?.port);
   return {
     serviceName: composeSwarmServiceName(ctx.stackName, svc.name),
     // Bare compose name = the overlay DNS alias intra-stack peers connect to.
-    internalHostname: sanitize(svc.name),
+    internalHostname: createComposeHostLabel(svc.name),
     networkName: projectNetworkName(projectSlug),
     fields: {
       image,
@@ -231,6 +266,8 @@ export function toServiceFields(
       entrypoint: svc.entrypoint?.map((c) => interpolate(c, ctx.projectVars)) ?? null,
       replicas: svc.replicas,
       restartCondition: toRestartCondition(svc.restart),
+      stopGracePeriodMs: durationMs(svc.stopGracePeriod ?? undefined) ?? null,
+      stopSignal: svc.stopSignal,
       ...toHealthcheck(svc),
       cpuLimit: svc.resources.cpus ? String(svc.resources.cpus) : null,
       memoryLimitMb: svc.resources.memoryMb ?? null,
@@ -318,9 +355,9 @@ export async function pickInternalHostname(
     return row !== undefined;
   };
 
-  const bare = sanitize(composeName);
+  const bare = createComposeHostLabel(composeName);
   if (!(await taken(bare))) return bare;
-  const namespaced = sanitize(`${stackName}-${composeName}`);
+  const namespaced = createComposeHostLabel(`${stackName}-${composeName}`);
   if (namespaced !== bare && !(await taken(namespaced))) return namespaced;
   for (let i = 2; i < 50; i++) {
     const candidate = `${namespaced}-${i}`;

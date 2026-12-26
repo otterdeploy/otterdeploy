@@ -10,6 +10,9 @@
  * depth guard (Docker-published ports can't bypass the policy) and the
  * peer-set builder's fail-closed-on-typo posture.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vite-plus/test";
 
 import {
@@ -95,7 +98,7 @@ describe("[od-5j8.11] DOCKER-USER guard: Docker-published ports cannot bypass po
 
   test("drops NEW forwarded connections to anything but 80/443, ahead of Docker's own permissive rules", () => {
     expect(guard).toContain("nft insert rule ip filter DOCKER-USER");
-    expect(guard).toContain(`tcp dport != { ${EDGE_TCP_PORTS.join(", ")} }`);
+    expect(guard).toContain(`ct original proto-dst != { ${EDGE_TCP_PORTS.join(", ")} }`);
     expect(guard).toContain("ct state new");
     expect(guard).toContain("drop");
   });
@@ -111,7 +114,20 @@ describe("[od-5j8.11] DOCKER-USER guard: Docker-published ports cannot bypass po
       .split("\n")
       .find((l) => l.includes("nft insert rule ip filter DOCKER-USER"));
     expect(insert).toBeDefined();
-    expect(insert?.indexOf("ct status dnat")).toBeLessThan(insert?.indexOf("tcp dport !=") ?? -1);
+    expect(insert?.indexOf("ct status dnat")).toBeLessThan(
+      insert?.indexOf("ct original proto-dst !=") ?? -1,
+    );
+  });
+
+  test("matches the published host port, not the post-DNAT container port", () => {
+    // By the forward hook DNAT has rewritten `tcp dport` to the container
+    // port, so `-p 8081:80` matched 80 and slipped through. The original
+    // destination is the port the client dialled.
+    const insert = guard
+      .split("\n")
+      .find((l) => l.includes("nft insert rule ip filter DOCKER-USER"));
+    expect(insert).toContain("meta l4proto tcp ct original proto-dst !=");
+    expect(insert).not.toContain("tcp dport");
   });
 
   test("is idempotent: deletes any prior otterdeploy-tagged rule (by comment) before inserting", () => {
@@ -122,6 +138,58 @@ describe("[od-5j8.11] DOCKER-USER guard: Docker-published ports cannot bypass po
   test("skips gracefully (never fails) when DOCKER-USER doesn't exist yet", () => {
     expect(guard).toContain("if sudo nft list chain ip filter DOCKER-USER");
     expect(guard).toContain("Guard skipped");
+  });
+});
+
+describe("[od-ckrq] the installer's DOCKER-USER guard is the same published-ports-only rule", () => {
+  // scripts/install.sh carries its own copy of the guard for the control-plane
+  // host. It lacked `ct status dnat`, so a default install dropped the control
+  // plane's own outbound SSH and "Add server" always timed out.
+  const repositoryRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "../../../../..");
+  const install = readFileSync(resolve(repositoryRoot, "scripts/install.sh"), "utf8");
+  const inserts = install
+    .split("\n")
+    .filter((l) => l.includes("nft insert rule ip filter DOCKER-USER"));
+
+  test("every guard the installer inserts is scoped to DNAT'd traffic, ahead of the port match", () => {
+    expect(inserts.length).toBeGreaterThan(0);
+    for (const line of inserts) {
+      expect(line).toContain("ct status dnat");
+      expect(line.indexOf("ct status dnat")).toBeLessThan(line.indexOf("ct original proto-dst !="));
+      expect(line).toContain(`comment "${DOCKER_USER_GUARD_COMMENT}"`);
+    }
+  });
+
+  test("every guard the installer inserts matches the published host port", () => {
+    // Same bug as the dashboard copy: `tcp dport` is the container port by
+    // here, so a custom OTTERDEPLOY_CONTROL_PLANE_PORT (published 8080:3000)
+    // was dropped and `-p 8081:80` was not.
+    for (const line of inserts) {
+      expect(line).toContain('ct original proto-dst != "{ $(edge_tcp_ports) }"');
+      expect(line).not.toContain("tcp dport");
+    }
+  });
+
+  test("an update replaces an existing (older) guard instead of leaving it in place", () => {
+    const update = /update_stack\(\) \{([\s\S]*?)\n\}/.exec(install)?.[1] ?? "";
+    expect(update).toContain("refresh_docker_user_guard");
+    expect(install).toContain("nft delete rule ip filter DOCKER-USER handle");
+  });
+});
+
+describe("[od-5sj7.10] the installer opens /dev/tty before trusting it", () => {
+  // `[ -w /dev/tty ]` is true with no controlling terminal; the write then
+  // fails with ENXIO and set -e turned a healthy unattended install into exit 1.
+  const repositoryRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "../../../../..");
+  const install = readFileSync(resolve(repositoryRoot, "scripts/install.sh"), "utf8");
+
+  test("no permission-bit test stands in for an open", () => {
+    const code = install
+      .split("\n")
+      .filter((l) => !l.trimStart().startsWith("#"))
+      .join("\n");
+    expect(code).not.toMatch(/\[ -[rw] \/dev\/tty \]/);
+    expect(install).toContain("tty_usable() { ( : > /dev/tty ) 2>/dev/null; }");
   });
 });
 

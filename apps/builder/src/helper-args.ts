@@ -45,6 +45,17 @@ export const FORWARDED_ENV = [
   "CORS_ORIGIN",
   "NODE_ENV",
   "OTTERDEPLOY_DATA_DIR",
+  // The helper rolls the built image out itself (redeployOne), and the runtime
+  // is picked from this switch: unforwarded, a DEPLOY_RUNTIME=swarm install's
+  // builds rolled out as plain containers and no swarm service ever got a
+  // task.
+  "DEPLOY_RUNTIME",
+  // Tenant build isolation (od-48w): an operator-managed BuildKit endpoint,
+  // when set, replaces the self-provisioned rootless sandbox.
+  "BUILDKIT_HOST",
+  // The explicit single-operator opt-out must reach the helper too, else a
+  // configured-unisolated dev install fails closed inside the helper.
+  "BUILDER_ALLOW_UNISOLATED",
 ] as const;
 
 /** A DATABASE_URL/REDIS_URL of `localhost` in the worker's env points at the
@@ -190,6 +201,14 @@ export function helperHardeningFromEnv(
   return overrides;
 }
 
+/** Every build helper container's name starts with this. */
+export const HELPER_NAME_PREFIX = "otterbuild-";
+
+/** The one container name a deployment's build helper runs under. */
+export function helperContainerName(deploymentId: DeploymentId): string {
+  return `${HELPER_NAME_PREFIX}${deploymentId}`;
+}
+
 /**
  * Compose the full `docker run` argv for one build helper. Pure (no I/O, no
  * `process.env` reads) so the exact flag set. In particular the hardening
@@ -210,7 +229,7 @@ export function buildHelperRunArgs(opts: {
     "run",
     "--rm",
     "--name",
-    `otterbuild-${opts.deploymentId}`,
+    helperContainerName(opts.deploymentId),
     "--network",
     opts.network,
     ...opts.hardeningFlags,
@@ -236,4 +255,15 @@ export function buildHelperRunArgs(opts: {
     "src/build-one.ts",
     opts.deploymentId,
   ];
+}
+
+/**
+ * The mount for a compose stack's bind-source dir, same-path, so what the
+ * pipeline writes lands on the HOST, where the stack's services mount it
+ * from (see compose-bind-dir.ts). Empty when the build is not a
+ * stack's that writes files, or when there is no data folder (local dev);
+ * `-v` creates the dir on first use.
+ */
+export function createStackBindFlags(stackBindDir: string | null, dataRootPresent: boolean) {
+  return stackBindDir && dataRootPresent ? ["-v", `${stackBindDir}:${stackBindDir}`] : [];
 }

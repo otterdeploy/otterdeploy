@@ -1,13 +1,13 @@
-import type { ContentfulStatusCode } from "hono/utils/http-status";
-
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { createAuditPgDrain } from "@otterdeploy/api/audit/pg-drain";
+import { ACTING_ORGANIZATION_HEADER } from "@otterdeploy/api/authz/acting-organization";
 import { createContext } from "@otterdeploy/api/context";
 import { appRouter } from "@otterdeploy/api/routers/index";
+import { LIVE_SOCKET_PATH } from "@otterdeploy/api/routers/live-socket";
 import {
   MIN_CLI_VERSION,
   MIN_CLI_VERSION_HEADER,
@@ -19,6 +19,8 @@ import { agentHealthIngestHandler, checkReadiness } from "@otterdeploy/api/syste
 import { auth, getRegistrationMode } from "@otterdeploy/auth";
 import { guardSignInMethod, publicAuthConfig } from "@otterdeploy/auth/public-config";
 import { BOOTSTRAP_TOKEN_HEADER } from "@otterdeploy/auth/registration-policy";
+import { resolveCanonicalWebOrigin } from "@otterdeploy/auth/web-origin";
+import { REQUEST_QUERY_TIMEOUT_MS, runWithQueryDeadline } from "@otterdeploy/db/query-deadline";
 import { env } from "@otterdeploy/env/server";
 import { workbenchQueues } from "@otterdeploy/jobs";
 import {
@@ -33,10 +35,11 @@ import {
 import { createAuthMiddleware } from "evlog/better-auth";
 import { evlog, type EvlogVariables } from "evlog/hono";
 import { Hono } from "hono";
-import { serveStatic, upgradeWebSocket, websocket } from "hono/bun";
+import { serveStatic, websocket } from "hono/bun";
 import { cors } from "hono/cors";
 
 import { runBootstrap } from "./bootstrap";
+import { appErrorHandler } from "./error-response";
 import {
   deployAccessHandler,
   deployAuthorizeHandler,
@@ -55,6 +58,9 @@ import {
 } from "./handlers";
 import { registerAnalyticsRoutes } from "./handlers/analytics";
 import { completeNodeEnrollmentHandler, redeemNodeEnrollmentHandler } from "./handlers/enrollment";
+import { createInstallNodeHandler } from "./handlers/install-node";
+import { liveSocketHandler } from "./handlers/live";
+import { registerMigrationRoutes } from "./handlers/otterd-migration";
 import { uploadSourceHandler } from "./handlers/upload/source";
 import { invalidate } from "./lib/invalidate";
 
@@ -190,36 +196,19 @@ app.use(
     // sends `x-otterdeploy-bootstrap-token` as a CORS-unsafe request header. Left
     // out, the browser fails the preflight and the first-account form can never
     // reach the server, the one flow with no alternative path in.
-    allowHeaders: ["Content-Type", "Authorization", BOOTSTRAP_TOKEN_HEADER],
+    // The acting-organization header rides on every dashboard RPC call;
+    // unlisted, a split-origin deploy would fail every preflight.
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      BOOTSTRAP_TOKEN_HEADER,
+      ACTING_ORGANIZATION_HEADER,
+    ],
     credentials: true,
   }),
 );
 
-// Every status hono's `ContentfulStatusCode` names (except the type-only -1
-// "unofficial" marker). Each literal is checked against the union, so a hono
-// upgrade that changes the set fails compilation here instead of drifting.
-const CONTENTFUL_STATUS_CODES: ReadonlySet<ContentfulStatusCode> = new Set([
-  100, 102, 103, 200, 201, 202, 203, 206, 207, 208, 226, 300, 301, 302, 303, 305, 306, 307, 308,
-  400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418,
-  421, 422, 423, 424, 425, 426, 428, 429, 431, 451, 500, 501, 502, 503, 504, 505, 506, 507, 508,
-  510, 511,
-]);
-
-function isContentfulStatusCode(status: number): status is ContentfulStatusCode {
-  const codes: ReadonlySet<number> = CONTENTFUL_STATUS_CODES;
-  return codes.has(status);
-}
-
-app.onError((error, c) => {
-  c.get("log").error(error);
-  const parsed = parseError(error);
-  return c.json(
-    { message: parsed.message, why: parsed.why, fix: parsed.fix },
-    // parseError types `status` as a bare number; a non-standard or bodyless
-    // status can't carry this JSON error body, so those collapse to 500.
-    isContentfulStatusCode(parsed.status) ? parsed.status : 500,
-  );
-});
+app.onError(appErrorHandler);
 
 // Public but deliberately low-information: everything the unauthenticated
 // sign-in page needs to render itself correctly, and nothing more.
@@ -307,42 +296,44 @@ function withCompatHeaders(response: Response): Response {
 }
 
 app.use("/*", async (c, next) => {
-  const context = await createContext({
-    context: c,
-    broadcast: (resource) => invalidate.broadcast(resource),
-  });
+  // Every Postgres statement the session lookup and the procedure await
+  // answers within the deadline or fails the call: a blackholed
+  // database must not hold every API request until the connection dies.
+  return (
+    (await runWithQueryDeadline(REQUEST_QUERY_TIMEOUT_MS, async () => {
+      const context = await createContext({
+        context: c,
+        broadcast: (resource) => invalidate.broadcast(resource),
+      });
 
-  const rpcResult = await rpcHandler.handle(c.req.raw, {
-    prefix: "/rpc",
-    context: context,
-  });
+      const rpcResult = await rpcHandler.handle(c.req.raw, {
+        prefix: "/rpc",
+        context: context,
+      });
 
-  if (rpcResult.matched) {
-    return withCompatHeaders(c.newResponse(rpcResult.response.body, rpcResult.response));
-  }
+      if (rpcResult.matched) {
+        return withCompatHeaders(c.newResponse(rpcResult.response.body, rpcResult.response));
+      }
 
-  const apiResult = await apiHandler.handle(c.req.raw, {
-    prefix: "/api/reference",
-    context: context,
-  });
+      const apiResult = await apiHandler.handle(c.req.raw, {
+        prefix: "/api/reference",
+        context: context,
+      });
 
-  if (apiResult.matched) {
-    return withCompatHeaders(c.newResponse(apiResult.response.body, apiResult.response));
-  }
-
-  await next();
+      if (apiResult.matched) {
+        return withCompatHeaders(c.newResponse(apiResult.response.body, apiResult.response));
+      }
+      return null;
+    })) ?? next()
+  );
 });
 
+// The dashboard's live socket: every long-lived stream a tab subscribes to,
+// multiplexed over one WebSocket instead of one held HTTP request each.
+// See handlers/live/ws.ts.
 app.get(
-  "/ws",
-  upgradeWebSocket(() => ({
-    onMessage(event, ws) {
-      invalidate.onMessage(ws, typeof event.data === "string" ? event.data : "");
-    },
-    onClose(_event, ws) {
-      invalidate.removeClient(ws);
-    },
-  })),
+  LIVE_SOCKET_PATH,
+  liveSocketHandler((resource) => invalidate.broadcast(resource)),
 );
 
 // Health, in two grades. Reports the running image tag so the updater UI can
@@ -408,7 +399,16 @@ app.post("/api/agent/health", agentHealthIngestHandler);
 // hashed in Postgres, single-use, expiring and role-scoped; completion rotates
 // Docker's underlying role-wide join token.
 app.post("/api/node-enrollments/:id/redeem", redeemNodeEnrollmentHandler);
+// The short command's script: public, token-free; it redeems at the route above.
+app.get(
+  "/install-node.sh",
+  createInstallNodeHandler(() =>
+    resolveCanonicalWebOrigin(env.PUBLIC_API_URL ?? env.BETTER_AUTH_URL),
+  ),
+);
 app.post("/api/node-enrollments/:id/complete", completeNodeEnrollmentHandler);
+// Moving this install's workloads onto otterd (admin token; off when unset).
+registerMigrationRoutes(app);
 
 // ─── Local source upload ───────────────────────────────────────────
 // `otterdeploy deploy` streams a source tarball here for a `source: "upload"`
@@ -451,9 +451,11 @@ app.get("/assets/*", (c) => c.notFound());
 app.get("/*", serveStatic({ path: "index.html", root: "./public" }));
 
 // Live streams (deployment build logs, project events, container/task log
-// tails) all run over oRPC event-iterators on /rpc. See packages/api. The
-// client retry plugin gives them EventSource-style auto-reconnect, so there
-// are no bespoke /sse/* routes to maintain here.
+// tails) all run over oRPC event-iterators: on the live socket above for the
+// dashboard, on /rpc for everything else (CLI, and the dashboard's fallback
+// when a proxy refuses the upgrade). The client retry plugin gives them
+// EventSource-style auto-reconnect, so there are no bespoke /sse/* routes to
+// maintain here.
 
 // Startup (migrations → swarm → Caddy reconcile → workers → background
 // services) and the SIGTERM/SIGINT drain live in bootstrap.ts.

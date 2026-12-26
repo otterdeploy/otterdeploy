@@ -6,21 +6,24 @@ import type {
 import type {
   EnvironmentId,
   GitRepoId,
+  OrganizationId,
   ProjectId,
   ResourceId,
   ServerId,
 } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
-import { composeResource, resource } from "@otterdeploy/db/schema/project";
+import { composeResource, project, resource, stackEnvVar } from "@otterdeploy/db/schema/project";
 /**
  * DB ops for `type: compose` resources. A compose resource is a `resource`
  * row (type=compose) + a `compose_resource` row holding the file and derived
  * summary. See docs/designs/compose.md.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
-import { newResourceEnvironmentId } from "../project/queries/new-resource-environment";
+import { type HostBindGrants, NO_HOST_BIND_GRANTS } from "../../lib/host-binds";
+import { resolveNewResourceEnvironment } from "../project/queries/new-resource-environment";
+import { createStackVariableRows, type StackVariableSeed } from "./stack-env";
 
 export interface ComposeRecord {
   resource: typeof resource.$inferSelect;
@@ -94,9 +97,16 @@ export async function createComposeRecord(input: {
    *  let the scheduler place it. Already narrowed to a server in this org by
    *  lib/placement-seed.ts. */
   placementServerId?: ServerId | null;
+  /** The install's `${VAR}` values, written to THIS stack's own variables in
+   *  the same transaction as the stack, never to the shared project bag
+   * . Empty values are skipped so they fall through. */
+  variables?: ReadonlyArray<StackVariableSeed>;
 }): Promise<ComposeRecord> {
-  // An omitted environment resolves to the project's main one.
-  const environmentId = await newResourceEnvironmentId(input.projectId, input.environmentId);
+  // Omitted means main; a supplied one must be this project's. Callers that
+  // take one from a request refuse first; this throw is the backstop.
+  const resolved = await resolveNewResourceEnvironment(input.projectId, input.environmentId);
+  if (resolved.isErr()) throw resolved.error;
+  const environmentId = resolved.value;
   try {
     return await db.transaction(async (tx) => {
       const [res] = await tx
@@ -131,6 +141,9 @@ export async function createComposeRecord(input: {
         })
         .returning();
       if (!comp) throw new Error("Failed to create compose_resource row");
+
+      const variables = await createStackVariableRows(res.id, input.variables ?? []);
+      if (variables.length > 0) await tx.insert(stackEnvVar).values(variables);
 
       return { resource: res, compose: comp };
     });
@@ -169,6 +182,55 @@ export async function getComposeRecord(
   return row ?? null;
 }
 
+/**
+ * The stack, only when its project belongs to `organizationId`. Every compose
+ * procedure takes `projectId` + `resourceId` from its input, and the org-
+ * scoped builder does not check which organization the project is in: this
+ * is that scoping, so a compose procedure only ever reads or changes a stack
+ * of the caller's own organization. Null for missing and out-of-scope alike.
+ */
+export async function getComposeRecordInOrg(
+  organizationId: OrganizationId,
+  { projectId, resourceId }: { projectId: ProjectId; resourceId: ResourceId },
+): Promise<ComposeRecord | null> {
+  const [row] = await db
+    .select({ resource, compose: composeResource })
+    .from(resource)
+    .innerJoin(composeResource, eq(composeResource.resourceId, resource.id))
+    .innerJoin(project, eq(project.id, resource.projectId))
+    .where(
+      and(
+        eq(resource.id, resourceId),
+        eq(resource.projectId, projectId),
+        eq(resource.type, "compose"),
+        eq(project.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/** The project's stacks, only when the project belongs to `organizationId`
+ *  (see getComposeRecordInOrg). */
+export async function listComposeRecordsInOrg(
+  organizationId: OrganizationId,
+  projectId: ProjectId,
+): Promise<ComposeRecord[]> {
+  return db
+    .select({ resource, compose: composeResource })
+    .from(resource)
+    .innerJoin(composeResource, eq(composeResource.resourceId, resource.id))
+    .innerJoin(project, eq(project.id, resource.projectId))
+    .where(
+      and(
+        eq(resource.projectId, projectId),
+        eq(resource.type, "compose"),
+        eq(project.organizationId, organizationId),
+      ),
+    )
+    .orderBy(asc(resource.createdAt));
+}
+
 export async function listComposeRecords(projectId: ProjectId): Promise<ComposeRecord[]> {
   return db
     .select({ resource, compose: composeResource })
@@ -176,6 +238,45 @@ export async function listComposeRecords(projectId: ProjectId): Promise<ComposeR
     .innerJoin(composeResource, eq(composeResource.resourceId, resource.id))
     .where(and(eq(resource.projectId, projectId), eq(resource.type, "compose")))
     .orderBy(asc(resource.createdAt));
+}
+
+/** The host-bind grants a stack's row records. Only
+ *  `setDockerSocketGrant` below writes the column this reads. */
+export function stackHostBindGrants(
+  compose: Pick<ComposeRecord["compose"], "dockerSocketGrantedAt">,
+): HostBindGrants {
+  return { dockerSocket: compose.dockerSocketGrantedAt !== null };
+}
+
+/** The grants of the stack a service belongs to; none for a standalone
+ *  service or a stack that is gone (`stack_id` is SET NULL on delete). */
+export async function loadStackHostBindGrants(stackId: ResourceId | null): Promise<HostBindGrants> {
+  if (!stackId) return NO_HOST_BIND_GRANTS;
+  const [row] = await db
+    .select({ dockerSocketGrantedAt: composeResource.dockerSocketGrantedAt })
+    .from(composeResource)
+    .where(eq(composeResource.resourceId, stackId))
+    .limit(1);
+  return row ? stackHostBindGrants(row) : NO_HOST_BIND_GRANTS;
+}
+
+/** Record (or clear) an installation administrator's Docker socket grant on
+ *  one stack. The caller is the install-admin gated, audited procedure; no
+ *  other path writes these columns. */
+export async function setDockerSocketGrant(input: {
+  resourceId: ResourceId;
+  granted: boolean;
+  /** The granting install admin; null only if the session carried no user. */
+  userId: string | null;
+}): Promise<void> {
+  await db
+    .update(composeResource)
+    .set(
+      input.granted
+        ? { dockerSocketGrantedAt: sql`now()`, dockerSocketGrantedBy: input.userId }
+        : { dockerSocketGrantedAt: null, dockerSocketGrantedBy: null },
+    )
+    .where(eq(composeResource.resourceId, input.resourceId));
 }
 
 /** Replace an inline stack's compose YAML + its re-parsed service summary (and,

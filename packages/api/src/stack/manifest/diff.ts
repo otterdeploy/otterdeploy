@@ -88,6 +88,9 @@ export interface CurrentService {
    *  behaviour rather than silently pruning nothing. */
   envSource?: Record<string, string | undefined>;
   publicEnabled: boolean;
+  /** Live public domains (its proxy routes). Optional so a caller that has not
+   *  loaded them diffs no domains rather than staging every declared one. */
+  domains?: string[];
   // Per-service PR-preview opt-in (serviceResource.previewsEnabled). Diffed
   // only when the manifest declares `previews`: see diffGitBinding.
   previewsEnabled: boolean;
@@ -96,11 +99,32 @@ export interface CurrentService {
   preDeploy: string[] | null;
   postDeploy: string[] | null;
   buildConfig: BuildConfig | null;
+  restartCondition: "none" | "on-failure" | "any";
+  restartMaxAttempts: number | null;
+  restartDelayMs: number;
   restartWindowMs: number | null;
+  /** CPU cores, as stored (the column keeps 2 decimals). */
+  cpuLimit: number | null;
+  memoryLimitMb: number | null;
+  cpuReservation: number | null;
+  memoryReservationMb: number | null;
   diskLimitMb: number | null;
   swapLimitMb: number | null;
   pidsLimit: number | null;
+  /** The stored healthcheck, null when none is set. Optional so a caller that
+   *  has not loaded it reads as "none set". */
+  healthcheck?: CurrentHealthcheck | null;
 }
+
+// Type alias, not interface: rides a FieldChange (JSON-shaped) as-is.
+// oxlint-disable-next-line typescript/consistent-type-definitions
+export type CurrentHealthcheck = {
+  cmd: string[];
+  intervalMs: number | null;
+  timeoutMs: number | null;
+  retries: number | null;
+  startMs: number | null;
+};
 
 export interface CurrentDatabase {
   name: string;

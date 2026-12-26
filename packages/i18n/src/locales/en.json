@@ -64,7 +64,7 @@
       "noAccount": "Don't have an account?",
       "createAccount": "Create one",
       "dividerContinue": "or continue with",
-      "noMethods": "No sign-in method is enabled on this installation. An administrator has to re-enable one in Settings → Instance → Sign-in methods."
+      "noMethods": "No sign-in method is enabled on this installation. An administrator has to re-enable one in Instance → Access."
     },
     "signUp": {
       "title": "Create an account",
@@ -115,6 +115,14 @@
       "messageDefault": "Otterdeploy hit an unexpected error rendering this page. The failure has been logged. This one's on us, not you. Try again in a moment.",
       "retry": "⟳ Retry",
       "returnHome": "↩ Return home"
+    },
+    "rateLimited": {
+      "title": "Slowing down for a moment",
+      "message": "This network sent more requests than the server accepts in a minute. Your session is fine; the page loads again on its own.",
+      "retryingIn_one": "Retrying in {{count}} second",
+      "retryingIn_other": "Retrying in {{count}} seconds",
+      "retrying": "Retrying…",
+      "retryNow": "Retry now"
     },
     "generic": "Something went wrong",
     "connection": {
@@ -198,6 +206,8 @@
     "apiKeys": "API keys",
     "webhooks": "Webhooks",
     "instance": "Instance",
+    "instanceAccess": "Access",
+    "instanceMigration": "Migration",
     "groups": {
       "infrastructure": "Infrastructure",
       "workspace": "Workspace",
@@ -222,16 +232,10 @@
   "servers": {
     "title": "Servers",
     "addServer": "+ Add server",
-    "secureEnrollment": "Secure enrollment",
     "nodeDescription_one": "{{count}} node in this swarm · replicas placed via Docker Stack rolling updates",
     "nodeDescription_other": "{{count}} nodes in this swarm · replicas placed via Docker Stack rolling updates",
-    "addServerTitle": "Add server",
-    "form": {
-      "host": "Host / IP",
-      "sshUser": "SSH user",
-      "role": "Role",
-      "sshKey": "SSH key"
-    },
+    "nodeDescriptionDocker_one": "{{count}} server · plain Docker: every service runs on the control plane",
+    "nodeDescriptionDocker_other": "{{count}} servers · plain Docker: every service runs on the control plane",
     "advanced": {
       "connectivity": "Connectivity",
       "buildNode": "Dedicated build node",
@@ -239,21 +243,6 @@
       "tunnelHint": "Optional. Installs cloudflared for ingress",
       "tunnelToken": "Tunnel token",
       "tunnelPlaceholder": "installs cloudflared on the node"
-    },
-    "stepUp": {
-      "confirmTitle": "Confirm manager authority",
-      "authenticatorCode": "Authenticator code",
-      "passwordPlaceholder": "Your account password",
-      "confirmPhrase": "ENROLL MANAGER"
-    },
-    "enrollment": {
-      "title": "Secure node enrollment",
-      "worker": "Worker enrollment",
-      "manager": "Manager enrollment",
-      "revoked": "Enrollment revoked",
-      "recent": "Recent enrollment credentials",
-      "none": "No enrollment credentials created.",
-      "progress": "Enrollment progress"
     }
   },
   "environments": {
@@ -317,11 +306,7 @@
       },
       "addServer": {
         "title": "Add a server",
-        "description": "Provision over SSH and otterdeploy walks the whole path itself: install Docker, join the mesh, join the swarm, verify the node, label it for builds. Each phase reports honestly as it runs."
-      },
-      "enrollment": {
-        "title": "Or enrol without SSH",
-        "description": "Prefer not to hand over SSH? Generate a short-lived join token and run one command on the machine instead. Useful for hosts you can only reach from a console."
+        "description": "Run one command on the machine, or let otterdeploy connect over SSH and do the install itself. Either way, each step shows as it happens."
       },
       "projectGraph": {
         "title": "The project graph",
@@ -398,6 +383,7 @@
       "type": "Type",
       "name": "Name",
       "value": "Value",
+      "status": "Status",
       "empty": "Nothing to add yet. Save the domain first."
     }
   },
@@ -640,7 +626,12 @@
     "permissions": "Permissions",
     "expiry": "Expiry",
     "fullAccess": "Full access",
-    "namePlaceholder": "CI deploy bot"
+    "namePlaceholder": "CI deploy bot",
+    "access": "Access",
+    "accessLimited": "Limited",
+    "accessLimitedHint": "Only the permissions you choose below.",
+    "accessFullHint": "Everything a workspace member can do. For trusted automation only.",
+    "choosePermission": "Choose at least one permission, or give the key full access."
   },
   "registries": {
     "label": "Registry",
@@ -689,7 +680,7 @@
     "clientSecret": "Client secret",
     "clientSecretHint": "Stored encrypted and never shown again. To rotate it, remove the provider and add it back.",
     "deriveHint": "Leave blank to derive it from the issuer.",
-    "instanceDisabled": "Enterprise SSO is switched off for this installation, so these providers do not appear on the sign-in page and cannot sign anyone in. An install administrator can turn it back on in Settings → Instance → Sign-in methods. Providers registered here are kept either way.",
+    "instanceDisabled": "Enterprise SSO is switched off for this installation, so these providers do not appear on the sign-in page and cannot sign anyone in. An install administrator can turn it back on in Instance → Access. Providers registered here are kept either way.",
     "methodsTitle": "Sign-in methods",
     "methodsDescription": "How people prove who they are on this installation. The sign-in page shows exactly what is enabled here.",
     "methodsSaved": "Sign-in methods updated",
@@ -1721,7 +1712,9 @@
     "upload": "Upload",
     "varsNoRefs": "Set any variables this stack needs before it deploys.",
     "varsRequiredBanner": "Fill in the fields flagged in red: they're required and still empty. Secrets are already generated; what's left is usually a URL or name only you know.",
-    "varsShared": "A red marker flags a required value that's still empty; click the eye to reveal or edit a secret. Saved as project variables.",
+    "varsShared": "A red marker flags a required value that's still empty; click the eye to reveal or edit a secret. Saved to this stack only.",
+    "varsSharedNames_one": "The project already has a variable with this name. This stack keeps its own value; the project's stays as it is:",
+    "varsSharedNames_other": "The project already has variables with these names. This stack keeps its own values; the project's stay as they are:",
     "varsTitle": "Environment variables",
     "varsWithRefs": "The compose file references these: secrets are auto-generated, defaults pre-filled.",
     "view": "View"
@@ -1793,8 +1786,16 @@
     "deleteStackVolumes": "Also delete its {{count}} data volume(s)",
     "deleteStackVolumesHint": "Unchecked, the volumes stay on the host and a stack created later under the same name adopts them, including any database password already set inside.",
     "variablesStaged": "Variables staged. Review and apply the pending changes.",
-    "variablesSavedRedeploy": "Variables saved. They take effect on the next redeploy",
+    "variablesSaved": "Variables saved. Not live until the service restarts.",
+    "envLiveStaged_one": "1 variable change is saved but not applied",
+    "envLiveStaged_other": "{{count}} variable changes are saved but not applied",
+    "envLivePending": "Saved. The running container still has the previous values.",
+    "envLiveApplying": "Restarting with the new values…",
+    "envLiveSince": "Live since {{time}}",
+    "envLiveApply": "Apply and restart",
     "variablesSaveFailed": "Failed to save",
+    "variablesConflict": "Variables changed in another tab — reload to merge",
+    "variablesReloadToMerge": "Reload to merge",
     "publicAccessTitle": "Public access",
     "publicAccessDescription": "Off keeps the DB on the internal network only. On wires the Caddy layer-4 proxy and exposes the public hostname to the open internet.",
     "exposePublicly": "Expose publicly",
@@ -1845,17 +1846,107 @@
     "statusCloudflare": "Cloudflare",
     "statusNotPointed": "DNS not pointed",
     "statusChecking": "Checking…",
-    "dnsHintGenerated": "This host doesn't resolve to this server yet. Point it here with the A record below (a wildcard on the base domain covers every generated host), then Recheck.",
-    "dnsHintCustom": "Add the ownership TXT record and point the host at this server, then Recheck. The route stays disabled until ownership is verified.",
     "configureDns": "Configure DNS",
-    "sslipNote": "Temporary address with a self-signed certificate, so browsers will warn. Add a domain of your own for a trusted URL.",
-    "certSelfSigned": "Self-signed",
-    "certIssuing": "Issuing…",
-    "certFailed": "Cert failed",
-    "certSelfSignedHint": "Serving a self-signed certificate — browsers will reject it. Run Recheck DNS once this host resolves to this server.",
-    "certSelfSignedProxiedHint": "Cloudflare serves a trusted certificate to visitors, but the origin here is self-signed. Keep Cloudflare SSL mode on Full (not Full strict), or grey-cloud the record briefly so a real certificate can issue.",
-    "certFailedHint": "Certificate issuance failed.",
-    "certOriginSelfSigned": "Self-signed origin"
+    "globeLabel": "{{domain}}: {{state}}. Show details",
+    "checked": "Checked {{ago}}",
+    "recordName": "Name",
+    "recordValue": "Value",
+    "copyRecord": "Copy {{type}} value",
+    "serverIp": "server IP",
+    "resume": "Resume",
+    "openEdgeLogs": "Open edge logs",
+    "openSite": "Open site",
+    "cloudflareLink": "On Cloudflare? Add them for me",
+    "moreActions": "More actions for {{domain}}",
+    "primaryMarker": "primary",
+    "removeTitle": "Remove {{domain}}?",
+    "removeBody": "Visitors to {{url}} stop reaching this service. Records at your DNS provider are left as they are.",
+    "factLabel": {
+      "ownership": "Ownership",
+      "dns": "DNS",
+      "certificate": "Certificate",
+      "proxy": "Proxy"
+    },
+    "fact": {
+      "verified": "Verified",
+      "txtMissing": "TXT record not found",
+      "pointsHere": "Points here",
+      "proxiedCf": "Proxied by Cloudflare",
+      "notPointed": "Not pointed here",
+      "notChecked": "Not checked yet",
+      "byDesign": "Resolves by design",
+      "trusted": "Trusted",
+      "issuing": "Issuing…",
+      "failed": "Failed",
+      "selfSigned": "Self-signed",
+      "cfEdge": "Cloudflare edge, origin self-signed",
+      "waitsForDns": "Issues once DNS points here",
+      "notServed": "Not served",
+      "serving": "Serving",
+      "applying": "Applying change…",
+      "notApplied": "Last change not applied",
+      "pausedByYou": "Paused",
+      "notRouted": "Not routed",
+      "notVerified": "Not routed until verified"
+    },
+    "state": {
+      "paused": {
+        "title": "Paused",
+        "body": "You paused this host. Its settings are kept, but the proxy doesn't serve it."
+      },
+      "ownershipPending": {
+        "title": "Waiting for DNS records",
+        "body": "Add both records at your DNS provider, then recheck. Traffic isn't routed here until the TXT record is found."
+      },
+      "disabled": {
+        "title": "Not routed",
+        "body": "Public access for this service is off, so the proxy doesn't serve this host."
+      },
+      "edgeFailed": {
+        "title": "Change not applied",
+        "body": "The proxy refused the last reload, so this host still runs its previous configuration. It retries on its own."
+      },
+      "certFailed": {
+        "title": "Certificate failed",
+        "body": "The certificate authority refused to issue a certificate, so browsers warn visitors. Fix the cause below, then recheck to try again."
+      },
+      "notPointed": {
+        "title": "Not pointed here",
+        "body": "This host doesn't resolve to this server, so no certificate can be issued. Point the A record here, then recheck."
+      },
+      "edgeApplying": {
+        "title": "Applying change",
+        "body": "The proxy is reloading to serve your last change. This updates on its own."
+      },
+      "certIssuing": {
+        "title": "Issuing certificate",
+        "body": "DNS points here and the certificate is being issued, usually within a minute. Until it lands, browsers may warn."
+      },
+      "baseDomainPending": {
+        "title": "Waiting for the base domain",
+        "body": "Generated hosts are served under your base domain, which isn't verified yet. Finish it in Workspace settings."
+      },
+      "dnsUnchecked": {
+        "title": "DNS not checked yet",
+        "body": "This host's DNS hasn't been checked. Recheck to see whether it points here."
+      },
+      "temporary": {
+        "title": "Temporary address",
+        "body": "Works with no DNS setup, but it can't hold a trusted certificate, so browsers show a warning. Add a domain you own for a trusted URL."
+      },
+      "selfSigned": {
+        "title": "Self-signed certificate",
+        "body": "DNS points here, but the proxy serves a self-signed certificate, so browsers reject it. Recheck once this host resolves to this server."
+      },
+      "proxied": {
+        "title": "Live via Cloudflare",
+        "body": "Cloudflare serves visitors a trusted certificate. The origin here is self-signed, so keep Cloudflare's SSL mode on Full, not Full (strict)."
+      },
+      "live": {
+        "title": "Live",
+        "body": "Serving HTTPS at this host with a trusted certificate."
+      }
+    }
   },
   "backups": {
     "restoreDialogTitle": "Restore · {{source}}",
@@ -1928,7 +2019,7 @@
       "environmentSlug": "Environment slug",
       "secretPathOptional": "Secret path (optional)",
       "dopplerProjectOptional": "Project (optional)",
-      "dopplerProjectHint": "Only needed when the service token isn't scoped to one config.",
+      "dopplerProjectHint": "Leave empty for a service token (dp.st.), which is scoped to one config. Personal, CLI and service-account tokens need both.",
       "dopplerConfigOptional": "Config (optional)"
     },
     "credentials": {
@@ -1965,7 +2056,9 @@
     "savedToast": "Saved {{n}} variables to {{targets}}",
     "failedToast": "Failed for {{names}}: {{message}}",
     "appliedSuffix": " · applied to {{names}}",
-    "couldntSave": "Couldn't save"
+    "couldntSave": "Couldn't save",
+    "conflict": "Variables changed in another tab — reload to merge",
+    "reloadToMerge": "Reload to merge"
   },
   "routeAccess": {
     "manageAccess": "Manage access",
@@ -2034,6 +2127,7 @@
     "descriptionProject": "Visitors, pages and sources for {{project}}, straight from the tracker.",
     "descriptionInstall": "Visitors, pages and sources for every tracked site on this install.",
     "descriptionOrg": "Visitors, pages and sources across your organization's tracked sites.",
+    "scopeLabel": "Project",
     "scopeInstall": "All (whole install)",
     "scopeOrg": "All projects",
     "tabs": {

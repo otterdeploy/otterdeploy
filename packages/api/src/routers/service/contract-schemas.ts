@@ -25,7 +25,9 @@ const servicePortSchema = z.object({
 });
 
 export const servicePortInputSchema = z.object({
-  containerPort: z.number().int().positive(),
+  // A TCP/UDP port: one past 65535 created a service no runtime can publish,
+  // and the call then waited on its first deploy.
+  containerPort: z.number().int().min(1).max(65_535),
   protocol: z.enum(["tcp", "udp"]).optional(),
   appProtocol: z.enum(["http", "tcp"]).optional(),
   isPrimary: z.boolean().optional(),
@@ -58,8 +60,16 @@ const serviceRuntimeSchema = z.object({
   serviceId: z.string().nullable(),
   serviceName: z.string(),
   networkName: z.string(),
-  status: z.enum(["running", "starting", "stopped", "missing", "error"]),
+  /** `unknown`: the live state could not be read (Docker did not answer), so
+   *  the row shows its saved configuration and `errorMessage` says why. A list
+   *  never fails whole because the daemon is down. */
+  status: z.enum(["running", "starting", "stopped", "missing", "error", "unknown"]),
   health: z.enum(["healthy", "unhealthy", "starting"]).nullable(),
+  /** Why the runtime is failing, in the runtime's own words (a task's error:
+   *  an image that will not pull, a full disk, a container that will not
+   *  start). Null when nothing is failing, or the runtime gives no reason.
+   *  Without it, `error` left the operator nothing to act on. */
+  errorMessage: z.string().nullable(),
 });
 
 export const serviceSchema = z.object({
@@ -96,8 +106,23 @@ export const serviceSchema = z.object({
 
   runtime: serviceRuntimeSchema,
 
+  /** Is the saved env the env the container runs? See views.ts envLiveness. */
+  env: z.object({
+    state: z.enum(["live", "pending", "unknown"]),
+    changedAt: z.string().nullable(),
+    appliedAt: z.string().nullable(),
+  }),
+
   createdAt: z.string(),
   updatedAt: z.string(),
+});
+
+/** What `service.create` / `update` / `restart` answer: the service, plus the
+ *  deployment its rollout runs under. The rollout continues in the background;
+ *  follow this row for its outcome (`running`, or `failed` with the reason).
+ *  Null when the change started no rollout of its own. */
+export const serviceMutationSchema = serviceSchema.extend({
+  deploymentId: z.string().nullable(),
 });
 
 export const envVarSchema = z.object({
@@ -148,6 +173,11 @@ export const serviceDomainSchema = z.object({
   certState: z.enum(["unknown", "obtaining", "valid", "failed"]),
   certError: z.string().nullable(),
   certCheckedAt: z.string().nullable(),
+  // Whether the edge runs this host's latest change. Writes
+  // answer before the Caddy reload: "pending" until it lands, "failed" (with
+  // `edgeError`) when Caddy refused it. Pushed live on the project stream.
+  edgeState: z.enum(["synced", "pending", "failed"]),
+  edgeError: z.string().nullable(),
   usesAcme: z.boolean(),
   protected: z.boolean(),
   ownershipVerified: z.boolean(),

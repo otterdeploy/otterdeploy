@@ -68,6 +68,15 @@ describe("serviceState", () => {
       }),
     ).toEqual({ tone: "paused", label: "paused", why: "resume restores 2 replicas" });
   });
+  it("says why the runtime is failing, in the runtime's own words", () => {
+    expect(
+      serviceState({
+        ...base,
+        runtime: { status: "error", errorMessage: "no space left on device" },
+        latestDeployment: { status: "running" },
+      }),
+    ).toEqual({ tone: "error", label: "error", why: "no space left on device" });
+  });
   it("is null while the runtime is unknown for a deployed service", () => {
     expect(
       serviceState({ ...base, runtime: undefined, latestDeployment: { status: "running" } }),
@@ -77,6 +86,16 @@ describe("serviceState", () => {
     expect(
       serviceState({ ...base, runtime: undefined, latestDeployment: { status: null } }),
     ).toEqual({ tone: "pending", label: "not deployed", why: null });
+  });
+  it("says the live state is unknown, with the reason, when Docker could not be read", () => {
+    const reason = "Docker did not answer, so the live status is unknown.";
+    expect(
+      serviceState({
+        ...base,
+        runtime: { status: "unknown", errorMessage: reason },
+        latestDeployment: { status: "running" },
+      }),
+    ).toEqual({ tone: "pending", label: "status unknown", why: reason });
   });
 });
 

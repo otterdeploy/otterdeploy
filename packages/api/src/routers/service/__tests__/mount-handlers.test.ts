@@ -13,6 +13,7 @@ vi.mock("../queries/mounts", () => ({
 }));
 vi.mock("../redeploy", () => ({ redeployAndFanOut: vi.fn() }));
 
+import type { SwarmServiceRuntime } from "../../../swarm";
 import type { ProjectNotFoundError } from "../../project/errors";
 import type { ProjectRow } from "../context";
 import type { ResolveError, ServiceNotFoundError } from "../errors";
@@ -40,6 +41,7 @@ const projectRow: ProjectRow = {
   organizationId,
   name: "proj",
   slug: "proj",
+  importedFrom: null,
   buildServerId: null,
   environmentId: null,
   stackFile: null,
@@ -69,6 +71,7 @@ const resourceRow: ResourceRow = {
   previewId: null,
   branchedFromResourceId: null,
   placementServerId: null,
+  runtimeOwner: "legacy",
   createdAt: new Date(0),
   updatedAt: new Date(0),
 };
@@ -85,12 +88,15 @@ const serviceRow: ServiceResourceRow = {
   source: "image",
   sourceSubdir: null,
   framework: null,
+  imageBuilder: null,
   replicas: 1,
   pausedReplicas: null,
   restartCondition: "on-failure",
   restartMaxAttempts: null,
   restartDelayMs: 5000,
   restartWindowMs: null,
+  stopGracePeriodMs: null,
+  stopSignal: null,
   healthcheckCmd: null,
   healthcheckIntervalMs: null,
   healthcheckTimeoutMs: null,
@@ -115,6 +121,8 @@ const serviceRow: ServiceResourceRow = {
   networkName: "otterdeploy-proj",
   publicEnabled: false,
   publicDomain: null,
+  envChangedAt: null,
+  envAppliedAt: null,
   stackId: null,
   forceUpdateCounter: 0,
   createdAt: new Date(0),
@@ -150,7 +158,14 @@ function makeMountRow(overrides: {
   };
 }
 
-const redeployOk = (): Result<true, ServiceNotFoundError | ResolveError> => Result.ok(true);
+const redeployOk = (): Result<SwarmServiceRuntime, ServiceNotFoundError | ResolveError> =>
+  Result.ok({
+    serviceId: "svc",
+    serviceName: "od-web",
+    networkName: "od-net",
+    status: "running",
+    health: null,
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();

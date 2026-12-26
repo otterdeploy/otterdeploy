@@ -7,12 +7,13 @@
  * so everything downstream stays builder-agnostic.
  */
 
-import type { Builder, BuildConfig } from "@otterdeploy/shared/build-config";
+import type { Builder, BuildConfig, ImageBuilder } from "@otterdeploy/shared/build-config";
 
 import { readFileSync } from "node:fs";
 
 import type { TurboCacheEnv } from "./buildx";
 import type { LogSink } from "./log-stream";
+import type { ServiceBuildEnv } from "./railpack-env";
 
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
@@ -20,12 +21,13 @@ import { railpackBuild } from "./railpack";
 
 /**
  * Build the service image. Two paths produce the same `{ shaTag, latestTag,
- * buildDir }` shape so the pipeline stays builder-agnostic: a repo Dockerfile
+ * buildDir, imageBuilder }` shape so the pipeline stays builder-agnostic
+ * (`imageBuilder` names the one that ran): a repo Dockerfile
  * via `docker buildx build --load`, or railpack's BuildKit frontend. `auto`/
  * null resolves to dockerfile when one is present, else railpack. `compose`
  * resolves as railpack so the unsupported-builder fallback takes effect.
  */
-export function runImageBuild(args: {
+export async function runImageBuild(args: {
   buildConfig: BuildConfig | null;
   builder: Builder;
   workDir: string;
@@ -38,10 +40,13 @@ export function runImageBuild(args: {
   noCache: boolean;
   /** Turbo remote-cache credentials, empty when disabled. */
   turboCache: TurboCacheEnv;
+  /** The service's resolved env. Railpack builds see it (build-env.ts); a
+   *  Dockerfile build takes only its declared `buildArgs`, as before. */
+  serviceEnv: ServiceBuildEnv;
   sink: LogSink;
-}): Promise<{ shaTag: string; latestTag: string; buildDir: string }> {
+}): Promise<{ shaTag: string; latestTag: string; buildDir: string; imageBuilder: ImageBuilder }> {
   const { buildConfig, builder, workDir, sourceSubdir, imageRepository, gitSha } = args;
-  const { cacheBuilder, cachePath, noCache, turboCache, sink } = args;
+  const { cacheBuilder, cachePath, noCache, turboCache, serviceEnv, sink } = args;
   // `compose` has no dockerfile config; resolve it as railpack.
   const resolveBuilderKind = builder === "compose" ? "railpack" : builder;
   const resolution = resolveDockerfileBuild({
@@ -56,10 +61,10 @@ export function runImageBuild(args: {
   for (const warning of resolution.warnings) sink.system(warning);
 
   if (resolution.kind === "dockerfile") {
-    // Fail fast on unsupported instructions BEFORE invoking docker. A clear
-    // `file:line + reason + fix` beats a silent-wrong build (the VOLUME case).
+    // Fail fast on unsupported instructions BEFORE invoking docker, and say up
+    // front what happens to a VOLUME (backed after the build, ./image-volumes).
     assertDockerfileValid(readFileSync(resolution.dockerfilePath, "utf8"), (m) => sink.system(m));
-    return dockerfileBuild({
+    const built = await dockerfileBuild({
       workDir,
       sourceSubdir,
       dockerfilePath: resolution.dockerfilePath,
@@ -76,8 +81,9 @@ export function runImageBuild(args: {
       noCache,
       sink,
     });
+    return { ...built, imageBuilder: "dockerfile" };
   }
-  return railpackBuild({
+  const built = await railpackBuild({
     workDir,
     sourceSubdir,
     imageRepository,
@@ -87,6 +93,10 @@ export function runImageBuild(args: {
     cachePath,
     noCache,
     turboCache,
+    serviceEnv,
     sink,
   });
+  // Which builder ran is recorded with the image: it decides how the image's
+  // start command reaches Railpack's `bash -c` entrypoint.
+  return { ...built, imageBuilder: "railpack" };
 }

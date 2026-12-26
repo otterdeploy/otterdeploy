@@ -15,11 +15,13 @@ import {
   servicePort,
   serviceResource,
 } from "@otterdeploy/db/schema/project";
+import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type {
   CurrentCompose,
   CurrentDatabase,
+  CurrentHealthcheck,
   CurrentService,
   CurrentServicePort,
   CurrentState,
@@ -73,6 +75,17 @@ async function groupEnvByService(
   return { envBySvc, envSourceBySvc };
 }
 
+/** Each service's live public domains, from its proxy routes. */
+function groupDomainsByService(
+  routes: readonly { resourceId: string | null; domain: string }[],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const r of routes) {
+    if (r.resourceId) out.set(r.resourceId, [...(out.get(r.resourceId) ?? []), r.domain]);
+  }
+  return out;
+}
+
 function toCurrentService(
   row: ServiceStateRow,
   ports: CurrentServicePort[],
@@ -98,11 +111,43 @@ function toCurrentService(
     preDeploy: row.service.preDeploy ?? null,
     postDeploy: row.service.postDeploy ?? null,
     buildConfig: row.service.buildConfig ?? null,
-    restartWindowMs: row.service.restartWindowMs ?? null,
-    diskLimitMb: row.service.diskLimitMb ?? null,
-    swapLimitMb: row.service.swapLimitMb ?? null,
-    pidsLimit: row.service.pidsLimit ?? null,
+    ...runtimeLimits(row.service),
+    healthcheck: currentHealthcheck(row.service),
   };
+}
+
+/** The stored healthcheck in the diff's shape, null when none is set. */
+function currentHealthcheck(service: ServiceStateRow["service"]): CurrentHealthcheck | null {
+  if (!service.healthcheckCmd) return null;
+  return {
+    cmd: service.healthcheckCmd,
+    intervalMs: service.healthcheckIntervalMs ?? null,
+    timeoutMs: service.healthcheckTimeoutMs ?? null,
+    retries: service.healthcheckRetries ?? null,
+    startMs: service.healthcheckStartMs ?? null,
+  };
+}
+
+/** numeric(4,2) columns read back as strings. */
+function storedCores(value: string | null): number | null {
+  return value === null ? null : Number(value);
+}
+
+/** The restart policy and resource limits the manifest diff compares. */
+function runtimeLimits(service: ServiceStateRow["service"]) {
+  return {
+    restartCondition: service.restartCondition,
+    restartMaxAttempts: service.restartMaxAttempts,
+    restartDelayMs: service.restartDelayMs,
+    restartWindowMs: service.restartWindowMs,
+    cpuLimit: storedCores(service.cpuLimit),
+    memoryLimitMb: service.memoryLimitMb,
+    cpuReservation: storedCores(service.cpuReservation),
+    memoryReservationMb: service.memoryReservationMb,
+    diskLimitMb: service.diskLimitMb,
+    swapLimitMb: service.swapLimitMb,
+    pidsLimit: service.pidsLimit,
+  } satisfies Partial<CurrentService>;
 }
 
 /**
@@ -123,6 +168,11 @@ import type { EnvironmentScopeInput } from "./queries/resource";
 import { decryptEnvValue } from "../../lib/env-crypto";
 import { inEnvironmentScope } from "./queries/resource";
 
+/**
+ * What is deployed, read FRESH (never from the query cache): the reconciler
+ * plans against it, and a stale copy plans work that is already done or misses
+ * work that is not.
+ */
 export async function loadCurrentState(
   projectId: ProjectId,
   environmentScope: EnvironmentScopeInput,
@@ -151,26 +201,33 @@ export async function loadCurrentState(
           isNull(resource.previewId),
           inScope,
         ),
-      ),
+      )
+      .$withCache(false),
     db
       .select({ resource, database: databaseResource })
       .from(resource)
       .innerJoin(databaseResource, eq(databaseResource.resourceId, resource.id))
       // Base rows only: a PR preview's branch DB reuses the base name and
       // would silently overwrite the base entry in the by-name map below.
-      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope)),
+      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope))
+      .$withCache(false),
     db
       .select({ name: resource.name })
       .from(resource)
       .innerJoin(composeResource, eq(composeResource.resourceId, resource.id))
-      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope)),
+      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope))
+      .$withCache(false),
   ]);
 
   const services: Record<string, CurrentService> = {};
   if (serviceRows.length > 0) {
     const serviceIds = serviceRows.map((r) => r.service.resourceId);
-    const [ports, envs] = await Promise.all([
-      db.select().from(servicePort).where(inArray(servicePort.serviceResourceId, serviceIds)),
+    const [ports, envs, routes] = await Promise.all([
+      db
+        .select()
+        .from(servicePort)
+        .where(inArray(servicePort.serviceResourceId, serviceIds))
+        .$withCache(false),
       db
         .select()
         .from(serviceEnvVar)
@@ -179,8 +236,15 @@ export async function loadCurrentState(
             inArray(serviceEnvVar.serviceResourceId, serviceIds),
             isNull(serviceEnvVar.previewId),
           ),
-        ),
+        )
+        .$withCache(false),
+      db
+        .select({ resourceId: proxyRoute.resourceId, domain: proxyRoute.domain })
+        .from(proxyRoute)
+        .where(inArray(proxyRoute.resourceId, serviceIds))
+        .$withCache(false),
     ]);
+    const domainsBySvc = groupDomainsByService(routes);
 
     const portsBySvc = new Map<string, CurrentServicePort[]>();
     for (const p of ports) {
@@ -200,7 +264,10 @@ export async function loadCurrentState(
       const svcPorts = portsBySvc.get(row.service.resourceId) ?? [];
       const svcEnv = envBySvc.get(row.service.resourceId) ?? {};
       const svcEnvSource = envSourceBySvc.get(row.service.resourceId) ?? {};
-      services[row.resource.name] = toCurrentService(row, svcPorts, svcEnv, svcEnvSource);
+      services[row.resource.name] = {
+        ...toCurrentService(row, svcPorts, svcEnv, svcEnvSource),
+        domains: domainsBySvc.get(row.service.resourceId) ?? [],
+      };
     }
   }
 

@@ -1,3 +1,4 @@
+import type { ComposeExposed } from "@otterdeploy/shared/compose";
 import type {
   EnvironmentId,
   OrganizationId,
@@ -26,6 +27,8 @@ import { Result } from "better-result";
  */
 import { eq } from "drizzle-orm";
 
+import type { HostBindGrants } from "../../lib/host-binds";
+
 import { deleteProxyRoutesByResource } from "../../caddy/queries";
 import { runtime } from "../../runtime";
 import {
@@ -51,12 +54,13 @@ export interface StackReconcileContext {
    *  path a standalone service's Settings toggle calls. */
   organizationId: OrganizationId;
   /** Compose services (keyed by the file's `service:` key) to auto-expose the
-   *  FIRST time each is materialized, mapped to the public domain the seed
-   *  names for it ("" = mint the generated host). The wizard/manifest's
-   *  `exposed` seed. Seed only: applied once per service on create, never
-   *  again, so an operator's later imperative expose/unexpose on the child's
-   *  own Settings tab is the single source of truth from then on. */
-  exposedSeeds: ReadonlyMap<string, string>;
+   *  FIRST time each is materialized, mapped to the wizard/manifest's
+   *  `exposed` entry: the container port the public route fronts, and the
+   *  public domain it names ("" = mint the generated host). Seed only: applied
+   *  once per service on create, never again, so an operator's later
+   *  imperative expose/unexpose on the child's own Settings tab is the single
+   *  source of truth from then on. */
+  exposedSeeds: ReadonlyMap<string, ComposeExposed>;
   /** The manifest's per-child env (`composes[stack].services[key].env`),
    *  keyed by compose service key. Layered OVER the compose file's own env
    *  when a child is first materialized, so a stack restored from its manifest
@@ -80,9 +84,19 @@ export interface StackReconcileContext {
   projectVars: Record<string, string>;
   /** Built image tags for `build:` services (compose name → ref). */
   builtImages: Record<string, string>;
-  /** Materialized file-tree dir for a multi-file inline stack (absolute), where
-   *  bind-mount sources resolve. Undefined for single-file / git stacks. */
+  /** Where bind-mount sources resolve (absolute): the materialized file tree
+   *  of a multi-file inline stack, or the copy a git stack's build staged of
+   *  its repo's bind sources. Undefined for a single-file inline stack and for
+   *  a git stack rolled without a build. */
   stackDir?: string;
+  /** A git stack's bind sources that were staged into `stackDir`. Set only
+   *  for a git stack: its other relative binds name nothing in the repo
+   *  (a data dir compose would create), so they are not mounted. */
+  repoBindSources?: ReadonlySet<string>;
+  /** Host paths an installation administrator has granted THIS stack (read
+   *  from its compose_resource row, see lib/host-binds.ts). Omitted = none:
+   *  a `/var/run/docker.sock` bind in the file is dropped. */
+  hostBindGrants?: HostBindGrants;
   /** Sink for human-readable progress lines on the STACK deployment's log
    *  (deployCompose wires this to the deployment_log writer). Optional so
    *  other callers stay unchanged. */

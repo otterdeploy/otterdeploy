@@ -69,9 +69,6 @@ function sectionsFor(resource: SkippedResource["resource"]): Section[] {
   }
 }
 
-/** Just the revertible sections of a manifest. */
-type ManifestSections = Pick<Manifest, "services" | "databases" | "composes">;
-
 /** Shallow-clone only the sections we may touch; the rest is carried by ref. */
 function cloneSections(manifest: Manifest): Manifest {
   return {
@@ -101,34 +98,6 @@ export function snapshotAfterApply(args: {
 }
 
 /**
- * The manifest a discard should leave behind.
- *
- * Wholesale (no `only`): the manifest becomes the applied snapshot. The
- * original behaviour, "forget every staged edit". Selective: only the named
- * resources revert, so dropping one unwanted change keeps the rest staged.
- */
-export function manifestAfterDiscard(args: {
-  manifest: Manifest | null;
-  applied: Manifest | null;
-  only?: readonly SkippedResource[];
-}): Manifest | ManifestSections | null {
-  if (!args.only?.length) return args.applied;
-  const target = args.manifest ?? args.applied;
-  if (!target) {
-    // Both sides are null, so `source` below would be null too and every
-    // revert is a delete on an empty map. That fixed point is exactly what
-    // reverting over `{}` used to compute; producing it directly keeps the
-    // type honest (there is no `project` to invent here).
-    return { services: {}, databases: {}, composes: {} };
-  }
-  return revertEntries({
-    target,
-    source: args.applied,
-    resources: args.only,
-  });
-}
-
-/**
  * For each named resource, replace its entry in `target` with whatever `source`
  * says about it. Deleting the entry when `source` doesn't mention it.
  *
@@ -136,9 +105,8 @@ export function manifestAfterDiscard(args: {
  *
  *   - {@link snapshotAfterApply}: revert the resources an apply skipped, so the
  *     persisted snapshot describes what actually landed.
- *   - selective discard: revert the resources the operator ticked off, so one
- *     unwanted change can be dropped without throwing away the rest of the
- *     pending edits (`discardManifest`'s `only`).
+ *   - `documentAfterApply`: the same, on the unresolved document an
+ *     environment records (manifest-environment-baseline.ts).
  *
  * In both cases `source` is the last successfully-applied manifest, i.e. the
  * deployed truth, and "revert" means "forget I proposed this".

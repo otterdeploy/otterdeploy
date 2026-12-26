@@ -21,7 +21,7 @@ import {
   type ServiceRecord,
   type ServiceResourceRow,
 } from ".";
-import { newResourceEnvironmentId } from "../../project/queries/new-resource-environment";
+import { resolveNewResourceEnvironment } from "../../project/queries/new-resource-environment";
 import { inEnvironmentScope } from "../../project/queries/resource";
 import { listServiceEnvVars } from "./env";
 import { listServiceMounts } from "./mounts";
@@ -128,9 +128,11 @@ export async function listServiceRecordsByProject(projectId: ProjectId): Promise
 // ---------------------------------------------------------------------------
 
 export async function createServiceRecord(input: CreateServiceInput): Promise<ServiceRecord> {
-  // Resolved before the transaction: a caller that omits the environment gets
-  // the project's main one rather than an unscoped row. See the helper.
-  const environmentId = await newResourceEnvironmentId(input.projectId, input.environmentId);
+  // Omitted means main; a supplied one must be this project's. Callers that
+  // take one from a request refuse first; this throw is the backstop.
+  const resolved = await resolveNewResourceEnvironment(input.projectId, input.environmentId);
+  if (resolved.isErr()) throw resolved.error;
+  const environmentId = resolved.value;
   return db.transaction(async (tx) => {
     const [createdResource] = await tx
       .insert(resource)
@@ -249,15 +251,29 @@ export async function updateServiceRecord(
     stackId: _stackId,
     ...spec
   } = input;
+  const patch = {
+    ...omitUndefined(spec),
+    // An explicit replica count supersedes a pause: whoever sets replicas
+    // (manifest apply, a scaling edit) is stating the desired state, so the
+    // pause marker must not linger and misreport "paused" afterwards.
+    ...(spec.replicas !== undefined ? { pausedReplicas: null } : {}),
+  };
+  // Nothing on this row to change (an update that only moves ports, which
+  // live in service_port): drizzle refuses an empty SET ("No values to set"),
+  // and that throw was a 500 on a second `otterdeploy deploy` of an upload
+  // service onto a new port. The row stands as it is.
+  if (Object.keys(patch).length === 0) {
+    const [current] = await db
+      .select()
+      .from(serviceResource)
+      .where(eq(serviceResource.resourceId, resourceId))
+      .limit(1)
+      .$withCache(false);
+    return current;
+  }
   const [updated] = await db
     .update(serviceResource)
-    .set({
-      ...omitUndefined(spec),
-      // An explicit replica count supersedes a pause: whoever sets replicas
-      // (manifest apply, a scaling edit) is stating the desired state, so the
-      // pause marker must not linger and misreport "paused" afterwards.
-      ...(spec.replicas !== undefined ? { pausedReplicas: null } : {}),
-    })
+    .set(patch)
     .where(eq(serviceResource.resourceId, resourceId))
     .returning();
   return updated;

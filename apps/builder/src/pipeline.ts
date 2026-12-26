@@ -25,27 +25,31 @@ import type { DeploymentId } from "@otterdeploy/shared/id";
 import type { RedisClient } from "bun";
 
 import { isPreviewActive, loadPreviewScope } from "@otterdeploy/api/lib/environment/load";
+import { recordDeploymentConfig } from "@otterdeploy/api/routers/service/config-snapshot";
 import { redeployOne } from "@otterdeploy/api/routers/service/redeploy";
 import { db } from "@otterdeploy/db";
 import { serviceResource } from "@otterdeploy/db/schema";
+import { env } from "@otterdeploy/env/server";
 import { Result } from "better-result";
 import { eq } from "drizzle-orm";
 import { rm } from "node:fs/promises";
 
 import type { PipelineContext } from "./load";
 
+import { resolveServiceBuildEnv } from "./build-env";
 import { pruneStaleBuildCache, pruneStaleBuilds } from "./build-workdir";
 import { ensureBuildxBuilder, cachePathFor, type TurboCacheEnv } from "./buildx";
 import { cloneRepoAtSha } from "./clone";
 import { isComposeDeployment, runComposeBuild } from "./compose-build";
 import { detectServiceFramework } from "./detect-framework";
 import {
+  BuildIsolationError,
   BuildStepError,
   InvalidDeploymentError,
-  SwarmConvergenceError,
   SwarmUpdateError,
 } from "./errors";
 import { extractTarballToWorkDir } from "./extract";
+import { persistImageVolumes } from "./image-volumes";
 import { loadPipelineContext, PipelineLoadError } from "./load";
 import { createLogSink, type LogSink } from "./log-stream";
 import { runImageBuild } from "./pipeline-image-build";
@@ -55,10 +59,12 @@ import {
   mintInstallationToken,
   pushImageIfRegistry,
   resolveBindingKind,
+  checkRollout,
   resolveBuilder,
   runPostDeploy,
   runPreDeploy,
   step,
+  transitionStep,
 } from "./pipeline-steps";
 import { markBuilding, markImageReady, markRunning } from "./state";
 import { resolveTurboCacheEnv } from "./turbo-cache";
@@ -142,14 +148,33 @@ async function previewClosedDuringBuild(
 async function resolveBuildCaches(
   ctx: PipelineContext,
   sink: LogSink,
-): Promise<{
-  cacheBuilder: string | null;
-  cachePath: string | null;
-  noCache: boolean;
-  turboCache: TurboCacheEnv;
-}> {
-  const cacheBuilder = await ensureBuildxBuilder(sink);
-  const cachePath = cacheBuilder ? cachePathFor(ctx.imageRepository) : null;
+): Promise<
+  Result<
+    {
+      cacheBuilder: string | null;
+      cachePath: string | null;
+      noCache: boolean;
+      turboCache: TurboCacheEnv;
+    },
+    BuildIsolationError
+  >
+> {
+  // Ready the isolated rootless build backend. FAILS CLOSED: on a configured
+  // install this short-circuits the whole build rather than running a tenant
+  // RUN step on the unisolated host daemon (od-48w).
+  const builder = await ensureBuildxBuilder(sink, {
+    buildkitHost: env.BUILDKIT_HOST,
+    allowUnisolated: env.BUILDER_ALLOW_UNISOLATED,
+  });
+  if (builder.isErr()) return Result.err(builder.error);
+  const cacheBuilder = builder.value;
+  const cachePath = cacheBuilder
+    ? cachePathFor({
+        organizationId: ctx.project.organizationId,
+        projectId: ctx.project.id,
+        imageRepository: ctx.imageRepository,
+      })
+    : null;
 
   const noCache = ctx.deployment.noCache === true;
   if (noCache) {
@@ -167,7 +192,7 @@ async function resolveBuildCaches(
     sink,
   });
 
-  return { cacheBuilder, cachePath, noCache, turboCache };
+  return Result.ok({ cacheBuilder, cachePath, noCache, turboCache });
 }
 
 function runBuildSteps(
@@ -195,7 +220,7 @@ function runBuildSteps(
         cause instanceof PipelineLoadError ? cause : new BuildStepError({ step: "load", cause }),
     });
 
-    yield* await step("mark-building", () => markBuilding(opts.deploymentId));
+    yield* await transitionStep("mark-building", opts.deploymentId, markBuilding);
     sink.system(
       `build start: project=${ctx.project.slug} resource=${ctx.resource.name} sha=${ctx.deployment.gitSha ?? ctx.deployment.sourceSha ?? "unknown"}`,
     );
@@ -257,11 +282,20 @@ function runBuildSteps(
     // below stays builder-agnostic.
     const builder = resolveBuilder(ctx.service.buildConfig, sink);
 
-    // Best-effort persistent layer cache: when a docker-container buildx builder
-    // can be set up, route the build through it with a local cache keyed by the
-    // image repo. Returns null (→ no cache, default-driver `--load`) on any
-    // failure, so a build never depends on the cache being available.
-    const { cacheBuilder, cachePath, noCache, turboCache } = await resolveBuildCaches(ctx, sink);
+    // Ready the isolated rootless build backend + the tenant-scoped layer
+    // cache. FAILS CLOSED on a configured install: a build never runs a tenant
+    // RUN step on the unisolated host daemon (od-48w). An explicit opt-out
+    // (BUILDER_ALLOW_UNISOLATED) is the only unisolated path, and yields a null
+    // builder → no cache, default-driver `--load`.
+    const caches = yield* await resolveBuildCaches(ctx, sink);
+
+    // The service's env, for build-time frameworks (NEXT_PUBLIC_*, VITE_*) and
+    // RAILPACK_* overrides. Same bag + preview scoping the container gets.
+    const serviceEnv = yield* await resolveServiceBuildEnv({
+      projectId: ctx.project.id,
+      serviceResourceId: ctx.service.resourceId,
+      previewId: ctx.deployment.previewId,
+    });
 
     // Resolve inside the build step so any HARD throw (bad/missing Dockerfile
     // path when pinned to dockerfile) becomes a tagged BuildStepError.
@@ -273,10 +307,8 @@ function runBuildSteps(
         sourceSubdir: ctx.service.sourceSubdir,
         imageRepository: ctx.imageRepository,
         gitSha: buildTag,
-        cacheBuilder,
-        cachePath,
-        noCache,
-        turboCache,
+        ...caches,
+        serviceEnv,
         sink,
       }),
     );
@@ -312,8 +344,8 @@ function runBuildSteps(
     // Preview builds must NOT write the base serviceResource.image (it's shared
     // with production, writing it would repoint production at the preview's
     // image). They carry the built tag as a spec override instead. Base builds
-    // update the row as before; `imageDigest` + `framework` describe THIS
-    // build and are only persisted on the base row.
+    // update the row as before; `imageDigest`, `framework` and `imageBuilder`
+    // describe THIS build and are only persisted on the base row.
     const previewScope = await loadPreviewScope(ctx.deployment.previewId);
     const isPreview = previewScope != null;
     if (await previewClosedDuringBuild(ctx.deployment.previewId)) {
@@ -328,10 +360,21 @@ function runBuildSteps(
       yield* await step("set-image", () =>
         db
           .update(serviceResource)
-          .set({ image: image.shaTag, imageDigest, framework })
+          .set({ image: image.shaTag, imageDigest, framework, imageBuilder: image.imageBuilder })
           .where(eq(serviceResource.resourceId, ctx.resource.id)),
       );
     }
+
+    // Every path the image declares as VOLUME gets a persistent volume (or the
+    // one already attached there) BEFORE the rollout, so the first container
+    // already writes to storage that outlives it. See ./image-volumes.ts.
+    yield* await persistImageVolumes({
+      image: image.shaTag,
+      serviceResourceId: ctx.resource.id,
+      serviceName: ctx.service.serviceName,
+      isPreview,
+      sink,
+    });
 
     yield* await runPreDeploy({
       ctx,
@@ -340,23 +383,21 @@ function runBuildSteps(
       sink,
     });
 
+    // Rollback restores the ports/health check this rolls out with.
+    const record = () => recordDeploymentConfig(opts.deploymentId, ctx.resource.id);
+    if (!isPreview) yield* await step("record-config", record);
+
     const runtime = yield* (
       await redeployOne(ctx.project.id, ctx.resource.id, ctx.project.slug, undefined, {
         previewId: ctx.deployment.previewId ?? undefined,
         imageOverride: isPreview ? image.shaTag : undefined,
+        imageDigest,
       })
     ).mapError((cause) => new SwarmUpdateError(cause));
     sink.system(`swarm runtime: status=${runtime.status} health=${runtime.health ?? "n/a"}`);
-    if (runtime.status !== "running") {
-      return Result.err(
-        new SwarmConvergenceError({
-          serviceName: runtime.serviceName,
-          health: runtime.health,
-        }),
-      );
-    }
+    yield* await checkRollout(ctx, runtime, isPreview, sink);
 
-    yield* await step("mark-running", () => markRunning(opts.deploymentId));
+    yield* await transitionStep("mark-running", opts.deploymentId, markRunning);
     sink.system(`deployment running: ${image.shaTag}`);
 
     await runPostDeploy({

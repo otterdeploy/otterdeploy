@@ -1,0 +1,126 @@
+{
+  "cases": [
+    {
+      "authorityTerm": 2,
+      "dataClaims": [
+        {
+          "access": "rw",
+          "claimEpoch": 1,
+          "dataIdentity": "vol:inst_1:6f1c"
+        }
+      ],
+      "disconnectAction": "continue-existing",
+      "exclusive": true,
+      "generation": 4,
+      "grantId": "grant_1",
+      "incarnation": "inc_0123456789abcdef0123456789abcdef",
+      "nodeEpoch": 3,
+      "probeOnly": false,
+      "restart": {
+        "condition": "on-failure",
+        "delayMs": 5000,
+        "maxAttempts": 3,
+        "windowMs": 60000
+      },
+      "slot": {
+        "index": 0,
+        "resourceId": "res_pg"
+      }
+    },
+    {
+      "adoptsAttempt": "att_0123456789abcdef0123456789abcdef",
+      "authorityTerm": 2,
+      "dataClaims": [
+        {
+          "access": "rw",
+          "claimEpoch": 1,
+          "dataIdentity": "vol:inst_1:6f1c"
+        }
+      ],
+      "disconnectAction": "continue-existing",
+      "exclusive": true,
+      "generation": 5,
+      "grantId": "grant_2",
+      "incarnation": "inc_0123456789abcdef0123456789abcdef",
+      "nodeEpoch": 3,
+      "probeOnly": false,
+      "restart": {
+        "condition": "on-failure",
+        "delayMs": 5000,
+        "maxAttempts": 3,
+        "windowMs": 60000
+      },
+      "slot": {
+        "index": 0,
+        "resourceId": "res_pg"
+      }
+    },
+    {
+      "adoptsContainer": "4f2a9c0d1e3b5a7c9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d5e7f9a1b3c5d",
+      "authorityTerm": 2,
+      "dataClaims": [
+        {
+          "access": "rw",
+          "claimEpoch": 1,
+          "dataIdentity": "vol:inst_1:6f1c"
+        }
+      ],
+      "disconnectAction": "continue-existing",
+      "exclusive": true,
+      "generation": 1,
+      "grantId": "grant_7",
+      "incarnation": "inc_0123456789abcdef0123456789abcdef",
+      "nodeEpoch": 3,
+      "probeOnly": false,
+      "restart": {
+        "condition": "on-failure",
+        "delayMs": 5000,
+        "maxAttempts": 3,
+        "windowMs": 60000
+      },
+      "slot": {
+        "index": 0,
+        "resourceId": "res_pg"
+      }
+    },
+    {
+      "authorityTerm": 2,
+      "dataClaims": [
+        {
+          "access": "rw",
+          "claimEpoch": 1,
+          "dataIdentity": "vol:inst_1:6f1c"
+        }
+      ],
+      "disconnectAction": "continue-existing",
+      "exclusive": true,
+      "generation": 4,
+      "grantId": "grant_1",
+      "incarnation": "inc_0123456789abcdef0123456789abcdef",
+      "network": {
+        "address": "172.24.0.37",
+        "resolver": "172.30.228.1",
+        "scopeId": "scope_prod",
+        "subnet": "172.24.0.32/27",
+        "vip": {
+          "address": "172.31.0.7",
+          "vipId": "vip_web"
+        },
+        "zone": "prod.otd.internal"
+      },
+      "nodeEpoch": 3,
+      "probeOnly": false,
+      "restart": {
+        "condition": "on-failure",
+        "delayMs": 5000,
+        "maxAttempts": 3,
+        "windowMs": 60000
+      },
+      "slot": {
+        "index": 0,
+        "resourceId": "res_pg"
+      }
+    }
+  ],
+  "schema": "SlotGrant"
+}

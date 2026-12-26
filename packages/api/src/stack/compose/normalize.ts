@@ -10,6 +10,7 @@ import { isJsonObject, type JsonObject } from "@otterdeploy/shared/json";
 import type {
   ParsedBuild,
   ParsedComposeService,
+  ParsedEnvFile,
   ParsedHealthcheck,
   ParsedMount,
   ParsedPort,
@@ -17,7 +18,7 @@ import type {
   ParsedRestart,
 } from "./types";
 
-import { allowedHostBind, allowedHostBindPaths } from "../../lib/host-binds";
+import { allowedHostBindPaths, isGrantableHostBind } from "../../lib/host-binds";
 import { splitCommandString } from "./command-string";
 
 /** A mapping node in the parsed compose YAML tree. YAML parses to the same
@@ -26,8 +27,9 @@ export type Obj = JsonObject;
 
 export const isObj: (v: unknown) => v is Obj = isJsonObject;
 
-import { parseKeyValueList } from "./kv-list";
+import { parseEnvironment, parseKeyValueList } from "./kv-list";
 import { normalizeLabels } from "./labels";
+import { normalizeStop } from "./stop-signal";
 
 export function normalizeService(name: string, svc: Obj, warnings: string[]): ParsedComposeService {
   const deploy = isObj(svc.deploy) ? svc.deploy : {};
@@ -35,6 +37,7 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     isObj(deploy.resources) && isObj(deploy.resources.limits) ? deploy.resources.limits : {};
 
   if (svc.profiles) warnings.push(`service "${name}": \`profiles\` ignored`);
+  const environment = parseEnvironment(svc.environment);
 
   return {
     name,
@@ -42,7 +45,8 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     build: normalizeBuild(svc.build),
     command: toExecArray(svc.command),
     entrypoint: toExecArray(svc.entrypoint),
-    env: normalizeEnv(svc.environment),
+    env: environment.values,
+    passthroughEnv: environment.passthrough,
     envFile: normalizeEnvFile(svc.env_file),
     ports: normalizePorts(svc.ports, name, warnings),
     volumes: normalizeVolumes(svc.volumes, name, warnings),
@@ -51,6 +55,7 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     replicas: typeof deploy.replicas === "number" ? deploy.replicas : 1,
     resources: normalizeResources(limits),
     restart: normalizeRestart(svc.restart, deploy.restart_policy),
+    ...normalizeStop(svc),
     dependsOn: toNameList(svc.depends_on),
     labels: normalizeLabels(svc.labels),
   };
@@ -87,19 +92,17 @@ function toExecArray(v: unknown): string[] | null {
   return null;
 }
 
-function normalizeEnv(v: unknown): Record<string, string> {
-  return normalizeKeyVals(v);
-}
-
-/** `env_file` accepts a string or a list of paths (relative to the stack tree).
- *  The long form `{ path, required }` is reduced to its path. */
-function normalizeEnvFile(v: unknown): string[] {
-  const one = (x: unknown): string | null => {
-    if (typeof x === "string") return x;
-    if (isObj(x) && typeof x.path === "string") return x.path;
+/** `env_file` accepts a string or a list of paths (relative to the compose
+ *  file), and the long form `{ path, required }`. Required unless it says
+ *  `required: false`, which is compose's default too. */
+function normalizeEnvFile(v: unknown): ParsedEnvFile[] {
+  const one = (x: unknown): ParsedEnvFile | null => {
+    if (typeof x === "string") return { path: x, required: true };
+    if (isObj(x) && typeof x.path === "string")
+      return { path: x.path, required: x.required !== false };
     return null;
   };
-  if (Array.isArray(v)) return v.map(one).filter((p): p is string => p != null);
+  if (Array.isArray(v)) return v.map(one).filter((p): p is ParsedEnvFile => p != null);
   const single = one(v);
   return single ? [single] : [];
 }
@@ -198,12 +201,17 @@ function parsePortString(raw: string, service: string, warnings: string[]): Pars
  * wizard already renders warnings.
  */
 function warnUnmountableBind(mount: ParsedMount, service: string, warnings: string[]): void {
-  if (mount.type !== "bind" || !mount.source) return;
-  if (!mount.source.startsWith("/")) return;
-  if (allowedHostBind(mount.source)) return;
+  if (mount.type !== "bind" || !mount.source?.startsWith("/")) return;
+  // A listed path is still not mounted until an installation administrator
+  // grants it to this stack. The parser has no stack, so it cannot
+  // know whether that grant exists; it says what the grant is instead.
+  const head = `service "${service}": host path "${mount.source}"`;
   warnings.push(
-    `service "${service}": host path "${mount.source}" is not mounted. Compose stacks are ` +
-      `confined to their own files. Permitted host paths: ${allowedHostBindPaths().join(", ")}`,
+    isGrantableHostBind(mount.source)
+      ? `${head} is mounted only after an installation administrator grants this stack ` +
+          `access to it. It is root on the host.`
+      : `${head} is not mounted. Compose stacks are confined to their own files. Host paths ` +
+          `an installation administrator can grant a stack: ${allowedHostBindPaths().join(", ")}`,
   );
 }
 

@@ -14,7 +14,7 @@ import type { SpecMount, SwarmServiceRestart, SwarmServiceSpec } from "../../swa
 import type { ParsedComposeService } from "./types";
 
 import { PLATFORM } from "../../constants";
-import { allowedHostBind } from "../../lib/host-binds";
+import { allowedHostBind, type HostBindGrants } from "../../lib/host-binds";
 
 export interface ComposeSpecContext {
   resourceId: string;
@@ -27,6 +27,9 @@ export interface ComposeSpecContext {
   image: string;
   deploymentId?: string | null;
   forceUpdateCounter: number;
+  /** The stack's install-admin host-bind grants. Omitted = none,
+   *  so a listed path like the docker socket is dropped. */
+  hostBindGrants?: HostBindGrants;
 }
 
 /**
@@ -82,7 +85,7 @@ export function composeServiceToSpec(
       // We can't infer L7 from compose; assume http for tcp, raw for udp.
       appProtocol: p.protocol === "udp" ? ("tcp" as const) : ("http" as const),
     })),
-    mounts: toMounts(svc, volumeBase, ctx.stackName),
+    mounts: toMounts(svc, volumeBase, ctx.stackName, ctx.hostBindGrants),
     forceUpdateCounter: ctx.forceUpdateCounter,
     deploymentId: ctx.deploymentId ?? null,
   };
@@ -121,11 +124,16 @@ function toRestart(r: ParsedComposeService["restart"]): SwarmServiceRestart {
  *  dropped here. Named volumes get the stack prefix; anonymous ones a stable
  *  derived name. Kept in step with `routers/compose/reconcile-map.ts#toMounts`.
  *  The two compose paths must agree on what a stack is allowed to mount. */
-function toMounts(svc: ParsedComposeService, volumeBase: string, stackName: string): SpecMount[] {
+function toMounts(
+  svc: ParsedComposeService,
+  volumeBase: string,
+  stackName: string,
+  grants: HostBindGrants | undefined,
+): SpecMount[] {
   const out: SpecMount[] = [];
   for (const v of svc.volumes) {
     if (v.type === "bind" && v.source) {
-      const granted = allowedHostBind(v.source);
+      const granted = allowedHostBind(v.source, grants);
       if (granted) {
         out.push({
           Type: "bind",
@@ -150,13 +158,26 @@ function toMounts(svc: ParsedComposeService, volumeBase: string, stackName: stri
   return out;
 }
 
-/** Compose duration ("30s", "5ms", "1m", "1h", "500us", "10ns") → ms. */
+const DURATION_PART = /(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g;
+const COMPOUND_DURATION = /^(?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+$/;
+
+/** Compose duration ("30s", "5ms", "1m", "1h", "500us", "10ns", "1m30s") → ms. */
 export function durationMs(d: string | undefined): number | undefined {
   if (!d) return undefined;
-  const m = d.trim().match(/^(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)?$/);
+  const text = d.trim();
+  if (COMPOUND_DURATION.test(text)) {
+    let total = 0;
+    for (const part of text.matchAll(DURATION_PART)) total += unitMs(part[1], part[2]);
+    return total;
+  }
+  const m = text.match(/^(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)?$/);
   if (!m?.[1]) return undefined;
-  const n = parseFloat(m[1]);
-  switch (m[2]) {
+  return unitMs(m[1], m[2]);
+}
+
+function unitMs(amount: string | undefined, unit: string | undefined): number {
+  const n = parseFloat(amount ?? "0");
+  switch (unit) {
     case "ns":
       return n / 1_000_000;
     case "us":
