@@ -21,6 +21,7 @@ import { Docker, type Node, type Task } from "@otterdeploy/docker";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { createRequestDockerClient } from "../../lib/docker-client";
+import { taskLabel } from "../../lib/task-labels";
 import { isSwarmRuntime } from "../../runtime";
 import { isLiveTask, localHostRowIndex, unreachableNodeIds } from "./stats-attribution";
 import { readMemoryBytes, readNanoCpus } from "./stats-reservations";
@@ -62,11 +63,10 @@ const newBucket = (): Bucket => ({
   projects: new Set<string>(),
 });
 
-/** The health agent is platform plumbing, not a workload: the running counts
- *  are what the operator deployed. */
-function isHealthAgent(labels: Record<string, string> | null | undefined): boolean {
-  return labels?.["otterdeploy.role"] === "health-agent";
-}
+/** Marks the health agent. It is platform plumbing, not a workload: the running
+ *  counts are what the operator deployed. */
+const ROLE_LABEL = "otterdeploy.role";
+const HEALTH_AGENT_ROLE = "health-agent";
 
 interface TaskAggregation {
   perHostname: Map<string, Bucket>;
@@ -100,7 +100,7 @@ function aggregateTasks(
   let clusterRunning = 0;
 
   for (const t of tasks) {
-    if (isHealthAgent(t.Spec?.ContainerSpec?.Labels)) continue;
+    if (taskLabel(t.Spec, ROLE_LABEL) === HEALTH_AGENT_ROLE) continue;
     const isRunning = isLiveTask(t, unreachable);
     if (isRunning) clusterRunning++;
 
@@ -193,7 +193,7 @@ async function getDockerServerStats(
   let tasksRunning = 0;
 
   for (const c of list.value) {
-    if (isHealthAgent(c.Labels)) continue;
+    if (c.Labels[ROLE_LABEL] === HEALTH_AGENT_ROLE) continue;
     tasksRunning++;
     const slug = c.Labels["otterdeploy.project"];
     if (slug) {
