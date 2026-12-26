@@ -171,7 +171,7 @@ function LiveEventsFeed({ onStop }: { onStop: () => void }) {
   // empty set and new event types default to visible.
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<EventType>>(new Set());
 
-  const { lines, status } = useLogStream({
+  const { lines, status } = useLogStream<Omit<EventLine, "id">, EventLine>({
     // useLogStream owns reconnects (initial/backfill semantics don't apply -
     // the daemon feed has no replay), so no client retry context here.
     open: (signal: AbortSignal) => orpc.docker.events.stream.call({}, { signal }),

@@ -78,7 +78,7 @@ export function UpdateProgress({
   const cancel = useCancelUpdate();
   const lastSeqRef = useRef(0);
 
-  const { lines } = useLogStream({
+  const { lines } = useLogStream<ProgressEvent, LogLine>({
     // The hook owns reconnection (NOT the oRPC retry plugin: a plugin retry
     // transparently re-invokes the call with the same input, replaying the
     // full history as duplicate lines). `initial` restarts the resume point;
