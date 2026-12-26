@@ -23,6 +23,8 @@ import type {
   StackServiceStatus,
 } from "@/features/projects/components/graph/resource-node-types";
 
+import { stateBeforeRuntime } from "./state-before-runtime";
+
 export type StatusTone = "running" | "building" | "error" | "paused" | "pending";
 
 export interface ResourceState {
@@ -311,25 +313,6 @@ function runningState(rt: RuntimeFacts, tasks: string | null): ResourceState {
  *  runtime never reported. */
 function unknownRuntimeState(rt: RuntimeFacts): ResourceState {
   return { tone: "pending", label: "status unknown", why: rt.errorMessage ?? null };
-}
-
-/**
- * Before the live runtime answers, say what the graph node says: its pill is
- * the latest deployment's status, so a settled `running` deploy reads as
- * running here too rather than as a blank (or worse, "not deployed") beside
- * a green node. Anything the deployment cannot vouch for stays unknown.
- */
-function stateBeforeRuntime(dep: DeploymentLifecycle | null | undefined): ResourceState | null {
-  switch (dep) {
-    case null:
-      return { tone: "pending", label: "not deployed", why: null };
-    case "running":
-      return { tone: "running", label: "running", why: null };
-    case "paused":
-      return { tone: "paused", label: "paused", why: null };
-    default:
-      return null;
-  }
 }
 
 /** A database's state, from its container runtime. */

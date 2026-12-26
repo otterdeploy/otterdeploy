@@ -36,7 +36,7 @@ import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { log } from "evlog";
 import { cpus, totalmem } from "node:os";
 
-import { bootstrapLocalhostForEveryOrg } from "../routers/server/queries";
+import { bootstrapLocalhostForEveryOrg } from "../routers/server/bootstrap-localhost";
 import { HEALTH_SAMPLE_INTERVAL_MS, recordHealthSample } from "./agent-ingest";
 import { mintAgentToken } from "./agent-token";
 import { getHostHealth } from "./host-health";
