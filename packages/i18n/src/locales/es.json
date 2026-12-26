@@ -256,6 +256,10 @@
     "nodeDescription_other": "{{count}} nodos en este swarm · réplicas colocadas mediante actualizaciones progresivas de Docker Stack",
     "nodeDescriptionDocker_one": "{{count}} servidor · Docker simple: todos los servicios se ejecutan en el plano de control",
     "nodeDescriptionDocker_other": "{{count}} servidores · Docker simple: todos los servicios se ejecutan en el plano de control",
+    "nodeDescriptionOtterd_one": "{{count}} servidor · los servicios se ejecutan en otterd",
+    "nodeDescriptionOtterd_other": "{{count}} servidores · los servicios se ejecutan en otterd",
+    "nodeDescriptionPending_one": "{{count}} servidor",
+    "nodeDescriptionPending_other": "{{count}} servidores",
     "advanced": {
       "connectivity": "Conectividad",
       "buildNode": "Nodo dedicado de compilación",

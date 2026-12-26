@@ -62,6 +62,12 @@ const newBucket = (): Bucket => ({
   projects: new Set<string>(),
 });
 
+/** The health agent is platform plumbing, not a workload: the running counts
+ *  are what the operator deployed. */
+function isHealthAgent(labels: Record<string, string> | null | undefined): boolean {
+  return labels?.["otterdeploy.role"] === "health-agent";
+}
+
 interface TaskAggregation {
   perHostname: Map<string, Bucket>;
   projectTaskCount: Map<string, number>;
@@ -94,6 +100,7 @@ function aggregateTasks(
   let clusterRunning = 0;
 
   for (const t of tasks) {
+    if (isHealthAgent(t.Spec?.ContainerSpec?.Labels)) continue;
     const isRunning = isLiveTask(t, unreachable);
     if (isRunning) clusterRunning++;
 
@@ -186,6 +193,7 @@ async function getDockerServerStats(
   let tasksRunning = 0;
 
   for (const c of list.value) {
+    if (isHealthAgent(c.Labels)) continue;
     tasksRunning++;
     const slug = c.Labels["otterdeploy.project"];
     if (slug) {

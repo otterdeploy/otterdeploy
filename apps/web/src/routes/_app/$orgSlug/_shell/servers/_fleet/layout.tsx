@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/shared/components/page";
 import { serverCollection } from "@/features/servers/data/server";
 import { serverHealthCollection } from "@/features/servers/data/health";
+import { deployRuntime, serversDescriptionKey } from "@/features/servers/data/runtime";
 import {
   serverClusterStatsCollection,
   serverNodeStatsCollection,
@@ -58,12 +59,6 @@ function countBy(items: ReadonlyArray<{ serverId: string }>): Map<string, number
   const map = new Map<string, number>();
   for (const item of items) map.set(item.serverId, (map.get(item.serverId) ?? 0) + 1);
   return map;
-}
-
-/** The subtitle names the runtime: a swarm places replicas across nodes;
- *  plain Docker runs every service on the control plane. */
-function fleetSubtitleKey(isSwarm: boolean) {
-  return isSwarm ? "servers.nodeDescription" : "servers.nodeDescriptionDocker";
 }
 
 /** The one way in. Both methods (a command, or SSH) are tabs inside it. */
@@ -135,7 +130,9 @@ function ServersRoute() {
       <div className="px-4 pt-4 sm:px-6 sm:pt-6">
         <PageHeader
           title={t("servers.title")}
-          description={t(fleetSubtitleKey(isSwarm), { count: servers.length })}
+          description={t(serversDescriptionKey(deployRuntime(swarmView)), {
+            count: servers.length,
+          })}
           actions={<AddServerButton orgSlug={orgSlug} />}
         />
       </div>

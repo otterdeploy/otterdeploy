@@ -345,6 +345,8 @@ const swarmNodeSchema = z.object({
 
 const swarmNodesSchema = z.object({
   swarm: z.boolean(),
+  /** The runtime this install deploys with, so copy can name it. */
+  runtime: z.enum(["docker", "swarm", "otterd"]),
   nodes: z.array(swarmNodeSchema),
 });
 

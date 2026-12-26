@@ -236,6 +236,10 @@
     "nodeDescription_other": "{{count}} Nodes in diesem Swarm · Replicas werden über rollierende Docker-Stack-Updates platziert",
     "nodeDescriptionDocker_one": "{{count}} Server · einfaches Docker: alle Dienste laufen auf der Control Plane",
     "nodeDescriptionDocker_other": "{{count}} Server · einfaches Docker: alle Dienste laufen auf der Control Plane",
+    "nodeDescriptionOtterd_one": "{{count}} Server · Dienste laufen auf otterd",
+    "nodeDescriptionOtterd_other": "{{count}} Server · Dienste laufen auf otterd",
+    "nodeDescriptionPending_one": "{{count}} Server",
+    "nodeDescriptionPending_other": "{{count}} Server",
     "advanced": {
       "connectivity": "Konnektivität",
       "buildNode": "Dedizierter Build-Node",
