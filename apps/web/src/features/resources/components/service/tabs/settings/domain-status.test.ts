@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { type DomainStatusInput, domainStatus } from "./domain-status";
+import { type DomainStatusInput, domainFacts, domainStatus } from "./domain-status";
 
 /** A healthy custom host: verified, pointed here, ACME certificate issued,
  *  proxy in sync. Each case changes only what it is about. */
@@ -10,7 +10,8 @@ const live: DomainStatusInput = {
   status: "live",
   dnsState: "pointed",
   dnsCheckedAt: "2026-10-11T08:00:00Z",
-  usesAcme: true,
+  publicCertEligible: true,
+  certSource: "acme",
   certState: "valid",
   ownershipVerified: true,
   edgeState: "synced",
@@ -38,9 +39,9 @@ describe("domainStatus: one state per host", () => {
     expect(kind({ dnsState: "unpointed" })).toBe("notPointed");
     expect(kind({ edgeState: "pending" })).toBe("edgeApplying");
     expect(kind({ certState: "obtaining" })).toBe("certIssuing");
-    expect(kind({ dnsState: "proxied", usesAcme: false })).toBe("proxied");
+    expect(kind({ dnsState: "proxied", certSource: "internal" })).toBe("proxied");
     expect(kind({ dnsState: "unknown" })).toBe("dnsUnchecked");
-    expect(kind({ usesAcme: false, certState: "unknown" })).toBe("selfSigned");
+    expect(kind({ certSource: "internal", certState: "unknown" })).toBe("selfSigned");
   });
 });
 
@@ -76,17 +77,49 @@ describe("domainStatus: precedence, worst first", () => {
   });
 
   test("certificate state is ignored for hosts that don't use ACME", () => {
-    expect(kind({ usesAcme: false, dnsState: "proxied", certState: "failed" })).toBe("proxied");
+    expect(kind({ certSource: "internal", dnsState: "proxied", certState: "failed" })).toBe(
+      "proxied",
+    );
+  });
+});
+
+/** What the server says about a generated sslip.io address. */
+const sslip = {
+  domain: "web-1a2b.203-0-113-41.sslip.io",
+  publicCertEligible: false,
+  certSource: "internal" as const,
+  certState: "unknown" as const,
+};
+
+const certificateFact = (patch: Partial<DomainStatusInput>) =>
+  domainFacts({ ...live, ...patch }).find((f) => f.key === "certificate")?.value;
+
+describe("domainStatus: uploaded certificates", () => {
+  test("a host served with an uploaded certificate is never called self-signed", () => {
+    const uploaded = { certSource: "custom" as const, certState: "unknown" as const };
+    expect(domainStatus({ ...live, ...uploaded }).tone).toBe("ok");
+    expect(kind(uploaded)).toBe("customCert");
+    expect(certificateFact(uploaded)).toBe("uploaded");
+  });
+
+  test("behind Cloudflare too: the origin is not self-signed", () => {
+    expect(kind({ certSource: "custom", dnsState: "proxied" })).toBe("customCert");
+  });
+
+  test("DNS that points elsewhere still outranks it", () => {
+    expect(kind({ certSource: "custom", dnsState: "unpointed" })).toBe("notPointed");
+  });
+
+  test("it covers a generated address as well", () => {
+    expect(kind({ ...sslip, source: "generated", certSource: "custom" })).toBe("customCert");
   });
 });
 
 describe("domainStatus: generated hosts", () => {
-  const generated = { source: "generated" as const, dnsCheckedAt: null, usesAcme: false };
+  const generated = { source: "generated" as const, dnsCheckedAt: null };
 
   test("an sslip host is temporary, never 'not pointed'", () => {
-    expect(
-      kind({ ...generated, domain: "web-1a2b.203-0-113-41.sslip.io", dnsState: "unpointed" }),
-    ).toBe("temporary");
+    expect(kind({ ...generated, ...sslip, dnsState: "unpointed" })).toBe("temporary");
   });
 
   test("an unmeasured host under an unverified base domain waits on it", () => {
@@ -111,6 +144,12 @@ describe("domainStatus: generated hosts", () => {
 
   test("a generated host under a verified base domain is live", () => {
     expect(kind({ ...generated, domain: "web.apps.example.com" }, "verified")).toBe("live");
+  });
+
+  test("one the edge serves self-signed is not live, whatever its base domain says", () => {
+    expect(
+      kind({ ...generated, domain: "web.apps.example.com", certSource: "internal" }, "verified"),
+    ).toBe("selfSigned");
   });
 });
 
