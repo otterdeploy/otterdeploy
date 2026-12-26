@@ -18,7 +18,7 @@ jobs:
     name: Source integrity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: bash .github/check-source.sh
@@ -31,7 +31,7 @@ jobs:
       matrix:
         task: [typecheck, lint, test, get-build, www-build]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Fumadocs derives truthful per-page lastModified values from git. The
       # rendered www leg must exercise that production path rather than always
@@ -50,7 +50,7 @@ jobs:
       # Turbo's local cache. Keyed on the lockfile + the turbo config so a
       # dependency or pipeline change busts it.
       - name: Cache turbo
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .turbo
           key: turbo-${{ matrix.task }}-${{ runner.os }}-${{ hashFiles('bun.lock', 'turbo.json') }}
@@ -382,7 +382,7 @@ jobs:
     name: audit ratchet
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # `fallow audit` materialises the base ref in a temporary worktree to
           # tell introduced findings from inherited ones, so the base commit has
@@ -458,7 +458,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:

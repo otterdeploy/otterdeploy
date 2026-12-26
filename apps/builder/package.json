@@ -18,13 +18,13 @@
     "bullmq": "^5.81.6",
     "drizzle-orm": "catalog:",
     "evlog": "catalog:",
-    "tar-stream": "^3.2.0",
+    "tar-stream": "^3.3.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@otterdeploy/config": "workspace:*",
-    "@types/bun": "catalog:",
-    "@types/tar-stream": "^3.1.4",
+    "@types/bun": "~1.4.5",
+    "@types/tar-stream": "^3.1.5",
     "typescript": "catalog:"
   }
 }

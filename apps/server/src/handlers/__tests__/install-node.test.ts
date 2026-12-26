@@ -30,8 +30,9 @@ function run(script: string, args: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "install-node-"));
   const log = join(dir, "curl.log");
   const stub = `curl() { printf '%s\\n' "$*" > '${log}'; printf 'echo installer-ran'; }`;
-  const result = spawnSync("sh", ["-c", `${stub}\n. /dev/stdin`, "sh", ...args], {
-    input: script,
+  // Inline, not `. /dev/stdin`: macOS's sh sizes the pipe before the script has
+  // arrived and can source nothing at all.
+  const result = spawnSync("sh", ["-c", `${stub}\n${script}`, "sh", ...args], {
     encoding: "utf8",
   });
   const curl = existsSync(log) ? readFileSync(log, "utf8") : "";

@@ -14,10 +14,10 @@
   },
   "devDependencies": {
     "@otterdeploy/config": "workspace:*",
-    "@types/react": "^19.2.17",
+    "@types/react": "^19.3.4",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "react": "^19.0.0"
+    "react": "^19.3.1"
   }
 }
