@@ -441,26 +441,74 @@
   },
   "onboarding": {
     "progress": "Fortschritt der Einrichtung",
-    "shellTitle": "Otterdeploy Einrichtung",
-    "secureChannel": "sichere Verbindung",
-    "fields": {
-      "name": "Name",
-      "slug": "URL-Slug"
+    "phases": {
+      "workspace": "Workspace",
+      "sources": "Quellen",
+      "review": "Prüfen",
+      "launch": "Start"
     },
-    "organization": {
-      "title": "Organisation erstellen",
-      "description": "Eine Organisation ist dein oberster Workspace: ihr gehören deine Projekte, Server, Domains und dein Team. Du kannst später weitere anlegen oder Leute einladen.",
-      "namePlaceholder": "Acme"
+    "sections": {
+      "sources": "Quellen",
+      "read": "Gelesen",
+      "proposal": "Vorschlag",
+      "finish": "Abschluss"
     },
-    "domain": {
-      "title": "Basis-Domain festlegen",
-      "description": "Darunter bekommen deine deployten Apps und Datenbanken ihre öffentlichen URLs, nicht das Dashboard selbst.",
-      "label": "Basis-Domain"
+    "items": {
+      "server": "Server",
+      "repos": "Repositories",
+      "domain": "Domain",
+      "services": "Dienste",
+      "env": "Umgebung",
+      "project": "Projekt",
+      "team": "Team",
+      "launch": "Start"
     },
-    "project": {
-      "title": "Erstes Projekt erstellen",
-      "description": "Ein Projekt bündelt die Services, Datenbanken und Routen, die zusammen ausgeliefert werden, wie eine App und ihre Abhängigkeiten. Wir bringen dich direkt hinein.",
-      "namePlaceholder": "Storefront"
+    "pages": {
+      "workspace": {
+        "eyebrow": "Workspace",
+        "question": "Dein Workspace",
+        "tip": "Dem Workspace gehören Projekte, Server, Domains und Personen."
+      },
+      "repos": {
+        "eyebrow": "Quellen 1 von 2 · Repositories",
+        "question": "Welche Repositories sollen wir lesen?",
+        "tip": "Nur lesend. Wir sehen uns package.json, Dockerfiles, Workspace-Dateien und .env.example an."
+      },
+      "domain": {
+        "eyebrow": "Quellen 2 von 2 · Domain",
+        "question": "Wo sollen die Apps erreichbar sein?",
+        "tip": "Nicht die Adresse des Dashboards. Jeder Dienst bekommt <dienst>-<projekt>.<domain>."
+      },
+      "reading": {
+        "eyebrow": "Quellen fertig",
+        "question": "Danke. Wir lesen jetzt deinen Code.",
+        "tip": "Jedes Repository wird einmal gelesen; nichts wird hineingeschrieben."
+      },
+      "services": {
+        "eyebrow": "Gelesen 1 von 2 · Dienste",
+        "question": "Sind das deine Dienste?",
+        "tip": "Aus deinen Repositories gelesen. Übernimm jede Zeile oder korrigiere, was nicht stimmt."
+      },
+      "env": {
+        "eyebrow": "Gelesen 2 von 2 · Umgebung",
+        "question": "Sind das deine Variablen?",
+        "tip": "Die Schlüssel stammen aus .env.example. Werte sind Vorschläge; gespeichert wird erst beim Start."
+      },
+      "project": {
+        "eyebrow": "Vorschlag · Projekt",
+        "question": "Das würden wir anlegen",
+        "tip": "Alles bleibt ein Entwurf, bis du startest."
+      },
+      "team": {
+        "eyebrow": "Abschluss · Team",
+        "question": "Wer arbeitet noch hier?",
+        "tip": "Jetzt gespeichert, beim Start versendet."
+      },
+      "summary": {
+        "eyebrow": "Ergebnis · Zusammenfassung",
+        "question": "Alles liegt als Entwurf vor",
+        "tip": "Nichts läuft, bevor du startest. Offene Punkte halten den Rest nicht auf."
+      }
     }
   },
   "activity": {

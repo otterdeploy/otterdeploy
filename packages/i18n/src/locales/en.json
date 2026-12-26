@@ -441,26 +441,74 @@
   },
   "onboarding": {
     "progress": "Setup progress",
-    "shellTitle": "Otterdeploy Setup",
-    "secureChannel": "secure channel",
-    "fields": {
-      "name": "Name",
-      "slug": "URL slug"
+    "phases": {
+      "workspace": "Workspace",
+      "sources": "Sources",
+      "review": "Review",
+      "launch": "Launch"
     },
-    "organization": {
-      "title": "Create your organization",
-      "description": "An organization is your top-level workspace: it owns your projects, servers, domains, and team. You can create more later or invite people in.",
-      "namePlaceholder": "Acme"
+    "sections": {
+      "sources": "Sources",
+      "read": "Read",
+      "proposal": "Proposal",
+      "finish": "Finish"
     },
-    "domain": {
-      "title": "Set a base domain",
-      "description": "Where your deployed apps and databases get their public URLs, not the dashboard itself.",
-      "label": "Base domain"
+    "items": {
+      "server": "Server",
+      "repos": "Repositories",
+      "domain": "Domain",
+      "services": "Services",
+      "env": "Environment",
+      "project": "Project",
+      "team": "Team",
+      "launch": "Launch"
     },
-    "project": {
-      "title": "Create your first project",
-      "description": "A project groups the services, databases, and routes that ship together, like one app and its dependencies. We'll drop you straight into it.",
-      "namePlaceholder": "Storefront"
+    "pages": {
+      "workspace": {
+        "eyebrow": "Workspace",
+        "question": "Your workspace",
+        "tip": "The workspace owns projects, servers, domains and people."
+      },
+      "repos": {
+        "eyebrow": "Sources 1 of 2 · Repositories",
+        "question": "Which repositories should we read?",
+        "tip": "Read-only. We look at package.json, Dockerfiles, workspace files and .env.example."
+      },
+      "domain": {
+        "eyebrow": "Sources 2 of 2 · Domain",
+        "question": "Where should apps live?",
+        "tip": "Not the dashboard's address. Each service gets <service>-<project>.<domain>."
+      },
+      "reading": {
+        "eyebrow": "Sources done",
+        "question": "Thanks. Reading your code now.",
+        "tip": "Each repository is read once; nothing is written to it."
+      },
+      "services": {
+        "eyebrow": "Read 1 of 2 · Services",
+        "question": "Are these your services?",
+        "tip": "Read from your repositories. Accept each row, or correct what is wrong."
+      },
+      "env": {
+        "eyebrow": "Read 2 of 2 · Environment",
+        "question": "Are these your variables?",
+        "tip": "Keys come from .env.example. Values are proposals; nothing is stored until launch."
+      },
+      "project": {
+        "eyebrow": "Proposal · Project",
+        "question": "This is what we'd create",
+        "tip": "Everything stays a draft until you launch."
+      },
+      "team": {
+        "eyebrow": "Finish · Team",
+        "question": "Who else works here?",
+        "tip": "Saved now, sent at launch."
+      },
+      "summary": {
+        "eyebrow": "Result · Summary",
+        "question": "Everything is ready as a draft",
+        "tip": "Nothing runs until you launch. Open points don't block the rest."
+      }
     }
   },
   "activity": {

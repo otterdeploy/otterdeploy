@@ -133,7 +133,7 @@ export const organizationsQuery = queryOptions({
  * So the gate went on reading the pre-change list. Creating your first
  * organization in the wizard left `organizations: []` cached, and finishing
  * onboarding navigated into the app only to be bounced straight back to
- * `/onboarding/create-organization` by that stale empty list.
+ * `/onboarding` by that stale empty list.
  *
  * Awaiting matters for the same reason: the returned promise settles once the
  * refetches land, so callers can navigate immediately after and know the gate

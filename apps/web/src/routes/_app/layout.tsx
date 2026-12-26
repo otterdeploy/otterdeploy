@@ -70,7 +70,7 @@ export const Route = createFileRoute("/_app")({
       });
     }
     if (decision.kind === "onboarding") {
-      throw redirect({ to: "/onboarding/create-organization" });
+      throw redirect({ to: "/onboarding" });
     }
 
     // `decision.organizations` rather than the raw read: the gate already

@@ -20,6 +20,7 @@ import { meshRouter } from "./mesh";
 import { metricsRouter } from "./metrics";
 import { migrateRouter } from "./migrate";
 import { notificationsRouter } from "./notifications";
+import { onboardingRouter } from "./onboarding";
 import { organizationRouter } from "./organization";
 import { projectRouter } from "./project";
 import { registryRouter } from "./registry";
@@ -56,6 +57,7 @@ export const appRouter = {
   metrics: metricsRouter,
   migrate: migrateRouter,
   notifications: notificationsRouter,
+  onboarding: onboardingRouter,
   organization: organizationRouter,
   project: projectRouter,
   registry: registryRouter,
