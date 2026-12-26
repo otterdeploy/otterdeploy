@@ -1899,6 +1899,9 @@
     "statusNotPointed": "El DNS no apunta aquí",
     "statusChecking": "Comprobando…",
     "configureDns": "Configurar DNS",
+    "certSelfSigned": "Autofirmado",
+    "certSelfSignedGeneratedHint": "Las direcciones generadas se sirven con un certificado autofirmado, por lo que los navegadores avisan antes de abrirlas. Un dominio propio que apunte a este servidor obtiene automáticamente un certificado de confianza de Let's Encrypt.",
+    "visitSelfSigned": "Abrir {{url}}. Certificado autofirmado: el navegador mostrará una advertencia primero.",
     "globeLabel": "{{domain}}: {{state}}. Ver detalles",
     "checked": "Comprobado {{ago}}",
     "recordName": "Nombre",
@@ -1931,6 +1934,7 @@
       "issuing": "Emitiendo…",
       "failed": "Falló",
       "selfSigned": "Autofirmado",
+      "uploaded": "Certificado subido",
       "cfEdge": "Edge de Cloudflare, origen autofirmado",
       "waitsForDns": "Se emite cuando el DNS apunte aquí",
       "notServed": "No se sirve",
@@ -1989,6 +1993,10 @@
       "selfSigned": {
         "title": "Certificado autofirmado",
         "body": "El DNS apunta aquí, pero el proxy sirve un certificado autofirmado y los navegadores lo rechazan. Vuelve a comprobar cuando este host resuelva a este servidor."
+      },
+      "customCert": {
+        "title": "En vivo",
+        "body": "Sirve HTTPS con el certificado subido en Edge → Certificados."
       },
       "proxied": {
         "title": "En vivo vía Cloudflare",

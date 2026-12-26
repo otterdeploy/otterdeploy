@@ -1899,6 +1899,9 @@
     "statusNotPointed": "DNS not pointed",
     "statusChecking": "Checking…",
     "configureDns": "Configure DNS",
+    "certSelfSigned": "Self-signed",
+    "certSelfSignedGeneratedHint": "Generated addresses are served with a self-signed certificate, so browsers warn before opening them. A custom domain pointed at this server gets a trusted Let's Encrypt certificate automatically.",
+    "visitSelfSigned": "Open {{url}}. Self-signed certificate: the browser will warn first.",
     "globeLabel": "{{domain}}: {{state}}. Show details",
     "checked": "Checked {{ago}}",
     "recordName": "Name",
@@ -1931,6 +1934,7 @@
       "issuing": "Issuing…",
       "failed": "Failed",
       "selfSigned": "Self-signed",
+      "uploaded": "Uploaded certificate",
       "cfEdge": "Cloudflare edge, origin self-signed",
       "waitsForDns": "Issues once DNS points here",
       "notServed": "Not served",
@@ -1989,6 +1993,10 @@
       "selfSigned": {
         "title": "Self-signed certificate",
         "body": "DNS points here, but the proxy serves a self-signed certificate, so browsers reject it. Recheck once this host resolves to this server."
+      },
+      "customCert": {
+        "title": "Live",
+        "body": "Serving HTTPS with the certificate uploaded under Edge → Certificates."
       },
       "proxied": {
         "title": "Live via Cloudflare",

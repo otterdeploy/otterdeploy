@@ -18,7 +18,7 @@ import {
   updateProxyRoute,
 } from "../../caddy/queries";
 import { loadResource } from "./context";
-import { type ServiceDomainView, toDomainView } from "./domain-rules";
+import { loadDomainView, type ServiceDomainView } from "./domain-rules";
 import {
   DomainConflictError,
   NoHttpPortError,
@@ -212,7 +212,7 @@ export async function generateServiceDomain(
   const route = await queueReloadOf(written);
 
   log.set({ domain: { action: "generate", domain: resolved.fqdn, source: resolved.source } });
-  return Result.ok(toDomainView(route, serverIp));
+  return Result.ok(await loadDomainView(route, serverIp, input.organizationId));
 }
 
 export async function unexposeService(
