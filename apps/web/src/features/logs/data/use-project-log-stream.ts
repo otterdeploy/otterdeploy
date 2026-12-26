@@ -159,7 +159,7 @@ export function useProjectLogStream({
     // No client retry plugin here. useLogStream owns reconnects so a reopen
     // keeps the buffer intact and requests NO backfill (tail: 0), instead of
     // the plugin's transparent re-invoke duplicating 50 lines per service.
-    open: (signal, initial) =>
+    open: (signal: AbortSignal, initial: boolean) =>
       orpc.project.logs.tail.call(
         {
           projectId,
