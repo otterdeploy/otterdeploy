@@ -75,14 +75,17 @@ async function wipeDataCache(): Promise<number> {
   return freed;
 }
 
-export interface ReclaimResult {
-  target: ReclaimTarget;
+export interface ReclaimResult<T extends ReclaimTarget = ReclaimTarget> {
+  target: T;
   ok: boolean;
   reclaimedBytes: number;
   error: string | null;
 }
 
-async function pruneOne(docker: Docker, target: ReclaimTarget): Promise<ReclaimResult> {
+async function pruneOne<T extends ReclaimTarget>(
+  docker: Docker,
+  target: T,
+): Promise<ReclaimResult<T>> {
   const run = async (): Promise<number> => {
     switch (target) {
       case "images": {
@@ -124,13 +127,15 @@ async function pruneOne(docker: Docker, target: ReclaimTarget): Promise<ReclaimR
 /** Run the requested prunes in sequence (they contend on the daemon anyway).
  *  Per-target failures are reported, never thrown: a locked build cache must
  *  not stop the image prune from freeing space. */
-export async function reclaimSpace(targets: ReclaimTarget[]): Promise<{
-  results: ReclaimResult[];
+export async function reclaimSpace<T extends ReclaimTarget>(
+  targets: T[],
+): Promise<{
+  results: ReclaimResult<T>[];
   reclaimedBytes: number;
 }> {
   const docker = Docker.fromEnv();
   try {
-    const results: ReclaimResult[] = [];
+    const results: ReclaimResult<T>[] = [];
     for (const target of new Set(targets)) {
       results.push(await pruneOne(docker, target));
     }
