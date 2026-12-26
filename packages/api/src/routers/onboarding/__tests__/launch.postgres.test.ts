@@ -26,7 +26,7 @@ import { seedOrganization, uniq } from "../../../__tests__/postgres-seed";
 import { launchOnboarding } from "../launch";
 import { readProgress, writeProgress } from "../queries";
 
-const applied = vi.hoisted(() => ({ calls: [] as string[] }));
+const applied = vi.hoisted((): { calls: string[] } => ({ calls: [] }));
 
 vi.mock("../../project/manifest-apply", () => ({
   applyManifest: async (input: { projectId: string }) => {
