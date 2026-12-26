@@ -39,7 +39,7 @@ type SetCenter = ReturnType<typeof useReactFlow>["setCenter"];
 export function focusNodeInView(node: Node, setCenter: SetCenter): void {
   const wrapper = document.querySelector(".react-flow");
   const canvasWidth = wrapper?.clientWidth ?? 0;
-  // Center on the node's real measured size (v12 measures after layout).
+  // Center on the node's real measured size (React Flow measures after layout).
   const w = node.measured?.width ?? CARD_W;
   const h = node.measured?.height ?? CARD_H;
   const targetX = node.position.x + w / 2;

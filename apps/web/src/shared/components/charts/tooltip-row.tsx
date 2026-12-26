@@ -1,5 +1,6 @@
 /**
- * One line of a chart tooltip: swatch, series, value.
+ * The parts of a chart tooltip: its card, one line (swatch, series, value) and
+ * the total under the lines.
  *
  * Shared by the time-series tooltip and the table histogram's, because a
  * tooltip row is a reading convention rather than a chart's own detail — the
@@ -8,6 +9,11 @@
  */
 
 import { cn } from "@/shared/lib/utils";
+
+/** The surface a tooltip sits on. */
+export function TooltipCard({ children }: { children: React.ReactNode }) {
+  return <div className="otter-chart-tooltip">{children}</div>;
+}
 
 export function TooltipRow({
   color,

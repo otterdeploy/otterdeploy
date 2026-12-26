@@ -12,7 +12,7 @@
 
 import type { ChartPoint } from "@tanstack/charts";
 
-import { TooltipRow, TooltipTotal } from "@/shared/components/charts/tooltip-row";
+import { TooltipCard, TooltipRow, TooltipTotal } from "@/shared/components/charts/tooltip-row";
 import { CLOCK_STAMP, clockFormatter } from "@/shared/lib/clock";
 
 const stamp = clockFormatter(CLOCK_STAMP);
@@ -48,27 +48,29 @@ export function HistogramTooltip({
   const total = rows.reduce((sum, point) => sum + point.yValue, 0);
 
   return (
-    <div className="flex min-w-40 flex-col gap-1.5">
-      {typeof at === "number" ? (
-        <div className="font-mono text-[11px] text-muted-foreground">
-          {stamp(at)} → {stamp(at + bucketMs)}
-        </div>
-      ) : null}
+    <TooltipCard>
+      <div className="flex min-w-40 flex-col gap-1.5">
+        {typeof at === "number" ? (
+          <div className="font-mono text-[11px] text-muted-foreground">
+            {stamp(at)} → {stamp(at + bucketMs)}
+          </div>
+        ) : null}
 
-      {uncategorized ? null : (
-        <div className="flex flex-col gap-1">
-          {rows.map((point) => (
-            <TooltipRow
-              key={point.key}
-              color={point.color}
-              label={point.groupLabel}
-              value={point.yValue.toLocaleString()}
-            />
-          ))}
-        </div>
-      )}
+        {uncategorized ? null : (
+          <div className="flex flex-col gap-1">
+            {rows.map((point) => (
+              <TooltipRow
+                key={point.key}
+                color={point.color}
+                label={point.groupLabel}
+                value={point.yValue.toLocaleString()}
+              />
+            ))}
+          </div>
+        )}
 
-      <TooltipTotal label="Rows" value={total.toLocaleString()} />
-    </div>
+        <TooltipTotal label="Rows" value={total.toLocaleString()} />
+      </div>
+    </TooltipCard>
   );
 }

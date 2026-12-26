@@ -15,8 +15,8 @@ import type { FitViewOptions } from "@xyflow/react";
 const MINIMAP_WIDTH = 200;
 /** React Flow's panel inset, plus a gap so a card never touches the minimap. */
 const MINIMAP_CLEARANCE = MINIMAP_WIDTH + 15 + 16;
-/** The graph's ordinary breathing room (a fraction of the viewport). */
-const FIT_PADDING = 0.2;
+/** The graph's ordinary breathing room, a twelfth of the viewport per side. */
+const FIT_PADDING = "8.33334%";
 
 export function graphFitPadding(): NonNullable<FitViewOptions["padding"]> {
   const minimapShown =

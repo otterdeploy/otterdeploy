@@ -1,4 +1,4 @@
-import { useHotkeySequence } from "@tanstack/react-hotkeys";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import type { RoutePath } from "@/features/shell/components/sidebar";
 
@@ -6,7 +6,7 @@ import { useIsOverlayOpen } from "@/shared/hooks/use-is-overlay-open";
 
 /**
  * `G` then a letter jumps to a project tab (Linear-style). Each binding is an
- * explicit hook call. Rules-of-hooks forbids looping `useHotkeySequence`, and
+ * explicit hook call. Rules-of-hooks forbids looping `useHotkey`, and
  * the set is fixed anyway. Keep the chords in sync with the `chord` labels on
  * `PROJECT_NAV` (the palette renders those next to each item).
  *
@@ -26,20 +26,20 @@ export function useProjectNavHotkeys(go: (to: RoutePath) => void): void {
   const enabled = !overlayOpen;
 
   // No "G O": there's no Overview tab (the graph is the overview).
-  useHotkeySequence(["G", "G"], () => go("/$orgSlug/projects/$projectSlug/$envSlug"), { enabled });
-  useHotkeySequence(["G", "D"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/deployments"), {
+  useHotkey(["G", "G"], () => go("/$orgSlug/projects/$projectSlug/$envSlug"), { enabled });
+  useHotkey(["G", "D"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/deployments"), {
     enabled,
   });
-  useHotkeySequence(["G", "L"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/logs"), {
+  useHotkey(["G", "L"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/logs"), {
     enabled,
   });
-  useHotkeySequence(["G", "M"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/metrics"), {
+  useHotkey(["G", "M"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/metrics"), {
     enabled,
   });
-  useHotkeySequence(["G", "V"], () => go("/$orgSlug/projects/$projectSlug/variables"), { enabled });
-  useHotkeySequence(["G", "N"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/networking"), {
+  useHotkey(["G", "V"], () => go("/$orgSlug/projects/$projectSlug/variables"), { enabled });
+  useHotkey(["G", "N"], () => go("/$orgSlug/projects/$projectSlug/$envSlug/networking"), {
     enabled,
   });
   // No "G E": Edge logs merged into Logs (od-u63.5); "G L" already covers it.
-  useHotkeySequence(["G", "S"], () => go("/$orgSlug/projects/$projectSlug/settings"), { enabled });
+  useHotkey(["G", "S"], () => go("/$orgSlug/projects/$projectSlug/settings"), { enabled });
 }

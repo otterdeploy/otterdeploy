@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { and, eq, useLiveQuery } from "@tanstack/react-db";
 import { AnimatePresence } from "motion/react";
-import { ReactFlowProvider, useReactFlow, type NodeChange } from "@xyflow/react";
+import { ReactFlowProvider, useReactFlow, type NodeChangeset } from "@xyflow/react";
 
 import { GraphContextMenu } from "@/features/projects/components/graph/graph-context-menu";
 import { type XY } from "@/features/projects/components/graph/layout-graph";
@@ -207,7 +207,7 @@ function GraphCanvas({ panel }: { panel: StackPanelState }) {
   // freeze the rendered set so no poll can add/remove a node until you drop.
   const [dragging, setDragging] = useState(false);
 
-  const onNodesChange = (changes: NodeChange[]) => {
+  const onNodesChange = (changes: NodeChangeset) => {
     // Minimap can't draw a node it has no size for; a controlled graph only
     // learns sizes from these changes. See graph-extent.ts.
     captureDimensions(changes);

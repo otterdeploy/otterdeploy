@@ -141,7 +141,7 @@ export function applyBounds(
  */
 function useNodeDimensions() {
   const [measured, setMeasured] = useState<ReadonlyMap<string, Size>>(() => new Map());
-  const capture = useCallback((changes: NodeChange[]) => {
+  const capture = useCallback((changes: Iterable<NodeChange>) => {
     setMeasured((prev) => {
       let next: Map<string, Size> | null = null;
       for (const c of changes) {
@@ -199,7 +199,7 @@ export function usePlacedNodes(
 ): GraphExtents & {
   nodes: Node[];
   measured: ReadonlyMap<string, Size>;
-  captureDimensions: (changes: NodeChange[]) => void;
+  captureDimensions: (changes: Iterable<NodeChange>) => void;
 } {
   const { measured, capture } = useNodeDimensions();
   const { dragging, dragged, liveNodes, liveEdges, renderedNodesRef, layoutCache } = args;

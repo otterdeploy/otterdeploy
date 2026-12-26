@@ -11,7 +11,7 @@ import {
   type CoordinateExtent,
   type Edge,
   type Node,
-  type NodeChange,
+  type NodeChangeset,
 } from "@xyflow/react";
 
 import { ResourceNode } from "@/features/projects/components/graph/resource-node";
@@ -61,7 +61,7 @@ export function GraphFlow({
    *  inside: see graph-extent.ts for why the canvas is bounded at all. */
   nodeExtent: CoordinateExtent;
   translateExtent: CoordinateExtent;
-  onNodesChange: (changes: NodeChange[]) => void;
+  onNodesChange: (changes: NodeChangeset) => void;
   onNodeClick: NonNullable<ReactFlowProps["onNodeClick"]>;
   // Hover intent: preloads the clicked-panel route chunk so the drawer opens
   // instantly on click (graph nodes navigate imperatively, so they miss the

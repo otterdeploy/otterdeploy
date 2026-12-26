@@ -17,7 +17,7 @@ import { CLOCK_STAMP, clockFormatter } from "@/shared/lib/clock";
 
 import type { LongRow } from "./series-rows";
 
-import { TooltipRow, TooltipTotal } from "./tooltip-row";
+import { TooltipCard, TooltipRow, TooltipTotal } from "./tooltip-row";
 
 const stamp = clockFormatter(CLOCK_STAMP);
 
@@ -35,27 +35,29 @@ export function TooltipBody({ points, format, showTotal }: TooltipBodyProps) {
   const total = rows.reduce((sum, point) => sum + point.yValue, 0);
 
   return (
-    <div className="flex min-w-44 flex-col gap-1.5">
-      {/* The x value is a Date because d3's time scale speaks Date; `stamp`
-          takes it across into Temporal. */}
-      <div className="font-mono text-[11px] text-muted-foreground">
-        {heading instanceof Date ? stamp(heading) : String(heading)}
-      </div>
+    <TooltipCard>
+      <div className="flex min-w-44 flex-col gap-1.5">
+        {/* The x value is a Date because d3's time scale speaks Date; `stamp`
+            takes it across into Temporal. */}
+        <div className="font-mono text-[11px] text-muted-foreground">
+          {heading instanceof Date ? stamp(heading) : String(heading)}
+        </div>
 
-      <div className="flex flex-col gap-1">
-        {rows.map((point) => (
-          <TooltipRow
-            key={point.key}
-            color={point.color}
-            label={point.groupLabel}
-            value={format(point.yValue)}
-          />
-        ))}
-      </div>
+        <div className="flex flex-col gap-1">
+          {rows.map((point) => (
+            <TooltipRow
+              key={point.key}
+              color={point.color}
+              label={point.groupLabel}
+              value={format(point.yValue)}
+            />
+          ))}
+        </div>
 
-      {/* Only meaningful for a stack, where the parts genuinely sum to a whole.
-          Totalling overlaid series would invent a number nothing measured. */}
-      {showTotal && rows.length > 1 && <TooltipTotal label="Total" value={format(total)} />}
-    </div>
+        {/* Only meaningful for a stack, where the parts genuinely sum to a whole.
+            Totalling overlaid series would invent a number nothing measured. */}
+        {showTotal && rows.length > 1 && <TooltipTotal label="Total" value={format(total)} />}
+      </div>
+    </TooltipCard>
   );
 }

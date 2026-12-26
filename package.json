@@ -36,7 +36,7 @@
       "@tanstack/query-db-collection": "~1.0.46",
       "@tanstack/react-db": "^0.1.92",
       "@tanstack/react-form": "^1.33.6",
-      "@tanstack/react-hotkeys": "^0.10.0",
+      "@tanstack/react-hotkeys": "^1.0.1",
       "@tanstack/react-query": "^5.108.9",
       "@tanstack/react-router": "1.171.0",
       "@tanstack/react-table": "^9.3.1",
