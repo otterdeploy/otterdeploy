@@ -151,6 +151,10 @@ export const project = pgTable(
       .$type<Record<string, { x: number; y: number }>>()
       .notNull()
       .default({}),
+    // better-auth's seat counter for teams, which are modelled on this table
+    // (>=1.7 checks its columns at boot). Not a count the product reads: the
+    // endpoints that would change it are closed (TEAM_WRITE_PATHS).
+    memberCount: integer("member_count").notNull().default(0),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -200,6 +204,8 @@ export const teamMember = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // better-auth's own duplicate guard (>=1.7); null on older rows.
+    membershipKey: text("membership_key").unique(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

@@ -18,7 +18,7 @@
       "@orpc/server": "1.17.4",
       "@orpc/openapi": "1.17.4",
       "@orpc/zod": "1.17.4",
-      "better-auth": "1.6.35",
+      "better-auth": "1.7.30",
       "react": "^19.3.1",
       "vitest": "^5.1.2",
       "@vitest/ui": "^5.1.2",
@@ -90,7 +90,7 @@
     "vite-plus": "1.11.1"
   },
   "overrides": {
-    "@better-auth/core": "1.6.35",
+    "@better-auth/core": "1.7.30",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-preview": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
@@ -102,7 +102,7 @@
     "@vitest/spy": "5.1.2",
     "@vitest/ui": "5.1.2",
     "@vitest/utils": "5.1.2",
-    "better-auth": "1.6.35",
+    "better-auth": "1.7.30",
     "hono": "^4.12.25",
     "vitest": "5.1.2"
   },
