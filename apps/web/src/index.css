@@ -508,12 +508,31 @@
   box-shadow: none;
 
   /* One coherent vocabulary: machine text is Geist Mono, and the terminal
-     surface is the app's canvas rather than wterm's VS Code grey. ANSI 0-15
-     stay at the vendor defaults, programs ship palettes tuned to them. */
+     surface is the app's canvas rather than wterm's VS Code grey. */
   --term-font-family: var(--font-mono);
   --term-bg: oklch(0.12 0 0);
   --term-fg: oklch(0.92 0 0);
   --term-cursor: oklch(0.78 0 0);
+
+  /* ANSI 0-15: Ghostty's default palette, the one programs see under the
+     Ghostty core. wterm paints them from these variables, and its own
+     defaults are VS Code's. */
+  --term-color-0: #1d1f21;
+  --term-color-1: #cc6666;
+  --term-color-2: #b5bd68;
+  --term-color-3: #f0c674;
+  --term-color-4: #81a2be;
+  --term-color-5: #b294bb;
+  --term-color-6: #8abeb7;
+  --term-color-7: #c5c8c6;
+  --term-color-8: #666666;
+  --term-color-9: #d54e53;
+  --term-color-10: #b9ca4a;
+  --term-color-11: #e7c547;
+  --term-color-12: #7aa6da;
+  --term-color-13: #c397d8;
+  --term-color-14: #70c0b1;
+  --term-color-15: #eaeaea;
 }
 
 /* Scrollback. The buffer scrolls natively on the `.wterm` root once there's
