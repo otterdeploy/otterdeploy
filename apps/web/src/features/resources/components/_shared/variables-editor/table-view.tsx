@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 
 import { issueFor, type EnvSuggestion } from "@/features/resources/env-catalog";
 import { Button } from "@/shared/components/ui/button";
+import { useToggleSet } from "@/shared/hooks/use-toggle-set";
 import { copyToClipboard } from "@/shared/lib/clipboard";
 
 import type { DraftRow, RowStatus } from "./use-editor-state";
@@ -71,17 +72,9 @@ export function TableView({
   applyingId = null,
   resolvedByKey,
 }: TableViewProps) {
-  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [revealed, toggleReveal] = useToggleSet();
   const [pickerOpen, setPickerOpen] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  const toggleReveal = (id: string) =>
-    setRevealed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const copyValue = (id: string, value: string) => {
     void copyToClipboard(value).then((ok) => {

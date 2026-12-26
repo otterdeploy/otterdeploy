@@ -32,6 +32,7 @@ import {
   type DatabaseTab,
 } from "./panel-surfaces";
 import { DatabaseOverviewTab } from "./tabs/overview";
+import { QueriesTab } from "./tabs/queries";
 import { PostgresSettingsBody } from "./tabs/settings";
 import { PostgresVariablesTabBody } from "./tabs/variables";
 
@@ -72,6 +73,7 @@ const DATABASE_TABS: readonly ResourceTab[] = [
   "variables",
   "settings",
   "data",
+  "queries",
   "metrics",
   "terminal",
 ];
@@ -144,7 +146,11 @@ export function RealResourcePanel({
         stack={null}
       />
 
-      <PanelTabsChrome value={tab} onValueChange={onTabChange} tabs={databaseTabs(pending)}>
+      <PanelTabsChrome
+        value={tab}
+        onValueChange={onTabChange}
+        tabs={databaseTabs(pending, resource.engine)}
+      >
         <div className="relative min-h-0 min-w-0 flex-1">
           <div className="h-full overflow-y-auto">
             <div className={PANEL_TAB_BODY_CLASS}>
@@ -185,6 +191,14 @@ export function RealResourcePanel({
               {!pending && (
                 <TabsContent value="data" keepMounted className="min-h-0 px-4 pt-5 sm:px-6">
                   <DatabaseDataTab resource={resource} />
+                </TabsContent>
+              )}
+
+              {/* Queries polls live statistics; unmount-on-leave stops the
+                  polling while hidden, like Metrics. Postgres only. */}
+              {!pending && resource.engine === "postgres" && (
+                <TabsContent value="queries" className="px-4 pt-5 sm:px-6">
+                  <QueriesTab resource={resource} onGoTab={onTabChange} />
                 </TabsContent>
               )}
 

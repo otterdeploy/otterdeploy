@@ -18,6 +18,7 @@ import { catalogDatabaseHandlers } from "./catalog";
 import { ephemeralDatabaseHandlers } from "./ephemeral";
 import { hostDatabaseHandlers } from "./hosts";
 import { nosqlDatabaseHandlers } from "./nosql-handlers";
+import { performanceRouter } from "./performance";
 import { UnsupportedEngineError, getDatabaseConnInfo, runReadOnlyQuery } from "./query";
 
 // Client backends only, minus this probe's own session. The same filter the
@@ -37,6 +38,7 @@ const CONNECTIONS_SQL = `
 `;
 
 export const databaseRouter = {
+  performance: performanceRouter,
   connections: requirePermission({ database: ["read"] }).database.connections.handler(
     async ({ input, context, errors }) => {
       context.log.set({ target: { type: "resource", id: input.resourceId } });

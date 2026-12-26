@@ -4,6 +4,42 @@ import type { DatabaseEngineAdapter } from "./index";
 
 const meta = DATABASE_ENGINES.postgres;
 
+/**
+ * Libraries every managed Postgres preloads at server start.
+ *
+ * `pg_stat_statements` is contrib, but it is also a PRELOAD library: without
+ * it in `shared_preload_libraries` the extension can be created and its view
+ * still errors ("must be loaded via shared_preload_libraries"). That is
+ * exactly what the Settings toggle used to ship. Preloading costs a few
+ * percent of CPU at most and every managed Postgres product does it, so it is
+ * unconditional here and the toggle only ever means `CREATE EXTENSION`.
+ *
+ * Image-bundled extensions that preload themselves through their entrypoint's
+ * config (TimescaleDB) are kept in the list, because a `-c` on the command
+ * line overrides the file and would silently drop them.
+ */
+export function postgresPreloadLibraries(image: string): string[] {
+  const bundled = /timescaledb/i.test(image) ? ["timescaledb"] : [];
+  return [...bundled, "pg_stat_statements"];
+}
+
+/**
+ * The server command for a managed Postgres container. The official image's
+ * entrypoint runs `postgres …` after initdb, so flags here reach the server
+ * on every boot, including the first. `track_io_timing` is what makes
+ * pg_stat_statements' I/O columns non-zero; it is cheap on every platform
+ * that has a fast clock, which is every one we run on.
+ */
+export function postgresServerCommand(image: string): string[] {
+  return [
+    "postgres",
+    "-c",
+    `shared_preload_libraries=${postgresPreloadLibraries(image).join(",")}`,
+    "-c",
+    "track_io_timing=on",
+  ];
+}
+
 export const postgresAdapter: DatabaseEngineAdapter = {
   engine: "postgres",
   nameShort: "pg",
@@ -19,6 +55,7 @@ export const postgresAdapter: DatabaseEngineAdapter = {
     `POSTGRES_USER=${username}`,
     `POSTGRES_PASSWORD=${password}`,
   ],
+  buildCommand: ({ image }) => postgresServerCommand(image),
   buildHealthcheck: ({ username, databaseName }) => `pg_isready -U ${username} -d ${databaseName}`,
   buildConnectionString: ({
     username,

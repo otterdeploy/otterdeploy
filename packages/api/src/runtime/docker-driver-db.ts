@@ -45,7 +45,7 @@ export async function runDatabase(input: DatabaseSpec): Promise<DatabaseStatus> 
   });
   // buildCommand belongs in CMD (the image's entrypoint script runs it). The
   // plain-docker-correct slot, unlike swarm's ContainerSpec.Command.
-  const cmd = adapter.buildCommand?.({ password: input.password });
+  const cmd = adapter.buildCommand?.({ password: input.password, image });
   const labels = otterLabels(
     {
       resourceId: input.resourceId,

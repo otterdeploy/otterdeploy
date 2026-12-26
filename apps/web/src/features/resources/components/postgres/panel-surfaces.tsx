@@ -27,12 +27,14 @@ export type DatabaseTab =
   | "variables"
   | "settings"
   | "data"
+  | "queries"
   | "metrics"
   | "terminal";
 
 /** Runtime tabs are disabled until the database is deployed: no tasks, data,
- *  metrics, logs, or container exist yet. */
-export function databaseTabs(pending: boolean): PanelTabDef[] {
+ *  metrics, logs, or container exist yet. Queries reads pg_stat_* views, so
+ *  it exists for Postgres only. */
+export function databaseTabs(pending: boolean, engine: string): PanelTabDef[] {
   return [
     { value: "overview", label: "Overview", disabled: pending },
     { value: "deployments", label: "Deployments", disabled: pending },
@@ -40,6 +42,7 @@ export function databaseTabs(pending: boolean): PanelTabDef[] {
     { value: "variables", label: "Variables" },
     { value: "settings", label: "Settings" },
     { value: "data", label: "Data", disabled: pending },
+    ...(engine === "postgres" ? [{ value: "queries", label: "Queries", disabled: pending }] : []),
     { value: "metrics", label: "Metrics", disabled: pending },
     { value: "terminal", label: "Terminal", disabled: pending },
   ];

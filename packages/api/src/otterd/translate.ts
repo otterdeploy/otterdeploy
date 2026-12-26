@@ -151,7 +151,7 @@ export function databaseToSpec(
       return [kv.slice(0, i), kv.slice(i + 1)] as const;
     }),
   ]);
-  const command = adapter.buildCommand?.({ password: input.password });
+  const command = adapter.buildCommand?.({ password: input.password, image });
   return finish({
     resourceId: input.resourceId,
     mode: { kind: "replicated", replicas: 1 },
