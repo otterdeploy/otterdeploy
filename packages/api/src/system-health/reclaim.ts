@@ -3,7 +3,11 @@
  * Three deliberately safe targets:
  *
  *   images      → `image prune` with dangling=false (all images unused by any
- *                 container: old deploy images live here; re-pulled if needed)
+ *                 container: old deploy images live here; re-pulled if needed).
+ *                 ONLY when a person asks for it: an image somebody built on
+ *                 the host has no registry to come back from
+ *   own-images  → what automatic cleanup uses instead: untagged layers, plus
+ *                 the images otterdeploy itself put here (see own-images.ts)
  *   build-cache → BuildKit cache prune (idle daemon entries) PLUS the data
  *                 folder's `cache/` tree (the `cache/buildx` layer caches).
  *                 `cache/` is regenerable by contract: always safe to wipe
@@ -23,10 +27,14 @@ import { log } from "evlog";
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { ReclaimTarget } from "./host-health";
+import type { ReclaimTarget as RequestableTarget } from "./host-health";
 
 import { removeGuardedDir } from "../lib/data-dir";
 import { trimBranchPool } from "./branch-pool";
+import { reclaimOwnImages } from "./own-images";
+
+/** Everything a caller can ask for, plus the one only the platform uses. */
+type ReclaimTarget = RequestableTarget | "own-images";
 
 /** Best-effort recursive size of a path (0 when absent/unreadable). */
 async function pathSizeBytes(path: string): Promise<number> {
@@ -82,6 +90,8 @@ async function pruneOne(docker: Docker, target: ReclaimTarget): Promise<ReclaimR
         if (res.isErr()) throw res.error;
         return res.value.SpaceReclaimed;
       }
+      case "own-images":
+        return reclaimOwnImages(docker);
       case "build-cache": {
         const res = await docker.system.pruneBuilder({ all: true });
         if (res.isErr()) throw res.error;

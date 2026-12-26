@@ -51,8 +51,8 @@ const gb = (bytes: number): string => `${(bytes / GB).toFixed(1)} GB`;
 
 /**
  * Guard a disk-consuming operation: require `neededBytes` free. When short and
- * `reclaim` is set, prune unused images + build cache first (never volumes,
- * those can hold detached DB data) and re-check. Returns `ok:false` with the
+ * `reclaim` is set, prune our own unused images + build cache first (never
+ * volumes, those can hold detached DB data) and re-check. Returns `ok:false` with the
  * numbers when still short, so the caller aborts BEFORE doing anything.
  */
 export async function ensureDiskHeadroom(opts: {
@@ -63,7 +63,7 @@ export async function ensureDiskHeadroom(opts: {
   let reclaimedBytes = 0;
 
   if (!hasHeadroom(free, opts.neededBytes) && opts.reclaim) {
-    const res = await reclaimSpace(["images", "build-cache"]);
+    const res = await reclaimSpace(["own-images", "build-cache"]);
     reclaimedBytes = res.reclaimedBytes;
     free = await freeDiskBytes();
   }
