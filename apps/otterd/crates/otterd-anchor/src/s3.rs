@@ -4,7 +4,7 @@
 //! versioning status. Provider-neutral: any S3-compatible store whose
 //! conditional writes pass [`crate::probe`].
 
-use hmac::{Hmac, Mac as _};
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use sha2::{Digest as _, Sha256};
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -85,7 +85,10 @@ impl S3 {
         } else {
             format!("{}.{rest}", cfg.bucket)
         };
+        let tls =
+            otterd_tls::https_client_config().map_err(|e| S3Error::Transport(e.to_string()))?;
         let http = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|e| S3Error::Transport(e.to_string()))?;

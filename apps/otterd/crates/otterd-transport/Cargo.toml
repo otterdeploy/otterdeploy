@@ -19,6 +19,7 @@ getrandom.workspace = true
 otterd-identity.workspace = true
 otterd-proto.workspace = true
 otterd-sys.workspace = true
+otterd-tls.workspace = true
 rcgen = { workspace = true, optional = true }
 rustls.workspace = true
 serde_json.workspace = true
