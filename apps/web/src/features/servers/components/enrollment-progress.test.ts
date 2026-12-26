@@ -55,6 +55,15 @@ describe("commandPhase", () => {
     const revoked = row({ status: "revoked", redeemedAt: "2026-07-27T11:59:06.000Z" });
     expect(commandPhase(created, revoked, NOW)).toBe("revoked");
   });
+
+  test("a revoked command a rotation closed out never reads as connected", () => {
+    const closedOut = row({
+      status: "revoked",
+      redeemedAt: "2026-07-27T11:59:06.000Z",
+      completedAt: "2026-07-27T12:01:14.000Z",
+    });
+    expect(commandPhase(created, closedOut, NOW)).toBe("revoked");
+  });
 });
 
 describe("enrollmentSteps", () => {

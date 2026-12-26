@@ -12,6 +12,7 @@ import type { ServerId } from "@otterdeploy/shared/id";
 
 import { useEffect } from "react";
 
+import { isProvisionReadyLine } from "@otterdeploy/shared/provision-lines";
 import { useQuery } from "@tanstack/react-query";
 
 import { useLogStream } from "@/features/logs/data/use-log-stream";
@@ -65,7 +66,9 @@ export function useProvisionRun(serverId: ServerId) {
   );
 
   const failed = lines.some((l) => l.line.startsWith("✗")) || row?.provisionStatus === "failed";
-  const ready = lines.some((l) => l.line.startsWith("✓")) || row?.provisionStatus === "ready";
+  // A step's own check mark (firewall applied, manager admits the node) is
+  // progress. Only the run's final line, or the row, says the server is ready.
+  const ready = lines.some((l) => isProvisionReadyLine(l.line)) || row?.provisionStatus === "ready";
   const outcome: ProvisionOutcome = failed ? "failed" : ready ? "ready" : "running";
 
   // Refresh the servers grid once the run has an answer, from either signal.
