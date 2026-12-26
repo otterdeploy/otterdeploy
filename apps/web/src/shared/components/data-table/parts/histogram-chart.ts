@@ -75,17 +75,19 @@ export function useHistogramDefinition(params: HistogramChartParams) {
                 radius: 1,
               }),
             ],
-            x: {
-              scale: () =>
-                scaleBand<number>()
-                  .domain([...starts])
-                  .padding(0.12),
-              axis: {
-                line: false,
-                ticks: { values: ticks.values, size: 0, format: ticks.label },
+            scales: {
+              x: {
+                scale: () =>
+                  scaleBand<number>()
+                    .domain([...starts])
+                    .padding(0.12),
+                axis: {
+                  line: false,
+                  ticks: { values: ticks.values, size: 0, format: ticks.label },
+                },
               },
+              y: { scale: scaleLinear, nice: true, axis: false, grid: false },
             },
-            y: { scale: scaleLinear, nice: true, axis: false, grid: false },
             clip: true,
             color: {
               scale: scaleOrdinal<string, string>,

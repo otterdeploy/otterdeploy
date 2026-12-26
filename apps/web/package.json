@@ -44,7 +44,7 @@
     "@otterdeploy/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/browser-db-sqlite-persistence": "catalog:",
-    "@tanstack/charts": "^0.14.0",
+    "@tanstack/charts": "^1.5.1",
     "@tanstack/db": "catalog:",
     "@tanstack/query-core": "catalog:",
     "@tanstack/query-db-collection": "catalog:",

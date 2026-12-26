@@ -603,17 +603,25 @@
 
 /* ── TanStack Charts theming ───────────────────────────────────────────────
    One class for every chart in the product. Axis, grid, and tick text all
-   default to currentColor, and the palette + tooltip read CSS variables, so
-   the whole chart follows the theme with no JS theme object and no second
-   place to keep in sync. */
+   default to currentColor, and the palette reads CSS variables, so the whole
+   chart follows the theme with no JS theme object and no second place to keep
+   in sync. */
 .otter-chart {
   color: var(--muted-foreground);
   font-size: 11px;
-  --ts-chart-tooltip-background: var(--popover);
-  --ts-chart-tooltip-color: var(--popover-foreground);
-  --ts-chart-tooltip-border: 1px solid var(--border);
-  --ts-chart-tooltip-border-radius: 0.5rem;
-  --ts-chart-tooltip-font: 500 0.75rem/1.35 var(--font-mono, ui-monospace, monospace);
+}
+
+/* The tooltip's card (TooltipCard). The library positions a custom tooltip
+   body but draws no surface around it. */
+.otter-chart-tooltip {
+  max-width: 24rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  font: 500 0.75rem/1.35 var(--font-mono, ui-monospace, monospace);
 }
 
 /* Gridlines are a reading aid, not a frame: dashed hairlines sit behind the

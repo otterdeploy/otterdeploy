@@ -238,7 +238,7 @@ export function TimeSeriesChart<Row extends TimeRow>({
         areaY(long, { id: "series", x: "t", y: "value", z: "series", fillOpacity: 0.55, curve }),
       ] as const;
       return defineChart(
-        ({ width }) => ({ marks, ...axesFor(width), color, clip: true }),
+        ({ width }) => ({ marks, scales: axesFor(width), color, clip: true }),
         interaction,
       );
     }
@@ -255,7 +255,7 @@ export function TimeSeriesChart<Row extends TimeRow>({
     if (kind === "line") {
       const marks = [line] as const;
       return defineChart(
-        ({ width }) => ({ marks, ...axesFor(width), color, clip: true }),
+        ({ width }) => ({ marks, scales: axesFor(width), color, clip: true }),
         interaction,
       );
     }
@@ -279,7 +279,7 @@ export function TimeSeriesChart<Row extends TimeRow>({
     ] as const;
     const gradients = buildGradients(ordered, paint);
     return defineChart(
-      ({ width }) => ({ marks, gradients, ...axesFor(width), color, clip: true }),
+      ({ width }) => ({ marks, gradients, scales: axesFor(width), color, clip: true }),
       interaction,
     );
   }, [
