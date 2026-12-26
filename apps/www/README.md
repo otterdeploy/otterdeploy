@@ -45,7 +45,7 @@ not in this repository, so keep them equal to this table:
 | Build command                    | `bun run build --filter=www`                           |
 | Deploy command                   | `cd apps/www && bunx wrangler deploy`                  |
 | Non-production deploy command    | `cd apps/www && bunx wrangler versions upload`         |
-| Build variable `BUN_VERSION`     | `1.3.14` (CI's version; the image default is older)    |
+| Build variable `BUN_VERSION`     | `1.4.2` (CI's version; the image default is older)     |
 | API token                        | an existing, unrolled token with Workers edit access   |
 
 Wrangler has to run from `apps/www`: Nitro writes the real config to
