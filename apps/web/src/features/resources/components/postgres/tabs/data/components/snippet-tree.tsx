@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { Input } from "@/shared/components/ui/input";
+import { useToggleSet } from "@/shared/hooks/use-toggle-set";
 
 import { PLAYGROUND_ID, type SqlFolder, type SqlSnippet } from "../data/use-sql-snippets";
 import { FolderNode, ItemMenu, Row } from "./snippet-tree-rows";
@@ -58,18 +59,10 @@ export function SnippetTree({
 }: SnippetTreeProps) {
   const [search, setSearch] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [collapsed, toggleFolder] = useToggleSet();
 
   const q = search.trim().toLowerCase();
   const match = (s: SqlSnippet) => !q || s.name.toLowerCase().includes(q);
-
-  const toggleFolder = (id: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const newQuery = (folderId: string | null) => {
     const s = addSnippet({ folderId });

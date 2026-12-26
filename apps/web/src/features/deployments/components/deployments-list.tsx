@@ -27,6 +27,7 @@ import {
   EmptyTitle,
 } from "@/shared/components/ui/empty";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { useToggleSet } from "@/shared/hooks/use-toggle-set";
 import { CLOCK_DAY, clockFormatter } from "@/shared/lib/clock";
 import { cn } from "@/shared/lib/utils";
 
@@ -165,15 +166,8 @@ export function DeploymentsList({
   total: number;
   actions: RowActions;
 }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [open, toggle] = useToggleSet();
   const [shown, setShown] = useState(PAGE_ROWS);
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const renderRow = (d: ProjectDeployment) => (
     <DeploymentListRow

@@ -36,7 +36,7 @@ const resourceIdField = zId(ID_PREFIX.resource);
  * replaces "column \"stauts\" does not exist" with "query failed" has thrown
  * away the only part the user needed.
  */
-const dataErrors = {
+export const dataErrors = {
   NOT_FOUND: { status: 404 as const, message: "Database not found" as const },
   UNSUPPORTED: {
     status: 422 as const,

@@ -73,7 +73,7 @@ function applyOne(name: string, service: StackService): StackService {
   const mount = resolveDatabaseMount(adapter, image);
 
   const identityEnv = adapter.buildEnv(identity);
-  const command = service.command ?? adapter.buildCommand?.({ password: identity.password });
+  const command = service.command ?? adapter.buildCommand?.({ password: identity.password, image });
   const healthcheckTest = `CMD-SHELL ${adapter.buildHealthcheck(identity)}`;
 
   return {

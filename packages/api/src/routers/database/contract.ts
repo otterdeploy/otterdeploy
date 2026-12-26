@@ -19,6 +19,7 @@ import {
   makeNotEphemeral,
 } from "./contract-ephemeral";
 import { hostListInput, hostListResultSchema } from "./contract-hosts";
+import { performanceContract } from "./contract-performance";
 
 const tag = "database";
 const basePath = "/database";
@@ -149,6 +150,10 @@ const mongoDocumentsResultSchema = z.object({
 });
 
 export const databaseContract = {
+  // The Queries tab: live statistics of a managed Postgres over the
+  // caller's workbench session. See contract-performance.ts.
+  performance: performanceContract,
+
   // Live client sessions grouped by origin. A monitoring probe over
   // pg_stat_activity, not a data-browsing procedure — which is why it stayed
   // here when the viewer moved to `data.*`.

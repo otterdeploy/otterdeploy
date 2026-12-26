@@ -33,7 +33,10 @@ export function buildDatabaseService(
     if (eq > 0) env[line.slice(0, eq)] = line.slice(eq + 1);
   }
 
-  const command = adapter.buildCommand?.({ password: row.database.password });
+  const command = adapter.buildCommand?.({
+    password: row.database.password,
+    image: adapter.defaultImage,
+  });
   const mount = resolveDatabaseMount(adapter, adapter.defaultImage);
   const volumes: StackVolumeMount[] = [
     { type: "volume", source: volumeName, target: mount.target },
