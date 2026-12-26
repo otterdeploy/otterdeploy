@@ -135,7 +135,7 @@
         "@codemirror/lint": "^6.9.8",
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.3",
-        "@env-spec/parser": "^0.5.1",
+        "@env-spec/parser": "^0.6.4",
         "@fontsource-variable/geist": "^5.3.1",
         "@fontsource-variable/geist-mono": "^5.3.1",
         "@hugeicons/core-free-icons": "^4.5.0",
@@ -718,7 +718,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.2", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA=="],
 
-    "@env-spec/parser": ["@env-spec/parser@0.5.1", "", {}, "sha512-/MdmtpCu53QwCpyjmyFxAkB2odBBxIUmNQEQcWYG8KZxUgd7K720/ZDw8Nq7YsCQAtQ60H7OYqMhnhXSK1UPJw=="],
+    "@env-spec/parser": ["@env-spec/parser@0.6.4", "", {}, "sha512-+3dkj0W/mzEfVJXuSNbOPeZ9Bsxt88QFBCuiY/uFIM0gkY6sXP1gW8NHk5dTRfde5VKiC6snR/x5gPV6b6a0RA=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.25.12", "", { "os": "aix", "cpu": "ppc64" }, "sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA=="],
 

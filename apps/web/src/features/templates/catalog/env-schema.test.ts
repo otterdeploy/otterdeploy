@@ -25,6 +25,24 @@ import { TEMPLATES } from "./index";
  *  schema value is what makes an item platform-owned. */
 const OTTERDEPLOY_REF = /\$\{\{[^}]+\}\}/;
 
+/** A comment line the parser takes for a disabled `KEY=value` item. */
+const COMMENTED_ITEM = /^#\s*(?:export\s+)?[A-Za-z_][\w.-]*\s*=/;
+
+/** The lines the parser would drop from the comment block above each item. */
+function droppedCommentLines(source: string): string[] {
+  const dropped: string[] = [];
+  let block: string[] = [];
+  for (const line of source.split("\n")) {
+    if (line.startsWith("#")) {
+      block.push(line);
+      continue;
+    }
+    if (/^[A-Za-z_]\w*=/.test(line)) dropped.push(...block.filter((l) => COMMENTED_ITEM.test(l)));
+    block = [];
+  }
+  return dropped;
+}
+
 interface SchemaItem {
   key: string;
   /** The value exactly as WRITTEN in the schema.
@@ -71,6 +89,13 @@ describe("template env schemas", () => {
       // would silently pass on an empty item list.
       it("parses as @env-spec and declares items", () => {
         expect(items.length).toBeGreaterThan(0);
+      });
+
+      // @env-spec reads a comment line that STARTS with `KEY=value` as a
+      // commented-out item, and drops it from the description. Prose that
+      // happens to wrap there loses the line mid-sentence, with no parse error.
+      it("starts no line of an item's comment with an assignment", () => {
+        expect(droppedCommentLines(source), "re-wrap these lines").toEqual([]);
       });
 
       it("declares every env key the compose sets", () => {
