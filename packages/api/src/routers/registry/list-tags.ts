@@ -66,7 +66,7 @@ const MANIFEST_ACCEPT = [
 class RegistryTagsError extends TaggedError("RegistryTagsError")<{
   message: string;
   status: number | undefined;
-}> {}
+}>() {}
 
 export interface TagInfo {
   name: string;

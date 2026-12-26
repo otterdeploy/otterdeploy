@@ -66,7 +66,7 @@ export interface PipelineContext {
 export class PipelineLoadError extends TaggedError("PipelineLoadError")<{
   step: string;
   message: string;
-}> {
+}>() {
   constructor(step: string, reason: string) {
     super({ step, message: `pipeline-load: ${step}: ${reason}` });
   }

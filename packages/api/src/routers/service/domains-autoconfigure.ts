@@ -28,7 +28,7 @@ import { getOrganizationById } from "../organization/queries";
 class DomainAutoConfigureError extends TaggedError("DomainAutoConfigureError")<{
   reason: "not-found" | "no-cloudflare" | "no-zone" | "no-server-ip" | "api";
   message: string;
-}> {}
+}>() {}
 
 export async function autoConfigureServiceDomainDns(input: {
   organizationId: OrganizationId;

@@ -27,7 +27,7 @@ const PROBE_MAX_BYTES = 10 * 1024 * 1024;
 export class RegistryProbeError extends TaggedError("RegistryProbeError")<{
   message: string;
   status: number | undefined;
-}> {}
+}>() {}
 
 export function basicAuthHeader(username: string, password: string): string {
   return `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;

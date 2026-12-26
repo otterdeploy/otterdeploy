@@ -42,7 +42,7 @@ import { publishResourceChanged } from "../project/project-event-bus";
 class DeploymentNotFoundError extends TaggedError("DeploymentNotFoundError")<{
   message: string;
   deploymentId: DeploymentId;
-}> {
+}>() {
   constructor(args: { deploymentId: DeploymentId }) {
     super({
       deploymentId: args.deploymentId,
@@ -56,7 +56,7 @@ class DeploymentNotCancellableError extends TaggedError("DeploymentNotCancellabl
   message: string;
   deploymentId: DeploymentId;
   status: string;
-}> {
+}>() {
   constructor(args: { deploymentId: DeploymentId; status: string }) {
     super({
       deploymentId: args.deploymentId,

@@ -10,7 +10,7 @@ export class EnvVersionConflictError extends TaggedError("EnvVersionConflictErro
   message: string;
   expectedVersion: string;
   currentVersion: string;
-}> {
+}>() {
   constructor(args: { expectedVersion: string; currentVersion: string }) {
     super({
       ...args,

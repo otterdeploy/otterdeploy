@@ -53,7 +53,7 @@ export class JobQueueUnavailableError extends TaggedError("JobQueueUnavailableEr
   queue: string;
   message: string;
   cause: unknown;
-}> {
+}>() {
   constructor(args: { queue: string; cause: unknown }) {
     const detail = args.cause instanceof Error ? args.cause.message : String(args.cause);
     super({

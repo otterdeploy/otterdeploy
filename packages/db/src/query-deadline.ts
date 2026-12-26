@@ -32,7 +32,7 @@ export const REQUEST_QUERY_TIMEOUT_MS = 10_000;
 export class QueryDeadlineError extends TaggedError("QueryDeadlineError")<{
   timeoutMs: number;
   message: string;
-}> {
+}>() {
   constructor(timeoutMs: number) {
     super({ timeoutMs, message: `Postgres did not answer within ${timeoutMs / 1000}s.` });
   }

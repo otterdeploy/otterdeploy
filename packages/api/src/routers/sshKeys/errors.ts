@@ -5,7 +5,7 @@ import { TaggedError } from "better-result";
 export class SshKeyNotFoundError extends TaggedError("SshKeyNotFoundError")<{
   message: string;
   id: SshKeyId;
-}> {
+}>() {
   constructor(args: { id: SshKeyId }) {
     super({ id: args.id, message: `ssh key ${args.id} not found` });
   }
@@ -14,7 +14,7 @@ export class SshKeyNotFoundError extends TaggedError("SshKeyNotFoundError")<{
 export class SshKeyConflictError extends TaggedError("SshKeyConflictError")<{
   message: string;
   fingerprint: string;
-}> {
+}>() {
   constructor(args: { fingerprint: string }) {
     super({
       fingerprint: args.fingerprint,
@@ -25,7 +25,7 @@ export class SshKeyConflictError extends TaggedError("SshKeyConflictError")<{
 
 export class SshKeyImportError extends TaggedError("SshKeyImportError")<{
   message: string;
-}> {
+}>() {
   constructor(args: { message: string }) {
     super({ message: args.message });
   }
@@ -35,7 +35,7 @@ export class SshKeyImportError extends TaggedError("SshKeyImportError")<{
 export class SshKeyNotRotatableError extends TaggedError("SshKeyNotRotatableError")<{
   message: string;
   id: SshKeyId;
-}> {
+}>() {
   constructor(args: { id: SshKeyId }) {
     super({
       id: args.id,
@@ -49,7 +49,7 @@ export class SshKeyInUseError extends TaggedError("SshKeyInUseError")<{
   message: string;
   id: SshKeyId;
   servers: { serverId: ServerId; name: string }[];
-}> {
+}>() {
   constructor(args: { id: SshKeyId; servers: { serverId: ServerId; name: string }[] }) {
     super({
       id: args.id,
@@ -91,7 +91,7 @@ export class SshKeyRotateFailedError extends TaggedError("SshKeyRotateFailedErro
   message: string;
   id: SshKeyId;
   servers: RotateServerResult[];
-}> {
+}>() {
   constructor(args: { id: SshKeyId; servers: RotateServerResult[] }) {
     const failed = args.servers.filter((s) => s.outcome === "failed").map((s) => s.name);
     super({
@@ -106,7 +106,7 @@ export class SshKeyRotateFailedError extends TaggedError("SshKeyRotateFailedErro
 export class SshKeyChangedError extends TaggedError("SshKeyChangedError")<{
   message: string;
   id: SshKeyId;
-}> {
+}>() {
   constructor(args: { id: SshKeyId }) {
     super({
       id: args.id,

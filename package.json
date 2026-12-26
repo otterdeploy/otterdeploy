@@ -13,7 +13,7 @@
       "typescript": "^7.1.2",
       "@types/bun": "~1.4.5",
       "@types/react": "^19.3.4",
-      "better-result": "^3.0.1",
+      "better-result": "^2.9.2",
       "hono": "^5.0.3",
       "@orpc/server": "1.17.4",
       "@orpc/openapi": "1.17.4",

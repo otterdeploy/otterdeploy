@@ -33,7 +33,7 @@ import { type CloneSource, type ClonePlan, planClone } from "./plan";
 
 class CloneProjectNotFoundError extends TaggedError("CloneProjectNotFoundError")<{
   message: string;
-}> {
+}>() {
   constructor() {
     super({ message: "project not found" });
   }
@@ -41,7 +41,7 @@ class CloneProjectNotFoundError extends TaggedError("CloneProjectNotFoundError")
 
 class CloneEmptySelectionError extends TaggedError("CloneEmptySelectionError")<{
   message: string;
-}> {
+}>() {
   constructor() {
     super({ message: "select at least one resource to clone" });
   }

@@ -9,7 +9,7 @@ import { isFilterComplete } from "./filters";
 export class QueryInputError extends TaggedError("QueryInputError")<{
   reason: "unknown_column" | "incomplete_filter" | "duplicate_column";
   message: string;
-}> {}
+}>() {}
 
 export function validateQueryInput(
   input: {

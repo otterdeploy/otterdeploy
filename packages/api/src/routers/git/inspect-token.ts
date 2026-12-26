@@ -11,7 +11,7 @@ import { InspectRepoUpstreamError } from "./inspect-github";
  *  for, so no installation token can be minted to read it. */
 export class InspectRepoNotConfiguredError extends TaggedError("InspectRepoNotConfiguredError")<{
   message: string;
-}> {
+}>() {
   constructor(message: string) {
     super({ message });
   }

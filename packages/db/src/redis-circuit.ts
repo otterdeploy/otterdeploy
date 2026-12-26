@@ -36,7 +36,7 @@ export const REDIS_CIRCUIT_OPEN_MS = 10_000;
 /** Returned instead of calling Redis while the circuit is open. */
 export class RedisCircuitOpenError extends TaggedError("RedisCircuitOpenError")<{
   message: string;
-}> {
+}>() {
   constructor(label: string) {
     super({ message: `${label} skipped: Redis failed recently` });
   }

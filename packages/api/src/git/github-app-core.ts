@@ -87,7 +87,7 @@ export async function ghFetch(
  */
 export class GithubInstallationInvalidError extends TaggedError("GithubInstallationInvalidError")<{
   message: string;
-}> {
+}>() {
   constructor() {
     super({
       message:

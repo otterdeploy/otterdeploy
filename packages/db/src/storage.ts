@@ -49,7 +49,7 @@ export class StorageError extends TaggedError("StorageError")<{
   op: StorageOp;
   destType: DestinationType;
   cause: unknown;
-}> {
+}>() {
   constructor(args: { op: StorageOp; destType: DestinationType; reason: string; cause?: unknown }) {
     super({
       op: args.op,

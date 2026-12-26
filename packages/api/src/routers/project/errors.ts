@@ -9,7 +9,7 @@ import { TaggedError } from "better-result";
 export class ProjectNotFoundError extends TaggedError("ProjectNotFoundError")<{
   message: string;
   projectId: ProjectId;
-}> {
+}>() {
   constructor(args: { projectId: ProjectId }) {
     super({
       projectId: args.projectId,
@@ -24,7 +24,7 @@ export class ProjectNotFoundError extends TaggedError("ProjectNotFoundError")<{
 export class ProxyRouteNotFoundError extends TaggedError("ProxyRouteNotFoundError")<{
   message: string;
   routeId: ProxyRouteId;
-}> {
+}>() {
   constructor(args: { routeId: ProxyRouteId }) {
     super({
       routeId: args.routeId,
@@ -44,7 +44,7 @@ export class ProjectHasServicesError extends TaggedError("ProjectHasServicesErro
   message: string;
   projectId: ProjectId;
   serviceCount: number;
-}> {
+}>() {
   constructor(args: { projectId: ProjectId; serviceCount: number }) {
     super({
       ...args,
@@ -64,7 +64,7 @@ export class ProjectConflictError extends TaggedError("ProjectConflictError")<{
   message: string;
   slug: string;
   suggestedSlug: string;
-}> {
+}>() {
   constructor(args: { slug: string; suggestedSlug: string }) {
     super({
       slug: args.slug,
@@ -89,7 +89,7 @@ export class ProjectEnvironmentUnavailableError extends TaggedError(
 )<{
   message: string;
   environmentId: EnvironmentId;
-}> {
+}>() {
   constructor(args: { environmentId: EnvironmentId }) {
     super({
       environmentId: args.environmentId,
@@ -105,7 +105,7 @@ export class ProjectEnvironmentUnavailableError extends TaggedError(
 export class PostgresResourceNotFoundError extends TaggedError("PostgresResourceNotFoundError")<{
   message: string;
   resourceId: ResourceId;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId }) {
     super({
       resourceId: args.resourceId,
@@ -117,7 +117,7 @@ export class PostgresResourceNotFoundError extends TaggedError("PostgresResource
 export class PostgresResourceConflictError extends TaggedError("PostgresResourceConflictError")<{
   message: string;
   name: string;
-}> {
+}>() {
   constructor(args: { name: string }) {
     super({
       name: args.name,
@@ -137,7 +137,7 @@ export class PostgresResourceConflictError extends TaggedError("PostgresResource
 export class DatabaseHasBranchesError extends TaggedError("DatabaseHasBranchesError")<{
   message: string;
   resourceId: string;
-}> {
+}>() {
   constructor(args: { resourceId: string; detail: string }) {
     super({
       resourceId: args.resourceId,
@@ -159,7 +159,7 @@ export class DatabaseHasBranchesError extends TaggedError("DatabaseHasBranchesEr
 export class HostedDatabaseNotRollableError extends TaggedError("HostedDatabaseNotRollableError")<{
   message: string;
   resourceId: string;
-}> {
+}>() {
   constructor(args: { resourceId: string; name: string }) {
     super({
       resourceId: args.resourceId,
@@ -182,7 +182,7 @@ export class HostedDatabaseNotPublishableError extends TaggedError(
 )<{
   message: string;
   resourceId: string;
-}> {
+}>() {
   constructor(args: { resourceId: string; name: string }) {
     super({
       resourceId: args.resourceId,
@@ -205,7 +205,7 @@ export class DatabaseHasTenantsError extends TaggedError("DatabaseHasTenantsErro
   message: string;
   resourceId: string;
   tenants: string[];
-}> {
+}>() {
   constructor(args: { resourceId: string; tenants: string[] }) {
     super({
       resourceId: args.resourceId,
@@ -226,7 +226,7 @@ export class DatabaseHasTenantsError extends TaggedError("DatabaseHasTenantsErro
 export class IncompatibleExtensionsError extends TaggedError("IncompatibleExtensionsError")<{
   message: string;
   conflict: string[];
-}> {
+}>() {
   constructor(args: { conflict: string[] }) {
     super({
       conflict: args.conflict,
@@ -242,7 +242,7 @@ export class IncompatibleExtensionsError extends TaggedError("IncompatibleExtens
 export class ManifestVersionConflictError extends TaggedError("ManifestVersionConflictError")<{
   message: string;
   currentVersion: number;
-}> {
+}>() {
   constructor(args: { currentVersion: number }) {
     super({
       currentVersion: args.currentVersion,
@@ -261,7 +261,7 @@ export class ManifestProjectMismatchError extends TaggedError("ManifestProjectMi
   message: string;
   expected: string;
   received: string;
-}> {
+}>() {
   constructor(args: { expected: string; received: string }) {
     super({
       expected: args.expected,
@@ -287,7 +287,7 @@ export class ManifestApplySkipError extends TaggedError("ManifestApplySkipError"
    *  not revert the resource that failed (od-5tgf). */
   resourceName: string;
   reason: string;
-}> {
+}>() {
   constructor(args: {
     resource: "service" | "database" | "env" | "compose";
     name: string;
@@ -313,7 +313,7 @@ export class UntracedDeleteError extends TaggedError("UntracedDeleteError")<{
   message: string;
   environmentId: EnvironmentId;
   resources: Array<{ resource: "service" | "database"; name: string }>;
-}> {
+}>() {
   constructor(args: {
     environmentId: EnvironmentId;
     resources: Array<{ resource: "service" | "database"; name: string }>;
@@ -329,4 +329,4 @@ export class UntracedDeleteError extends TaggedError("UntracedDeleteError")<{
 export class ProjectResourceDeleteError extends TaggedError("ProjectResourceDeleteError")<{
   message: string;
   resourceName: string;
-}> {}
+}>() {}

@@ -50,7 +50,7 @@ export interface GithubAppConfigWithWebhookSecret extends GithubAppConfig {
 
 export class GithubAppNotConfiguredError extends TaggedError("GithubAppNotConfiguredError")<{
   message: string;
-}> {
+}>() {
   constructor(reason?: string) {
     super({
       message: `GitHub App not configured${reason ? ` (${reason})` : ""}: create one via the manifest flow in Workspace → Git providers`,

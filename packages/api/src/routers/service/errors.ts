@@ -9,7 +9,7 @@ import { TaggedError } from "better-result";
 export class ServiceNotFoundError extends TaggedError("ServiceNotFoundError")<{
   message: string;
   resourceId: ResourceId;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId }) {
     super({
       resourceId: args.resourceId,
@@ -23,12 +23,12 @@ export class ServiceNotFoundError extends TaggedError("ServiceNotFoundError")<{
 export class NotImageSourcedError extends TaggedError("NotImageSourcedError")<{
   message: string;
   resourceId: ResourceId;
-}> {}
+}>() {}
 
 export class ServiceConflictError extends TaggedError("ServiceConflictError")<{
   message: string;
   name: string;
-}> {
+}>() {
   constructor(args: { name: string }) {
     super({
       name: args.name,
@@ -40,7 +40,7 @@ export class ServiceConflictError extends TaggedError("ServiceConflictError")<{
 export class NoHttpPortError extends TaggedError("NoHttpPortError")<{
   message: string;
   resourceId: ResourceId;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId }) {
     super({
       resourceId: args.resourceId,
@@ -60,7 +60,7 @@ export class NoPublicDomainError extends TaggedError("NoPublicDomainError")<{
   message: string;
   resourceId: ResourceId;
   generatedDomain: string;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId; generatedDomain: string }) {
     super({
       resourceId: args.resourceId,
@@ -74,7 +74,7 @@ export class ServiceInUseError extends TaggedError("ServiceInUseError")<{
   message: string;
   resourceId: ResourceId;
   referrers: ReadonlyArray<ResourceId>;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId; referrers: ReadonlyArray<ResourceId> }) {
     super({
       resourceId: args.resourceId,
@@ -92,7 +92,7 @@ export class ServiceInUseError extends TaggedError("ServiceInUseError")<{
 export class NotRollbackableError extends TaggedError("NotRollbackableError")<{
   message: string;
   resourceId: ResourceId;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId; reason: string }) {
     super({
       resourceId: args.resourceId,
@@ -114,7 +114,7 @@ export class RollbackFailedError extends TaggedError("RollbackFailedError")<{
   resourceId: ResourceId;
   deploymentId: DeploymentId;
   reason: string;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId; deploymentId: DeploymentId; reason: string }) {
     super({
       resourceId: args.resourceId,
@@ -137,7 +137,7 @@ export class MissingServiceBuildBindingError extends TaggedError(
 )<{
   message: string;
   missing: ReadonlyArray<"gitRepoId">;
-}> {
+}>() {
   constructor(args: { missing: ReadonlyArray<"gitRepoId"> }) {
     super({
       missing: args.missing,
@@ -155,7 +155,7 @@ export class MissingServiceBuildBindingError extends TaggedError(
 export class DomainConflictError extends TaggedError("DomainConflictError")<{
   message: string;
   domain: string;
-}> {
+}>() {
   constructor(args: { domain: string }) {
     super({
       domain: args.domain,
@@ -171,7 +171,7 @@ export class UnknownPortError extends TaggedError("UnknownPortError")<{
   message: string;
   resourceId: ResourceId;
   port: number;
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId; port: number }) {
     super({
       resourceId: args.resourceId,
@@ -186,7 +186,7 @@ export class UnknownPortError extends TaggedError("UnknownPortError")<{
 export class DomainNotFoundError extends TaggedError("DomainNotFoundError")<{
   message: string;
   routeId: ProxyRouteId;
-}> {
+}>() {
   constructor(args: { routeId: ProxyRouteId }) {
     super({
       routeId: args.routeId,
@@ -203,12 +203,12 @@ export class RefParseError extends TaggedError("RefParseError")<{
   message: string;
   key: string;
   position: number;
-}> {}
+}>() {}
 
 export class RefMissingResourceError extends TaggedError("RefMissingResourceError")<{
   message: string;
   refResourceName: string;
-}> {
+}>() {
   constructor(args: { refResourceName: string }) {
     super({
       refResourceName: args.refResourceName,
@@ -221,7 +221,7 @@ export class RefUnknownVarError extends TaggedError("RefUnknownVarError")<{
   message: string;
   refResourceName: string;
   refVarName: string;
-}> {
+}>() {
   constructor(args: { refResourceName: string; refVarName: string }) {
     super({
       refResourceName: args.refResourceName,
@@ -245,7 +245,7 @@ export class RefUnknownVarError extends TaggedError("RefUnknownVarError")<{
 export class RefCycleError extends TaggedError("RefCycleError")<{
   message: string;
   chain: ReadonlyArray<string>;
-}> {
+}>() {
   constructor(args: { chain: ReadonlyArray<string>; varName?: string }) {
     const variable = args.varName ?? "that variable";
     const isSelf = args.chain.length === 2 && args.chain[0] === args.chain[1];
@@ -275,7 +275,7 @@ export class VaultResolveError extends TaggedError("VaultResolveError")<{
   ref: string;
   detail: string;
   unavailable: boolean;
-}> {
+}>() {
   constructor(args: { providerName: string; ref: string; detail: string; unavailable?: boolean }) {
     super({
       providerName: args.providerName,
@@ -298,7 +298,7 @@ export class RefSelfReferenceError extends TaggedError("RefSelfReferenceError")<
   message: string;
   key: string;
   raw: string;
-}> {
+}>() {
   constructor(args: { key: string; raw: string }) {
     super({
       key: args.key,
@@ -320,7 +320,7 @@ export class RefSelfReferenceError extends TaggedError("RefSelfReferenceError")<
 export class StackRollFailedError extends TaggedError("StackRollFailedError")<{
   message: string;
   stackResourceId: string;
-}> {
+}>() {
   constructor(args: { stackResourceId: string; detail: string }) {
     super({
       stackResourceId: args.stackResourceId,
@@ -345,7 +345,7 @@ export class PlacementVolumeLossError extends TaggedError("PlacementVolumeLossEr
   message: string;
   resourceId: ResourceId;
   mounts: string[];
-}> {
+}>() {
   constructor(args: { resourceId: ResourceId; mounts: string[] }) {
     super({
       resourceId: args.resourceId,
@@ -365,4 +365,4 @@ export class PlacementVolumeLossError extends TaggedError("PlacementVolumeLossEr
  */
 export class BuildServerInvalidError extends TaggedError("BuildServerInvalidError")<{
   message: string;
-}> {}
+}>() {}

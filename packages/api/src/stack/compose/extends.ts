@@ -31,7 +31,7 @@ import { isObj, type Obj } from "./normalize";
  *  an export nothing imports. */
 class ComposeExtendsError extends TaggedError("ComposeExtendsError")<{
   message: string;
-}> {
+}>() {
   constructor(message: string) {
     super({ message });
   }

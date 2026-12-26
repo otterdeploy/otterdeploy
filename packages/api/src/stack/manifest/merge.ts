@@ -32,7 +32,7 @@ export class ManifestMergeError extends TaggedError("ManifestMergeError")<{
   /** Which map failed to validate after merging. */
   map: "services" | "databases";
   issues: string[];
-}> {
+}>() {
   constructor(args: {
     environment: string;
     map: "services" | "databases";

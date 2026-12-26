@@ -67,7 +67,7 @@ class StepUpVerificationError extends TaggedError("StepUpVerificationError")<{
     | "no_credential"
     | "invalid";
   message: string;
-}> {}
+}>() {}
 
 /**
  * Does this account have a password to verify?
@@ -290,7 +290,7 @@ async function usesEmailStepUp(user: { id: string; twoFactorEnabled: boolean }):
 class StepUpCodeSendError extends TaggedError("StepUpCodeSendError")<{
   reason: "not_applicable" | "rate_limited" | "no_email" | "send_failed";
   message: string;
-}> {}
+}>() {}
 
 /**
  * Email a step-up code, and say plainly when we will not.

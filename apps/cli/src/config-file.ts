@@ -64,7 +64,7 @@ export function configExists(override?: string, cwd?: string): boolean {
 class LoadConfigError extends TaggedError("ConfigError")<{
   path: string;
   message: string;
-}> {
+}>() {
   constructor(args: { path: string; message?: string }) {
     super({ path: args.path, message: args.message ?? `Config error: ${args.path}` });
   }

@@ -34,7 +34,7 @@ export type ConnectableEngine = "postgres" | "mariadb";
 class ConnectionUrlError extends TaggedError("ConnectionUrlError")<{
   reason: "malformed" | "unsupported_scheme" | "blocked_host" | "missing_database";
   message: string;
-}> {}
+}>() {}
 
 type ConnectionUrlErrorReason = ConnectionUrlError["reason"];
 

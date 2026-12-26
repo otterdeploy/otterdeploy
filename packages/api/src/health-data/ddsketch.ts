@@ -16,8 +16,8 @@ import { Result, TaggedError } from "better-result";
 const SKETCH_VERSION = 1;
 const MAX_BINS = 4096;
 
-class SketchDecodeError extends TaggedError("SketchDecodeError")<{ message: string }> {}
-class SketchMergeError extends TaggedError("SketchMergeError")<{ message: string }> {}
+class SketchDecodeError extends TaggedError("SketchDecodeError")<{ message: string }>() {}
+class SketchMergeError extends TaggedError("SketchMergeError")<{ message: string }>() {}
 
 export class DDSketch {
   readonly alpha: number;

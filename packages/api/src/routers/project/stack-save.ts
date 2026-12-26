@@ -23,7 +23,7 @@ class StackVersionMismatchError extends TaggedError("StackVersionMismatchError")
   message: string;
   expected: number;
   actual: number;
-}> {
+}>() {
   constructor(args: { expected: number; actual: number }) {
     super({
       expected: args.expected,
@@ -35,7 +35,7 @@ class StackVersionMismatchError extends TaggedError("StackVersionMismatchError")
 
 class StackParseError extends TaggedError("StackParseError")<{
   message: string;
-}> {
+}>() {
   constructor(args: { reason: string }) {
     super({ message: `stackFile parse failed: ${args.reason}` });
   }

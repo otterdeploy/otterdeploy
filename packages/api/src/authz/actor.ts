@@ -46,7 +46,7 @@ export type ResolvedActor = SessionActor | ApiKeyActor | null;
 export class ApiKeyRateLimitedError extends TaggedError("ApiKeyRateLimitedError")<{
   message: string;
   retryAfterSeconds: number;
-}> {
+}>() {
   constructor(retryAfterSeconds: number) {
     super({
       message: `API key rate limit exceeded. Try again in ${retryAfterSeconds}s.`,
@@ -65,7 +65,7 @@ export class ApiKeyRateLimitedError extends TaggedError("ApiKeyRateLimitedError"
 export class AuthStoreUnavailableError extends TaggedError("AuthStoreUnavailableError")<{
   message: string;
   cause: unknown;
-}> {
+}>() {
   constructor(cause: unknown) {
     super({ message: "Sign-in could not be checked right now. Try again shortly.", cause });
   }

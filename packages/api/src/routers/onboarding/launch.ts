@@ -33,17 +33,17 @@ import { markLaunched } from "./queries";
 
 class LaunchPlanInvalidError extends TaggedError("LaunchPlanInvalidError")<{
   message: string;
-}> {}
+}>() {}
 class LaunchRepoNotFoundError extends TaggedError("LaunchRepoNotFoundError")<{
   message: string;
   repo: string;
-}> {}
+}>() {}
 class LaunchSlugConflictError extends TaggedError("LaunchSlugConflictError")<{
   message: string;
-}> {}
+}>() {}
 class LaunchApplyFailedError extends TaggedError("LaunchApplyFailedError")<{
   message: string;
-}> {}
+}>() {}
 
 export interface LaunchResult {
   projectId: ProjectId;

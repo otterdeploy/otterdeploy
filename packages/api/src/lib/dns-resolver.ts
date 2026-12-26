@@ -37,7 +37,7 @@ export class DnsRecordMissing extends TaggedError("DnsRecordMissing")<{
   /** The node error code that classified this: ENODATA, ENOTFOUND or NXDOMAIN. */
   code: string;
   cause: unknown;
-}> {}
+}>() {}
 
 /**
  * Neither the public resolvers nor the system resolver could answer.
@@ -47,7 +47,7 @@ export class DnsRecordMissing extends TaggedError("DnsRecordMissing")<{
 export class DnsLookupFailed extends TaggedError("DnsLookupFailed")<{
   name: string;
   cause: unknown;
-}> {}
+}>() {}
 
 export type DnsError = DnsRecordMissing | DnsLookupFailed;
 

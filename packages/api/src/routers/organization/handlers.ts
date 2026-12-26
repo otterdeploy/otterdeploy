@@ -89,7 +89,7 @@ type CloudflareConfigReason = "token" | "zone" | "domain" | "api" | "unreachable
 class CloudflareConfigError extends TaggedError("CloudflareConfigError")<{
   reason: CloudflareConfigReason;
   message: string;
-}> {
+}>() {
   constructor(reason: CloudflareConfigReason, message: string) {
     super({ reason, message });
   }

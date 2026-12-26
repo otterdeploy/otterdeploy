@@ -21,7 +21,7 @@ import { Result, TaggedError } from "better-result";
 
 class InvalidCloneUrlError extends TaggedError("InvalidCloneUrlError")<{
   message: string;
-}> {
+}>() {
   constructor(message: string) {
     super({ message });
   }

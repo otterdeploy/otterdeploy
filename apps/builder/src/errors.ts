@@ -53,7 +53,7 @@ export class BuildStepError extends TaggedError("BuildStepError")<{
   step: string;
   message: string;
   cause: unknown;
-}> {
+}>() {
   constructor(args: { step: string; cause: unknown }) {
     const detail = describeCause(args.cause) || String(args.cause);
     super({
@@ -72,7 +72,7 @@ export class BuildStepError extends TaggedError("BuildStepError")<{
 export class BuildIsolationError extends TaggedError("BuildIsolationError")<{
   reason: string;
   message: string;
-}> {
+}>() {
   constructor(reason: string) {
     super({
       reason,
@@ -86,7 +86,7 @@ export class BuildIsolationError extends TaggedError("BuildIsolationError")<{
 export class InvalidDeploymentError extends TaggedError("InvalidDeploymentError")<{
   deploymentId: DeploymentId;
   message: string;
-}> {
+}>() {
   constructor(deploymentId: DeploymentId) {
     super({
       deploymentId,
@@ -99,7 +99,7 @@ export class InvalidDeploymentError extends TaggedError("InvalidDeploymentError"
 export class SwarmUpdateError extends TaggedError("SwarmUpdateError")<{
   message: string;
   cause: unknown;
-}> {
+}>() {
   constructor(cause: { message: string }) {
     super({ cause, message: `swarm update failed: ${cause.message}` });
   }
@@ -112,7 +112,7 @@ export class SwarmUpdateError extends TaggedError("SwarmUpdateError")<{
 export class DeployHookError extends TaggedError("DeployHookError")<{
   phase: string;
   message: string;
-}> {
+}>() {
   constructor(args: { phase: string; reason: string }) {
     super({
       phase: args.phase,
@@ -129,7 +129,7 @@ export class SwarmConvergenceError extends TaggedError("SwarmConvergenceError")<
    *  e.g. "never became ready: nothing accepted a connection on port 3000"). */
   reason: string | null;
   message: string;
-}> {
+}>() {
   constructor(args: { serviceName: string; health: string | null; reason?: string | null }) {
     const reason = args.reason ?? null;
     super({
@@ -153,7 +153,7 @@ export class DeploymentSupersededError extends TaggedError("DeploymentSuperseded
   deploymentId: DeploymentId;
   step: string;
   message: string;
-}> {
+}>() {
   constructor(args: { deploymentId: DeploymentId; step: string }) {
     super({
       deploymentId: args.deploymentId,

@@ -4,7 +4,7 @@ import { CronExpressionParser } from "cron-parser";
 class InvalidCronError extends TaggedError("InvalidCronError")<{
   message: string;
   expression: string;
-}> {}
+}>() {}
 
 const CRON_NICKNAMES = new Set(["@hourly", "@daily", "@weekly", "@monthly", "@yearly"]);
 

@@ -5,7 +5,7 @@ import { TaggedError } from "better-result";
 export class BackupNotFoundError extends TaggedError("BackupNotFoundError")<{
   message: string;
   backupId: BackupId;
-}> {
+}>() {
   constructor(args: { backupId: BackupId }) {
     super({
       backupId: args.backupId,
@@ -17,7 +17,7 @@ export class BackupNotFoundError extends TaggedError("BackupNotFoundError")<{
 export class DestinationNotFoundError extends TaggedError("DestinationNotFoundError")<{
   message: string;
   destinationId: BackupDestinationId;
-}> {
+}>() {
   constructor(args: { destinationId: BackupDestinationId }) {
     super({
       destinationId: args.destinationId,
@@ -31,7 +31,7 @@ export class DestinationInUseError extends TaggedError("DestinationInUseError")<
   message: string;
   destinationId: BackupDestinationId;
   references: number;
-}> {
+}>() {
   constructor(args: { destinationId: BackupDestinationId; references: number }) {
     super({
       destinationId: args.destinationId,
@@ -52,7 +52,7 @@ export class DestinationManagedError extends TaggedError("DestinationManagedErro
   message: string;
   destinationId: BackupDestinationId;
   operation: "delete" | "reconfigure";
-}> {
+}>() {
   constructor(args: { destinationId: BackupDestinationId; operation: "delete" | "reconfigure" }) {
     super({
       destinationId: args.destinationId,
@@ -72,7 +72,7 @@ export class DestinationManagedError extends TaggedError("DestinationManagedErro
 export class DestinationLastActiveError extends TaggedError("DestinationLastActiveError")<{
   message: string;
   destinationId: BackupDestinationId;
-}> {
+}>() {
   constructor(args: { destinationId: BackupDestinationId }) {
     super({
       destinationId: args.destinationId,
@@ -88,7 +88,7 @@ export class DestinationLastActiveError extends TaggedError("DestinationLastActi
 export class DestinationConfigInvalidError extends TaggedError("DestinationConfigInvalidError")<{
   message: string;
   reason: string;
-}> {
+}>() {
   constructor(args: { reason: string }) {
     super({
       reason: args.reason,
@@ -106,7 +106,7 @@ export class DestinationTestFailedError extends TaggedError("DestinationTestFail
   message: string;
   destinationId: BackupDestinationId;
   reason: string;
-}> {
+}>() {
   constructor(args: { destinationId: BackupDestinationId; reason: string }) {
     super({
       destinationId: args.destinationId,

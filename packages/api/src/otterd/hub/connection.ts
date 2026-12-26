@@ -72,7 +72,7 @@ export interface HubConfig {
   wake: () => void;
 }
 
-export class HubError extends TaggedError("HubError")<{ message: string; code: string }> {}
+export class HubError extends TaggedError("HubError")<{ message: string; code: string }>() {}
 
 export interface RequestOptions {
   opId: string;

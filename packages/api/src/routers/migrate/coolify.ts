@@ -173,7 +173,7 @@ async function readRows(
  */
 export class CoolifyNotFoundError extends TaggedError("CoolifyNotFoundError")<{
   message: string;
-}> {
+}>() {
   constructor() {
     super({
       message:
