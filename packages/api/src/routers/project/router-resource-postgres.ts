@@ -1,10 +1,7 @@
-import { idSchema } from "@otterdeploy/shared/id";
 import { matchError } from "better-result";
 
 import { DatabaseHostingError } from "../../database-hosting";
-import { orgScopedProcedure, requirePermission } from "../../index";
-import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
-import { scopeSuffix } from "../../lib/environment/scoping";
+import { requirePermission } from "../../index";
 import {
   createPostgresResourceStream,
   restartDatabaseResource,
@@ -14,9 +11,9 @@ import {
   unsetPostgresExtraEnvKey,
   validatePostgresCreate,
 } from "./handlers";
-import { deriveInternalDbCredentials } from "./postgres/credentials";
-import { ensureDraftCredentialPassword, getProjectInOrg } from "./queries";
+import { postgresDraftCredentialsHandler } from "./router-resource-postgres-draft";
 import { postgresSetPlacementHandler } from "./router-resource-postgres-placement";
+import { postgresRotatePasswordHandler } from "./router-resource-postgres-rotate";
 
 export const postgresResourceRouter = {
   // Streaming create. Pre-flight validation (project lookup + name
@@ -58,6 +55,10 @@ export const postgresResourceRouter = {
         throw matchError(validation.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           PostgresResourceConflictError: () => errors.CONFLICT(),
+          // This route's input carries no environment, so a create here always
+          // lands in main and cannot name a foreign one. Mapped for the type's
+          // sake, as the not-found it would be.
+          ResourceEnvironmentNotFoundError: (e) => errors.NOT_FOUND({ message: e.message }),
         });
       }
 
@@ -78,41 +79,7 @@ export const postgresResourceRouter = {
     },
   ),
 
-  draftCredentials: orgScopedProcedure.project.resource.database.postgres.draftCredentials.handler(
-    async ({ input, context, errors }) => {
-      const project = await getProjectInOrg({
-        projectId: input.projectId,
-        organizationId: context.activeOrganizationId,
-      });
-      if (!project) throw errors.NOT_FOUND();
-      // Mint (or read) the stable password, then derive the rest.
-      const password = await ensureDraftCredentialPassword(input.projectId, input.name);
-      // The SAME scope the create will apply, so what the pending panel shows
-      // is what deploys (od-jwx). BASE for main and for a caller that sends no
-      // environment, which is every pre-environment client.
-      const suffix = scopeSuffix(
-        await resolveRuntimeScope({
-          projectId: input.projectId,
-          environmentId: idSchema.environment.safeParse(input.environmentId).data ?? null,
-        }),
-      );
-      const creds = deriveInternalDbCredentials({
-        engine: input.engine,
-        projectSlug: project.slug,
-        resourceName: input.name,
-        password,
-        scopeSuffix: suffix,
-      });
-      return {
-        username: creds.username,
-        password: creds.password,
-        databaseName: creds.databaseName,
-        internalHostname: creds.internalHostname,
-        internalPort: creds.internalPort,
-        internalConnectionString: creds.internalConnectionString,
-      };
-    },
-  ),
+  draftCredentials: postgresDraftCredentialsHandler,
 
   setPublic: requirePermission({
     database: ["update"],
@@ -147,6 +114,8 @@ export const postgresResourceRouter = {
   }),
 
   setPlacement: postgresSetPlacementHandler,
+
+  rotatePassword: postgresRotatePasswordHandler,
 
   restart: requirePermission({
     database: ["update"],

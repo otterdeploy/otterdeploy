@@ -64,7 +64,7 @@
       "noAccount": "Noch kein Konto?",
       "createAccount": "Jetzt erstellen",
       "dividerContinue": "oder weiter mit",
-      "noMethods": "Auf dieser Installation ist keine Anmeldemethode aktiviert. Eine Administratorin oder ein Administrator muss unter Einstellungen → Instanz → Anmeldemethoden wieder eine aktivieren."
+      "noMethods": "Auf dieser Installation ist keine Anmeldemethode aktiviert. Eine Administratorin oder ein Administrator muss unter Instanz → Zugang wieder eine aktivieren."
     },
     "signUp": {
       "title": "Konto erstellen",
@@ -115,6 +115,14 @@
       "messageDefault": "Otterdeploy ist beim Rendern dieser Seite auf einen unerwarteten Fehler gestoßen. Der Fehler wurde protokolliert. Das liegt an uns, nicht an dir. Versuch es gleich noch einmal.",
       "retry": "⟳ Erneut versuchen",
       "returnHome": "↩ Zur Startseite"
+    },
+    "rateLimited": {
+      "title": "Kurz langsamer",
+      "message": "Aus diesem Netzwerk kamen mehr Anfragen, als der Server pro Minute annimmt. Deine Sitzung ist in Ordnung; die Seite lädt gleich von selbst neu.",
+      "retryingIn_one": "Neuer Versuch in {{count}} Sekunde",
+      "retryingIn_other": "Neuer Versuch in {{count}} Sekunden",
+      "retrying": "Neuer Versuch…",
+      "retryNow": "Jetzt erneut versuchen"
     },
     "generic": "Etwas ist schiefgelaufen",
     "connection": {
@@ -198,6 +206,8 @@
     "apiKeys": "API-Schlüssel",
     "webhooks": "Webhooks",
     "instance": "Instanz",
+    "instanceAccess": "Zugang",
+    "instanceMigration": "Migration",
     "groups": {
       "infrastructure": "Infrastruktur",
       "workspace": "Workspace",
@@ -222,16 +232,10 @@
   "servers": {
     "title": "Server",
     "addServer": "+ Server hinzufügen",
-    "secureEnrollment": "Sichere Aufnahme",
     "nodeDescription_one": "{{count}} Node in diesem Swarm · Replicas werden über rollierende Docker-Stack-Updates platziert",
     "nodeDescription_other": "{{count}} Nodes in diesem Swarm · Replicas werden über rollierende Docker-Stack-Updates platziert",
-    "addServerTitle": "Server hinzufügen",
-    "form": {
-      "host": "Host / IP",
-      "sshUser": "SSH-Benutzer",
-      "role": "Rolle",
-      "sshKey": "SSH-Schlüssel"
-    },
+    "nodeDescriptionDocker_one": "{{count}} Server · einfaches Docker: alle Dienste laufen auf der Control Plane",
+    "nodeDescriptionDocker_other": "{{count}} Server · einfaches Docker: alle Dienste laufen auf der Control Plane",
     "advanced": {
       "connectivity": "Konnektivität",
       "buildNode": "Dedizierter Build-Node",
@@ -239,21 +243,6 @@
       "tunnelHint": "Optional. Installiert cloudflared für eingehenden Traffic",
       "tunnelToken": "Tunnel-Token",
       "tunnelPlaceholder": "installiert cloudflared auf dem Node"
-    },
-    "stepUp": {
-      "confirmTitle": "Manager-Berechtigung bestätigen",
-      "authenticatorCode": "Authenticator-Code",
-      "passwordPlaceholder": "Das Passwort deines Kontos",
-      "confirmPhrase": "ENROLL MANAGER"
-    },
-    "enrollment": {
-      "title": "Sichere Node-Aufnahme",
-      "worker": "Worker-Aufnahme",
-      "manager": "Manager-Aufnahme",
-      "revoked": "Aufnahme widerrufen",
-      "recent": "Zuletzt erstellte Aufnahme-Credentials",
-      "none": "Keine Aufnahme-Credentials erstellt.",
-      "progress": "Fortschritt der Aufnahme"
     }
   },
   "environments": {
@@ -317,11 +306,7 @@
       },
       "addServer": {
         "title": "Server hinzufügen",
-        "description": "Provisioniere per SSH, und otterdeploy geht den ganzen Weg selbst: Docker installieren, dem Mesh beitreten, dem Swarm beitreten, den Node verifizieren, ihn für Builds labeln. Jede Phase meldet ehrlich, was passiert."
-      },
-      "enrollment": {
-        "title": "Oder ohne SSH aufnehmen",
-        "description": "Du willst keinen SSH-Zugang herausgeben? Erzeuge stattdessen einen kurzlebigen Join-Token und führe einen einzigen Befehl auf der Maschine aus. Praktisch für Hosts, die du nur über eine Konsole erreichst."
+        "description": "Führe einen Befehl auf der Maschine aus, oder lass otterdeploy sich per SSH verbinden und die Installation selbst erledigen. So oder so siehst du jeden Schritt, während er passiert."
       },
       "projectGraph": {
         "title": "Der Projektgraph",
@@ -398,6 +383,7 @@
       "type": "Typ",
       "name": "Name",
       "value": "Wert",
+      "status": "Status",
       "empty": "Noch nichts hinzuzufügen. Speichere zuerst die Domain."
     }
   },
@@ -640,7 +626,12 @@
     "permissions": "Berechtigungen",
     "expiry": "Ablauf",
     "fullAccess": "Vollzugriff",
-    "namePlaceholder": "CI-Deploy-Bot"
+    "namePlaceholder": "CI-Deploy-Bot",
+    "access": "Zugriff",
+    "accessLimited": "Eingeschränkt",
+    "accessLimitedHint": "Nur die unten gewählten Berechtigungen.",
+    "accessFullHint": "Alles, was ein Workspace-Mitglied darf. Nur für vertrauenswürdige Automatisierung.",
+    "choosePermission": "Wähle mindestens eine Berechtigung oder gib dem Schlüssel Vollzugriff."
   },
   "registries": {
     "label": "Registry",
@@ -689,7 +680,7 @@
     "clientSecret": "Client-Secret",
     "clientSecretHint": "Wird verschlüsselt gespeichert und nie wieder angezeigt. Zum Rotieren den Anbieter entfernen und neu anlegen.",
     "deriveHint": "Leer lassen, um sie aus dem Issuer abzuleiten.",
-    "instanceDisabled": "Enterprise SSO ist für diese Installation deaktiviert. Diese Anbieter erscheinen daher nicht auf der Anmeldeseite und können niemanden anmelden. Eine Installationsadministration kann es unter Einstellungen → Instanz → Anmeldemethoden wieder aktivieren. Hier registrierte Anbieter bleiben in jedem Fall erhalten.",
+    "instanceDisabled": "Enterprise SSO ist für diese Installation deaktiviert. Diese Anbieter erscheinen daher nicht auf der Anmeldeseite und können niemanden anmelden. Eine Installationsadministration kann es unter Instanz → Zugang wieder aktivieren. Hier registrierte Anbieter bleiben in jedem Fall erhalten.",
     "methodsTitle": "Anmeldemethoden",
     "methodsDescription": "Wie Personen auf dieser Installation ihre Identität nachweisen. Die Anmeldeseite zeigt genau das, was hier aktiviert ist.",
     "methodsSaved": "Anmeldemethoden aktualisiert",
@@ -1721,7 +1712,9 @@
     "upload": "Hochladen",
     "varsNoRefs": "Lege alle Variablen fest, die dieser Stack vor dem Deployment braucht.",
     "varsRequiredBanner": "Fülle die rot markierten Felder aus: Sie sind erforderlich und noch leer. Geheimnisse sind bereits erzeugt; übrig bleibt meist eine URL oder ein Name, den nur du kennst.",
-    "varsShared": "Eine rote Markierung kennzeichnet einen erforderlichen Wert, der noch leer ist. Klicke auf das Auge, um ein Geheimnis anzuzeigen oder zu bearbeiten. Wird als Projektvariable gespeichert.",
+    "varsShared": "Eine rote Markierung kennzeichnet einen erforderlichen Wert, der noch leer ist. Klicke auf das Auge, um ein Geheimnis anzuzeigen oder zu bearbeiten. Wird nur für diesen Stack gespeichert.",
+    "varsSharedNames_one": "Das Projekt hat bereits eine Variable mit diesem Namen. Dieser Stack behält seinen eigenen Wert; der des Projekts bleibt unverändert:",
+    "varsSharedNames_other": "Das Projekt hat bereits Variablen mit diesen Namen. Dieser Stack behält seine eigenen Werte; die des Projekts bleiben unverändert:",
     "varsTitle": "Umgebungsvariablen",
     "varsWithRefs": "Die Compose-Datei verweist auf diese: Geheimnisse werden automatisch erzeugt, Standardwerte sind vorausgefüllt.",
     "view": "Ansehen"
@@ -1793,8 +1786,16 @@
     "deleteStackVolumes": "Auch die {{count}} Daten-Volume(s) löschen",
     "deleteStackVolumesHint": "Ohne Häkchen bleiben die Volumes auf dem Host und ein später unter demselben Namen erstellter Stack übernimmt sie, samt einem bereits darin gesetzten Datenbank-Passwort.",
     "variablesStaged": "Variablen vorgemerkt. Prüfe und wende die ausstehenden Änderungen an.",
-    "variablesSavedRedeploy": "Variablen gespeichert. Sie greifen beim nächsten Redeploy",
+    "variablesSaved": "Variablen gespeichert. Aktiv erst nach einem Neustart des Dienstes.",
+    "envLiveStaged_one": "1 Variablenänderung ist gespeichert, aber nicht angewendet",
+    "envLiveStaged_other": "{{count}} Variablenänderungen sind gespeichert, aber nicht angewendet",
+    "envLivePending": "Gespeichert. Der laufende Container hat noch die vorherigen Werte.",
+    "envLiveApplying": "Neustart mit den neuen Werten…",
+    "envLiveSince": "Aktiv seit {{time}}",
+    "envLiveApply": "Anwenden und neu starten",
     "variablesSaveFailed": "Speichern fehlgeschlagen",
+    "variablesConflict": "Variablen wurden in einem anderen Tab geändert — neu laden, um zusammenzuführen",
+    "variablesReloadToMerge": "Neu laden und zusammenführen",
     "publicAccessTitle": "Öffentlicher Zugriff",
     "publicAccessDescription": "Aus hält die DB nur im internen Netzwerk. An verdrahtet den Caddy-Layer-4-Proxy und stellt den öffentlichen Hostnamen ins offene Internet.",
     "exposePublicly": "Öffentlich freigeben",
@@ -1845,17 +1846,107 @@
     "statusCloudflare": "Cloudflare",
     "statusNotPointed": "DNS zeigt nicht hierher",
     "statusChecking": "Prüfe…",
-    "dnsHintGenerated": "Dieser Host löst noch nicht zu diesem Server auf. Richte ihn mit dem A-Record unten hierher (ein Wildcard-Eintrag auf der Basisdomain deckt alle generierten Hosts ab) und prüfe dann erneut.",
-    "dnsHintCustom": "Füge den TXT-Record zum Inhaberschaftsnachweis hinzu und richte den Host auf diesen Server, dann erneut prüfen. Die Route bleibt deaktiviert, bis die Inhaberschaft bestätigt ist.",
     "configureDns": "DNS konfigurieren",
-    "sslipNote": "Temporäre Adresse mit selbstsigniertem Zertifikat – Browser zeigen eine Warnung. Füge eine eigene Domain für eine vertrauenswürdige URL hinzu.",
-    "certSelfSigned": "Selbstsigniert",
-    "certIssuing": "Wird ausgestellt…",
-    "certFailed": "Zertifikat fehlgeschlagen",
-    "certSelfSignedHint": "Es wird ein selbstsigniertes Zertifikat ausgeliefert – Browser lehnen es ab. DNS erneut prüfen, sobald dieser Host auf diesen Server zeigt.",
-    "certSelfSignedProxiedHint": "Cloudflare liefert Besuchern ein gültiges Zertifikat, der Ursprung hier ist jedoch selbstsigniert. SSL-Modus auf Full (nicht Full strict) belassen oder den Eintrag kurz auf grau stellen, damit ein echtes Zertifikat ausgestellt werden kann.",
-    "certFailedHint": "Ausstellung des Zertifikats fehlgeschlagen.",
-    "certOriginSelfSigned": "Ursprung selbstsigniert"
+    "globeLabel": "{{domain}}: {{state}}. Details anzeigen",
+    "checked": "Geprüft {{ago}}",
+    "recordName": "Name",
+    "recordValue": "Wert",
+    "copyRecord": "{{type}}-Wert kopieren",
+    "serverIp": "Server-IP",
+    "resume": "Fortsetzen",
+    "openEdgeLogs": "Edge-Logs öffnen",
+    "openSite": "Website öffnen",
+    "cloudflareLink": "Bei Cloudflare? Automatisch anlegen",
+    "moreActions": "Weitere Aktionen für {{domain}}",
+    "primaryMarker": "primär",
+    "removeTitle": "{{domain}} entfernen?",
+    "removeBody": "Besucher von {{url}} erreichen diesen Dienst nicht mehr. Die Einträge bei deinem DNS-Anbieter bleiben unverändert.",
+    "factLabel": {
+      "ownership": "Inhaberschaft",
+      "dns": "DNS",
+      "certificate": "Zertifikat",
+      "proxy": "Proxy"
+    },
+    "fact": {
+      "verified": "Bestätigt",
+      "txtMissing": "TXT-Eintrag nicht gefunden",
+      "pointsHere": "Zeigt hierher",
+      "proxiedCf": "Über Cloudflare",
+      "notPointed": "Zeigt nicht hierher",
+      "notChecked": "Noch nicht geprüft",
+      "byDesign": "Löst automatisch auf",
+      "trusted": "Vertrauenswürdig",
+      "issuing": "Wird ausgestellt…",
+      "failed": "Fehlgeschlagen",
+      "selfSigned": "Selbstsigniert",
+      "cfEdge": "Cloudflare-Edge, Ursprung selbstsigniert",
+      "waitsForDns": "Wird ausgestellt, sobald DNS hierher zeigt",
+      "notServed": "Nicht ausgeliefert",
+      "serving": "Wird ausgeliefert",
+      "applying": "Änderung wird angewendet…",
+      "notApplied": "Letzte Änderung nicht angewendet",
+      "pausedByYou": "Pausiert",
+      "notRouted": "Nicht geroutet",
+      "notVerified": "Nicht geroutet bis zur Bestätigung"
+    },
+    "state": {
+      "paused": {
+        "title": "Pausiert",
+        "body": "Du hast diesen Host pausiert. Die Einstellungen bleiben erhalten, aber der Proxy liefert ihn nicht aus."
+      },
+      "ownershipPending": {
+        "title": "Warte auf DNS-Einträge",
+        "body": "Lege beide Einträge bei deinem DNS-Anbieter an und prüfe dann erneut. Der Datenverkehr wird erst geroutet, wenn der TXT-Eintrag gefunden wird."
+      },
+      "disabled": {
+        "title": "Nicht geroutet",
+        "body": "Der öffentliche Zugriff für diesen Dienst ist aus, daher liefert der Proxy diesen Host nicht aus."
+      },
+      "edgeFailed": {
+        "title": "Änderung nicht angewendet",
+        "body": "Der Proxy hat das letzte Neuladen abgelehnt, daher läuft dieser Host noch mit der vorherigen Konfiguration. Es wird automatisch erneut versucht."
+      },
+      "certFailed": {
+        "title": "Zertifikat fehlgeschlagen",
+        "body": "Die Zertifizierungsstelle hat kein Zertifikat ausgestellt, daher warnen Browser die Besucher. Behebe die Ursache unten und prüfe dann erneut."
+      },
+      "notPointed": {
+        "title": "Zeigt nicht hierher",
+        "body": "Dieser Host löst nicht auf diesen Server auf, daher kann kein Zertifikat ausgestellt werden. Richte den A-Eintrag hierher und prüfe dann erneut."
+      },
+      "edgeApplying": {
+        "title": "Änderung wird angewendet",
+        "body": "Der Proxy lädt neu, um deine letzte Änderung auszuliefern. Das aktualisiert sich von selbst."
+      },
+      "certIssuing": {
+        "title": "Zertifikat wird ausgestellt",
+        "body": "DNS zeigt hierher und das Zertifikat wird ausgestellt, meist innerhalb einer Minute. Bis dahin können Browser warnen."
+      },
+      "baseDomainPending": {
+        "title": "Warte auf die Basisdomain",
+        "body": "Generierte Hosts laufen unter deiner Basisdomain, die noch nicht bestätigt ist. Schließe das in den Workspace-Einstellungen ab."
+      },
+      "dnsUnchecked": {
+        "title": "DNS noch nicht geprüft",
+        "body": "Das DNS dieses Hosts wurde noch nicht geprüft. Prüfe erneut, um zu sehen, ob er hierher zeigt."
+      },
+      "temporary": {
+        "title": "Temporäre Adresse",
+        "body": "Funktioniert ohne DNS-Einrichtung, kann aber kein vertrauenswürdiges Zertifikat haben, daher zeigen Browser eine Warnung. Füge eine eigene Domain für eine vertrauenswürdige URL hinzu."
+      },
+      "selfSigned": {
+        "title": "Selbstsigniertes Zertifikat",
+        "body": "DNS zeigt hierher, aber der Proxy liefert ein selbstsigniertes Zertifikat aus, das Browser ablehnen. Prüfe erneut, sobald dieser Host auf diesen Server auflöst."
+      },
+      "proxied": {
+        "title": "Live über Cloudflare",
+        "body": "Cloudflare liefert Besuchern ein vertrauenswürdiges Zertifikat. Der Ursprung hier ist selbstsigniert, daher den SSL-Modus von Cloudflare auf Full lassen, nicht Full (strict)."
+      },
+      "live": {
+        "title": "Live",
+        "body": "Liefert HTTPS unter diesem Host mit einem vertrauenswürdigen Zertifikat aus."
+      }
+    }
   },
   "backups": {
     "restoreDialogTitle": "Wiederherstellen · {{source}}",
@@ -1928,7 +2019,7 @@
       "environmentSlug": "Environment-Slug",
       "secretPathOptional": "Secret-Pfad (optional)",
       "dopplerProjectOptional": "Projekt (optional)",
-      "dopplerProjectHint": "Nur nötig, wenn das Service-Token nicht auf eine Config beschränkt ist.",
+      "dopplerProjectHint": "Bei einem Service-Token (dp.st.) leer lassen, es ist auf eine Config beschränkt. Persönliche, CLI- und Service-Account-Tokens brauchen beides.",
       "dopplerConfigOptional": "Config (optional)"
     },
     "credentials": {
@@ -1965,7 +2056,9 @@
     "savedToast": "{{n}} Variablen in {{targets}} gespeichert",
     "failedToast": "Fehlgeschlagen für {{names}}: {{message}}",
     "appliedSuffix": " · angewendet auf {{names}}",
-    "couldntSave": "Konnte nicht speichern"
+    "couldntSave": "Konnte nicht speichern",
+    "conflict": "Variablen wurden in einem anderen Tab geändert — neu laden, um zusammenzuführen",
+    "reloadToMerge": "Neu laden und zusammenführen"
   },
   "routeAccess": {
     "manageAccess": "Zugriff verwalten",
@@ -2034,6 +2127,7 @@
     "descriptionProject": "Besucher, Seiten und Quellen für {{project}}, direkt vom Tracker.",
     "descriptionInstall": "Besucher, Seiten und Quellen für jede erfasste Site dieser Installation.",
     "descriptionOrg": "Besucher, Seiten und Quellen über die erfassten Sites deiner Organisation.",
+    "scopeLabel": "Projekt",
     "scopeInstall": "Alle (gesamte Installation)",
     "scopeOrg": "Alle Projekte",
     "tabs": {

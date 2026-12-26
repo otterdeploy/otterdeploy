@@ -10,9 +10,9 @@ import { Result } from "better-result";
 
 import type { ProjectNotFoundError } from "../project/errors";
 
-import { reconcile } from "../../caddy";
+import { queueReloadOf, queueRouteReload } from "../../caddy/edge-sync";
+import { promotePrimaryRoute } from "../../caddy/primary-route";
 import {
-  clearPrimaryForResource,
   listProxyRoutesByResourceId,
   setRoutesEnabledForResource,
   updateProxyRoute,
@@ -29,24 +29,12 @@ import { insertGeneratedRoute, resolveGeneratedDomain } from "./expose-generated
 import { getService } from "./get-service";
 import { type ResourceRef } from "./inputs";
 import { getPrimaryHttpPort, setPublicExposure } from "./queries";
+import { pointRoutesAtPort } from "./route-upstreams";
+import { serviceRuntimeName } from "./runtime-name";
 import { sanitizeSlug, type ServiceView } from "./views";
 
 type NotFound = ProjectNotFoundError | ServiceNotFoundError;
 type ProxyRoutes = Awaited<ReturnType<typeof listProxyRoutesByResourceId>>;
-
-/** Refresh each route's upstream in case the primary HTTP port moved while the
- *  service was unexposed. */
-async function refreshRouteUpstreams(
-  resourceId: ResourceId,
-  upstreamPort: number,
-  upstreamHost: string,
-): Promise<void> {
-  for (const r of await listProxyRoutesByResourceId(resourceId)) {
-    if (r.upstreamPort !== upstreamPort || r.upstreamHost !== upstreamHost) {
-      await updateProxyRoute(r.id, { upstreamPort, upstreamHost });
-    }
-  }
-}
 
 /** Settle the primary on a live host: keep the flagged one if it's live, else
  *  promote any live route (falling back to any route at all). Returns the
@@ -59,8 +47,7 @@ async function settlePrimaryRoute(
   const primaryRoute =
     flagged ?? routes.find((r) => r.enabled) ?? routes.find((r) => r.isPrimary) ?? routes[0];
   if (primaryRoute && !primaryRoute.isPrimary) {
-    await clearPrimaryForResource(resourceId);
-    await updateProxyRoute(primaryRoute.id, { isPrimary: true });
+    await promotePrimaryRoute(resourceId, primaryRoute.id);
   }
   return primaryRoute?.domain ?? null;
 }
@@ -87,7 +74,12 @@ export async function exposeService(
   // hosts back live, and guarantees at least one live host by minting the
   // generated one whenever nothing else is serving.
   await setRoutesEnabledForResource(input.resourceId, true);
-  await refreshRouteUpstreams(input.resourceId, primary.containerPort, record.service.serviceName);
+  // Refresh each route's upstream in case the primary HTTP port moved while
+  // the service was unexposed.
+  await pointRoutesAtPort(input.resourceId, {
+    port: primary.containerPort,
+    host: await serviceRuntimeName(record),
+  });
 
   let routes = await listProxyRoutesByResourceId(input.resourceId);
   if (!routes.some((r) => r.enabled)) {
@@ -114,7 +106,6 @@ export async function exposeService(
       resolved,
       serverIp,
       primary.containerPort,
-      routes,
     );
     if (inserted.isErr()) return Result.err(inserted.error);
     routes = await listProxyRoutesByResourceId(input.resourceId);
@@ -128,15 +119,31 @@ export async function exposeService(
     publicDomain,
   });
 
-  const reconcileResult = await reconcile(log);
-  log.set({
-    expose: {
-      domain: publicDomain,
-      applied: reconcileResult.applied.includes(input.projectId),
-    },
-  });
+  // Queued, not awaited: each route says pending until the
+  // reload settles it, and the panel hears that over the event stream.
+  await queueRouteReload({ resourceId: input.resourceId });
+  log.set({ expose: { domain: publicDomain } });
 
   return getService(input);
+}
+
+/**
+ * The host {@link generateServiceDomain} would mint for this service, without
+ * writing anything. Null when the service cannot be loaded.
+ *
+ * The manifest seed asks this to tell the platform's own address apart from a
+ * domain the operator brought: the new-service wizard stages the generated
+ * host it previewed, and that host has to land as the generated route, not as
+ * a custom domain that happens to carry the same name.
+ */
+export async function previewGeneratedHost(input: ResourceRef): Promise<string | null> {
+  const ctx = await loadResource(input);
+  if (ctx.isErr()) return null;
+  const { project, record } = ctx.value;
+  const { resolved } = await resolveGeneratedDomain(input, record, sanitizeSlug(project.slug), {
+    honorOverride: false,
+  });
+  return resolved.fqdn;
 }
 
 /**
@@ -162,10 +169,13 @@ export async function generateServiceDomain(
   const primary = getPrimaryHttpPort(record.ports);
   if (!primary) return Result.err(new NoHttpPortError({ resourceId: input.resourceId }));
 
+  // The platform's host, never the `publicDomain` mirror of whatever route is
+  // primary: see resolveGeneratedDomain.
   const { resolved, serverIp } = await resolveGeneratedDomain(
     input,
     record,
     sanitizeSlug(project.slug),
+    { honorOverride: false },
   );
   const routes = await listProxyRoutesByResourceId(input.resourceId);
   const existing = routes.find((r) => r.domain === resolved.fqdn);
@@ -173,7 +183,7 @@ export async function generateServiceDomain(
   if (existing) {
     await updateProxyRoute(existing.id, {
       enabled: true,
-      upstreamHost: record.service.serviceName,
+      upstreamHost: await serviceRuntimeName(record),
       upstreamPort: primary.containerPort,
     });
   } else {
@@ -183,14 +193,13 @@ export async function generateServiceDomain(
       resolved,
       serverIp,
       primary.containerPort,
-      routes,
     );
     if (inserted.isErr()) return Result.err(inserted.error);
   }
 
   const after = await listProxyRoutesByResourceId(input.resourceId);
-  const route = after.find((r) => r.domain === resolved.fqdn);
-  if (!route) return Result.err(new DomainConflictError({ domain: resolved.fqdn }));
+  const written = after.find((r) => r.domain === resolved.fqdn);
+  if (!written) return Result.err(new DomainConflictError({ domain: resolved.fqdn }));
 
   await setPublicExposure({
     resourceId: input.resourceId,
@@ -199,7 +208,8 @@ export async function generateServiceDomain(
     enabled: true,
     publicDomain: (await settlePrimaryRoute(input.resourceId, after)) ?? resolved.fqdn,
   });
-  await reconcile(log);
+  // Queued, not awaited.
+  const route = await queueReloadOf(written);
 
   log.set({ domain: { action: "generate", domain: resolved.fqdn, source: resolved.source } });
   return Result.ok(toDomainView(route, serverIp));
@@ -221,7 +231,8 @@ export async function unexposeService(
     enabled: false,
     publicDomain: null,
   });
-  await reconcile(log);
+  // Queued, not awaited.
+  await queueRouteReload({ resourceId: input.resourceId });
   log.set({ unexpose: { service: ctx.value.record.service.serviceName } });
 
   return getService(input);

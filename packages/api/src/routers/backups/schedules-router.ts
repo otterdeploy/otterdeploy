@@ -1,8 +1,10 @@
-import type { OrganizationId } from "@otterdeploy/shared/id";
+import type { BackupId, OrganizationId } from "@otterdeploy/shared/id";
+
+import { Temporal } from "@otterdeploy/shared/temporal";
 
 import { orgScopedProcedure, requirePermission } from "../..";
 import { enforceProjectScope, enforceScheduleScope } from "../../authz/project-scope-guards";
-import { createBackupRun, executeBackup } from "../../backups";
+import { createBackupRun } from "../../backups";
 import { activeDestinationIdsFor } from "../../backups/destination-availability";
 import {
   createScheduleRecord,
@@ -10,6 +12,9 @@ import {
   updateScheduleRecord,
 } from "../../backups/schedule-crud";
 import { classifyScheduleSources, getScheduleRunTarget } from "../../backups/schedule-db";
+import { executeSchedulePass } from "../../backups/scheduler";
+import { runBackgroundPass } from "../../lib/background-pass";
+import { getProjectInOrg } from "../project/queries/project";
 import { presentSchedule } from "./presenters";
 import { listSchedules, scheduleDestinationNames } from "./service";
 
@@ -27,6 +32,7 @@ async function presentScheduleWithDetails(
     schedule,
     destinationNames,
     missingSources: resolution.missing,
+    sourceNames: resolution.labels,
   });
 }
 
@@ -54,6 +60,17 @@ export const backupSchedulesRouter = {
   create: requirePermission({ backup: ["create"] }).backups.schedules.create.handler(
     async ({ input, context, errors }) => {
       enforceProjectScope(context, input.projectId);
+      // A schedule scoped to a project must name one of THIS organization's:
+      // a project of another org (or none) answers the same not-found.
+      if (
+        input.projectId &&
+        !(await getProjectInOrg({
+          projectId: input.projectId,
+          organizationId: context.activeOrganizationId,
+        }))
+      ) {
+        throw errors.NOT_FOUND();
+      }
       const destinationIds = await requireActiveDestinations(
         context.activeOrganizationId,
         input.destinationIds,
@@ -127,23 +144,28 @@ export const backupSchedulesRouter = {
         context.activeOrganizationId,
         schedule.destinationIds,
       );
-      let queued = 0;
+      const ids: BackupId[] = [];
       for (const { id: resourceId, kind } of resolved) {
         for (const destinationId of destinationIds) {
-          const id = await createBackupRun({
-            organizationId: context.activeOrganizationId,
-            source: { kind, resourceId },
-            destinationId,
-            scheduleId: schedule.id,
-            encryption: schedule.encryption === "aes-256-gcm" ? "aes-256-gcm" : "none",
-            method: "manual-schedule",
-          });
-          queued += 1;
-          // Run detached. Status + logs observable via get/logs.
-          void executeBackup(id);
+          ids.push(
+            await createBackupRun({
+              organizationId: context.activeOrganizationId,
+              source: { kind, resourceId },
+              destinationId,
+              scheduleId: schedule.id,
+              encryption: schedule.encryption === "aes-256-gcm" ? "aes-256-gcm" : "none",
+              method: "manual-schedule",
+            }),
+          );
         }
       }
-      return { queued };
+      // Run detached, in order (one dump of a source at a time), then report
+      // the pass on the schedule. Status + logs observable via get/logs.
+      const startedAt = Temporal.Now.instant();
+      runBackgroundPass("backup-schedule-run", () =>
+        executeSchedulePass(schedule.id, ids, startedAt),
+      );
+      return { queued: ids.length };
     },
   ),
 

@@ -26,6 +26,8 @@ import { ghFetch } from "../../git/github-app";
 import {
   collectWorkspaceGlobs,
   COMMITTED_ENV_FILES,
+  detectDockerfile,
+  type DockerfileDetection,
   detectFrameworkForPath,
   detectMonorepoFromPaths,
   ENV_TEMPLATE_FILES,
@@ -34,6 +36,7 @@ import {
   parseEnvKeys,
 } from "./inspect-derive";
 import {
+  atRef,
   fetchPackageJson,
   fetchTextFile,
   getTreeSnapshot,
@@ -48,6 +51,7 @@ import {
   resolveRepoBinding,
   humanizeUpstreamBody,
 } from "./inspect-github";
+import { type InspectRepoNotConfiguredError, withInstallationToken } from "./inspect-token";
 import { deriveWatchPatterns } from "./watch-patterns";
 
 // Canonical type lives in @otterdeploy/shared/framework (single source of
@@ -62,6 +66,9 @@ export interface InspectResult {
   path: string;
   entries: InspectEntry[];
   framework: FrameworkKind;
+  /** The Dockerfile at this path, which a git service builds with by default
+   *  (railpack is the fallback when there is none). */
+  dockerfile: DockerfileDetection | null;
   monorepo: MonorepoKind;
   monorepoPackages: string[];
   /** Suggested `buildConfig.watchPatterns` for a workspace app at this path.
@@ -69,17 +76,38 @@ export interface InspectResult {
   watchPatterns: string[];
 }
 
-export async function inspectRepoTree(args: {
+/** Every way a GitHub-backed inspection can fail, as the router maps them. */
+type InspectFailure =
+  | InspectRepoNotFoundError
+  | InspectRepoNotConfiguredError
+  | InspectRepoUpstreamError
+  | InspectRepoRateLimitedError;
+
+export function inspectRepoTree(args: {
   gitRepoId: string;
   path: string;
+  /** Branch to read; blank = the repo's default branch. */
+  ref?: string;
+}): Promise<Result<InspectResult, InspectFailure>> {
+  return withInstallationToken(() => inspectRepoTreeWithToken(args));
+}
+
+async function inspectRepoTreeWithToken(args: {
+  gitRepoId: string;
+  path: string;
+  /** Branch to read; blank = the repo's default branch. */
+  ref?: string;
 }): Promise<
   Result<
     InspectResult,
     InspectRepoNotFoundError | InspectRepoUpstreamError | InspectRepoRateLimitedError
   >
 > {
-  const binding = await resolveRepoBinding(args.gitRepoId);
-  if (!binding) return Result.err(new InspectRepoNotFoundError());
+  const bound = await resolveRepoBinding(args.gitRepoId);
+  if (!bound) return Result.err(new InspectRepoNotFoundError());
+  // Detection must describe the tree that will be built: the branch the user
+  // picked, not whatever the repo's default happens to be.
+  const binding = atRef(bound, args.ref);
 
   const path = args.path.replace(/^\/+|\/+$/g, "");
 
@@ -94,6 +122,7 @@ export async function inspectRepoTree(args: {
 
   const entries = listChildren(snap.value, path);
   const framework = await detectFrameworkForPath(binding, snap.value, path, args.gitRepoId);
+  const dockerfile = await detectDockerfile(binding, snap.value, path, args.gitRepoId);
 
   // The monorepo signals describe the REPO, so they're derived once at the
   // root. `watchPatterns` describe one app inside it, so they're derived for a
@@ -128,6 +157,7 @@ export async function inspectRepoTree(args: {
     path,
     entries,
     framework,
+    dockerfile,
     monorepo,
     monorepoPackages,
     watchPatterns,
@@ -148,17 +178,27 @@ export interface EnvInspection {
  * `.env` (security flaw) and harvest keys from a `.env.example`/`.env.sample`
  * template so the wizard can prefill the Variables step.
  */
-export async function inspectEnvFiles(
+export function inspectEnvFiles(
   gitRepoId: string,
   path: string,
+  ref?: string,
+): Promise<Result<EnvInspection, InspectFailure>> {
+  return withInstallationToken(() => inspectEnvFilesWithToken(gitRepoId, path, ref));
+}
+
+async function inspectEnvFilesWithToken(
+  gitRepoId: string,
+  path: string,
+  ref?: string,
 ): Promise<
   Result<
     EnvInspection,
     InspectRepoNotFoundError | InspectRepoUpstreamError | InspectRepoRateLimitedError
   >
 > {
-  const binding = await resolveRepoBinding(gitRepoId);
-  if (!binding) return Result.err(new InspectRepoNotFoundError());
+  const bound = await resolveRepoBinding(gitRepoId);
+  if (!bound) return Result.err(new InspectRepoNotFoundError());
+  const binding = atRef(bound, ref);
 
   const snapshot = await getTreeSnapshot(binding, gitRepoId);
   if (snapshot.isErr()) return Result.err(snapshot.error);
@@ -186,7 +226,13 @@ const BRANCH_PAGE_CAP = 5;
  * Reuses inspectRepoTree's binding resolution, auth, and rate-limit handling.
  * The default branch is surfaced first so the Select can preselect it.
  */
-export async function listRepoBranches(
+export function listRepoBranches(
+  gitRepoId: string,
+): Promise<Result<{ branches: string[]; defaultBranch: string }, InspectFailure>> {
+  return withInstallationToken(() => listRepoBranchesWithToken(gitRepoId));
+}
+
+async function listRepoBranchesWithToken(
   gitRepoId: string,
 ): Promise<
   Result<

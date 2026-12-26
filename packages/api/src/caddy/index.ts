@@ -23,27 +23,32 @@ import {
   applyCustomCertsToRoutes,
   listServableCustomCerts,
   mapProjectOrganizations,
+  markRecoveredCertsInstalled,
   materializeCustomCerts,
 } from "./certs";
 import { adaptCaddyfile } from "./client";
 import { CONTROL_PLANE_ROUTE_POLICY } from "./control-plane-policy";
 import { maskCaddySecrets, stripGlobalBlock } from "./display";
+import { type ReconcileOptions, settleAround } from "./edge-state";
 import { reconcileNodeEdges, type NodeEdgeResult, type PlacedRoute } from "./node-reconciler";
 import {
   listEnabledProxyRoutes,
   listEnabledRoutePlacements,
   listProxyRoutesByProject,
-  protectedEnvironmentRouteIds,
   updateProxyRoute,
   type ProxyRouteRecord,
 } from "./queries";
 import { reconcileRoutes, type ReconcileResult } from "./reconciler";
 import { toRouteInput } from "./route-input";
-import { loadWithEdgeSelfHeal } from "./self-heal";
+import { routeValidationError } from "./route-validation";
+import { loadControlPlaneEdge } from "./self-heal";
+import { protectionFloorRouteIds } from "./service-protection";
+import { withServiceVips } from "./service-vips";
 
 export type { ReconcileResult } from "./reconciler";
 export type { ProxyRouteInput } from "./builder";
 export { CONTROL_PLANE_ROUTE_POLICY } from "./control-plane-policy";
+export { startEdgeWatch } from "./edge-watch";
 
 interface CaddyBuildOptions {
   acmeEmail: string | null;
@@ -126,8 +131,20 @@ function controlPlaneRoute(cp: { domain: string; usesAcme: boolean }): ProxyRout
   };
 }
 
-export async function reconcile(rlog?: RequestLogger): Promise<ReconcileResult> {
+/**
+ * Render every enabled route and load it into the edge, then settle the
+ * routes waiting on it (./edge-state.ts, which reads them before the load).
+ */
+export function reconcile(rlog?: RequestLogger, options: ReconcileOptions = {}) {
+  return settleAround(() => reconcileEdges(rlog), options);
+}
+
+async function reconcileEdges(rlog?: RequestLogger): Promise<ReconcileResult> {
   const log = asStepLogger(rlog);
+  // Read BEFORE the routes below, so a row written while this reconcile runs
+  // can only make the recorded revision stale (one extra reconcile from the
+  // edge watch), never make a route the edge lacks look loaded.
+  const desiredRevision = await desiredEdgeRevision();
   // Plain docker: re-attach the edge to every project bridge network first: a
   // recreated Caddy container drops those dynamic attachments, which 502s every
   // deployed service until reconnected. No-op under swarm (shared overlay) and
@@ -137,12 +154,13 @@ export async function reconcile(rlog?: RequestLogger): Promise<ReconcileResult> 
   const records = await listEnabledProxyRoutes();
   log.info({ caddy: { step: "fetch-routes", count: records.length } });
 
-  const envProtected = await protectedEnvironmentRouteIds();
-  let routes = records.map((r) => toRouteInput(r, envProtected));
-  const [options, customCerts] = await Promise.all([
+  const envProtected = await protectionFloorRouteIds();
+  let routes = await withServiceVips(records.map((r) => toRouteInput(r, envProtected)));
+  const [options, { servable: customCerts, recovered: recoveredCerts }] = await Promise.all([
     loadCaddyOptions(),
     // Write (or heal) every servable uploaded cert's files for the edge
     // container; only certs actually on disk are eligible for `tls` emission.
+    // Certs whose files could not be written last time are retried too.
     materializeCustomCerts(rlog),
   ]);
   if (customCerts.length > 0) {
@@ -158,9 +176,12 @@ export async function reconcile(rlog?: RequestLogger): Promise<ReconcileResult> 
     adminBind: env.CADDY_ADMIN_BIND,
     ...options,
     adapt: (caddyfile) => adaptCaddyfile(caddyfile, env.CADDY_ADMIN_URL, rlog),
-    load: (caddyfile) => loadWithEdgeSelfHeal(caddyfile, rlog),
+    load: (caddyfile) => loadControlPlaneEdge(caddyfile, desiredRevision, rlog),
     rlog,
   });
+  // A cert whose files were written this time is live once the edge took the
+  // config carrying it.
+  if (!result.loadError) await markRecoveredCertsInstalled(recoveredCerts);
 
   // Then every OTHER node's edge, over SSH. Deliberately after the control
   // plane: it serves every unplaced route, so getting it right first means a
@@ -231,10 +252,10 @@ export interface ProjectCaddyfile {
  *  stamps, so the UI can detect drift. */
 export async function renderProjectCaddyfile(projectId: ProjectId): Promise<ProjectCaddyfile> {
   const records = await listProxyRoutesByProject(projectId);
-  const envProtected = await protectedEnvironmentRouteIds();
-  let routes = records
-    .filter((r) => r.enabled && !r.disabledByUser)
-    .map((r) => toRouteInput(r, envProtected));
+  const envProtected = await protectionFloorRouteIds();
+  let routes = await withServiceVips(
+    records.filter((r) => r.enabled && !r.disabledByUser).map((r) => toRouteInput(r, envProtected)),
+  );
   const [options, customCerts] = await Promise.all([
     loadCaddyOptions(),
     // DB-only read (no file writes). Shows the same `tls` lines reconcile
@@ -255,22 +276,45 @@ export async function renderProjectCaddyfile(projectId: ProjectId): Promise<Proj
  *  assembles it, for the admin-gated org Networking view. DB-only (no cert
  *  files are written); CrowdSec credentials are masked for display. */
 export async function renderInstalledCaddyfile(): Promise<ProjectCaddyfile> {
+  const { caddyfile, revision } = await renderDesiredCaddyfile({ dropUnsafeRoutes: false });
+  return { caddyfile: maskCaddySecrets(caddyfile), revision };
+}
+
+/**
+ * The revision of the edge config the database describes right now: the hash
+ * of the full install Caddyfile rendered from DB rows alone.
+ *
+ * A fingerprint of the INPUTS, not of what a reconcile ends up loading (which
+ * drops projects that fail validation and certs whose files could not be
+ * written): both the reconcile that records it and the edge watch that
+ * re-reads it compute it this one way, so an unchanged database always reads
+ * as in sync and a skipped project cannot make the watch reconcile forever.
+ *
+ * A stored route that fails route validation is left out of the fingerprint
+ * rather than failing it: the reconcile skips that route's project and serves
+ * the rest, and one bad row must not stop every reconcile (and the watch)
+ * before it loads anything.
+ */
+export async function desiredEdgeRevision(): Promise<string> {
+  return (await renderDesiredCaddyfile({ dropUnsafeRoutes: true })).revision;
+}
+
+async function renderDesiredCaddyfile(opts: {
+  dropUnsafeRoutes: boolean;
+}): Promise<ProjectCaddyfile> {
   const records = await listEnabledProxyRoutes();
-  const envProtected = await protectedEnvironmentRouteIds();
-  let routes = records.map((r) => toRouteInput(r, envProtected));
+  const envProtected = await protectionFloorRouteIds();
+  let routes = await withServiceVips(records.map((r) => toRouteInput(r, envProtected)));
+  if (opts.dropUnsafeRoutes) routes = routes.filter((r) => routeValidationError(r) === null);
   const [options, customCerts] = await Promise.all([loadCaddyOptions(), listServableCustomCerts()]);
   if (customCerts.length > 0) {
     const projectOrg = await mapProjectOrganizations([...new Set(records.map((r) => r.projectId))]);
     routes = applyCustomCertsToRoutes(routes, customCerts, projectOrg);
   }
-  if (options.controlPlane) {
-    routes.push(controlPlaneRoute(options.controlPlane));
-  }
-  const caddyfile = buildCaddyfile(routes, env.CADDY_ADMIN_BIND, {
-    ...options,
-  });
+  if (options.controlPlane) routes.push(controlPlaneRoute(options.controlPlane));
+  const caddyfile = buildCaddyfile(routes, env.CADDY_ADMIN_BIND, options);
   const revision = createHash("sha256").update(caddyfile).digest("hex").slice(0, 12);
-  return { caddyfile: maskCaddySecrets(caddyfile), revision };
+  return { caddyfile, revision };
 }
 
 export interface SaveRoutePolicyResult {

@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 
 import {
   assertAllowedEgressUrl,
+  EGRESS_USER_AGENT,
   EgressPolicyError,
   egressFetch,
   isForbiddenEgressAddress,
@@ -276,6 +277,37 @@ describe("egressFetch", () => {
     ).toThrow("timed out");
   });
 
+  test("a redirect without Location is a transport failure, not a policy denial", async () => {
+    // What the shut-down legacy FCM API answers (301, no Location): the
+    // delivery log used to read "blocked by outbound egress policy".
+    const resolveHost = mock(() => Promise.resolve([publicAddress]));
+    const request = mock().mockResolvedValue({ status: 301, headers: {}, body: Buffer.alloc(0) });
+    const thrower = await rejectionOf(
+      egressFetch("https://fcm.example/fcm/send", {}, { resolveHost, request }),
+    );
+    expect(thrower).toThrow(EgressPolicyError);
+    expect(thrower).toThrow(expect.objectContaining({ kind: "transport" }));
+  });
+
+  test("followRedirects: false hands the 3xx back as the answer", async () => {
+    const resolveHost = mock(() => Promise.resolve([publicAddress]));
+    const request = mock().mockResolvedValue({ status: 301, headers: {}, body: Buffer.alloc(0) });
+    const res = await egressFetch(
+      "https://fcm.example/fcm/send",
+      { method: "POST" },
+      { resolveHost, request, followRedirects: false },
+    );
+    expect(res.status).toBe(301);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  test("a denied destination is kind denied", async () => {
+    const thrower = await rejectionOf(
+      egressFetch("http://127.0.0.1:1/hook", {}, { allowHttp: true }),
+    );
+    expect(thrower).toThrow(expect.objectContaining({ kind: "denied" }));
+  });
+
   test("denies a plain-http target unless allowHttp is set", async () => {
     const resolveHost = mock(() => Promise.resolve([publicAddress]));
     expect(
@@ -361,6 +393,25 @@ describe("egressFetch over a real socket", () => {
       expect(res.status).toBe(201);
       expect(await res.text()).toBe("part-one;part-two");
       expect(seen).toEqual({ method: "POST", auth: "Bearer jwt", body: '{"n":1}' });
+    } finally {
+      await stop();
+    }
+  });
+
+  test("sends a User-Agent when the caller sets none (GitHub refuses a request without one)", async () => {
+    const seen: (string | undefined)[] = [];
+    const { url, stop } = await serve((req, res) => {
+      seen.push(req.headers["user-agent"]);
+      res.end("ok");
+    });
+    try {
+      await egressFetch(`${url}/a`, {}, { ...loopbackCarveOut, timeoutMs: 5000 });
+      await egressFetch(
+        `${url}/b`,
+        { headers: { "User-Agent": "otterdeploy-updater" } },
+        { ...loopbackCarveOut, timeoutMs: 5000 },
+      );
+      expect(seen).toEqual([EGRESS_USER_AGENT, "otterdeploy-updater"]);
     } finally {
       await stop();
     }

@@ -19,10 +19,15 @@
     // preview is the only caller of reads as an unused file, and the surfaces
     // still waiting to be migrated are exactly those.
     "apps/web/src/preview/main.tsx",
+    // The otterd control-plane process, started on its own until it is wired
+    // into the server at the otterd release.
+    "packages/api/src/otterd/main.ts",
     // One-shot operator/CI scripts, invoked by path from package.json scripts.
     "scripts/**/*.{ts,js,mjs}",
     "apps/*/scripts/**/*.{ts,js,mjs}",
     "packages/*/scripts/**/*.{ts,js,mjs}",
+    // Vitest loads global setup by its configured file path.
+    "packages/api/vitest.postgres.setup.ts",
     "test-infra/scripts/**/*.{ts,js,mjs}"
   ],
   // `brand/` is deliberately outside the bun workspaces (see brand/package.json:
@@ -53,6 +58,12 @@
   },
   "rules": {},
   "ignoreExports": [
+    // Shared PostgreSQL seed helpers: independent regression suites consume
+    // different subsets, and their companion suites exercise the full API.
+    {
+      "file": "packages/api/src/__tests__/postgres-seed.ts",
+      "exports": ["seedEnvironment", "seedDatabase", "seedService", "seedGitRepo"]
+    },
     // In-flight branch-head/deployment-sha work (commit 48340ad6): defined and
     // documented (see the `fetchPullRequestHead` doc in github-pulls.ts) but not
     // yet wired to a caller. Not dead code: don't let `fix` unexport it.

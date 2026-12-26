@@ -7,10 +7,14 @@ import type { ProjectId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { databaseResource, resource, serviceResource } from "@otterdeploy/db/schema/project";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+
+import type { EnvironmentScopeInput } from "./queries/environment-scope";
 
 import { isSecretSentinel, parseRefs } from "../../stack/manifest";
+import { serviceInternalHostname } from "../service/inputs";
 import { ManifestApplySkipError } from "./errors";
+import { inEnvironmentScope } from "./queries/environment-scope";
 
 export interface DatabaseRefView {
   host: string;
@@ -31,18 +35,38 @@ export interface ResolvedEnv {
   skipped: ManifestApplySkipError[];
 }
 
-export async function loadRefTable(projectId: ProjectId): Promise<RefTable> {
+/**
+ * The ref table for ONE environment: the one being applied. Every
+ * environment reuses the base names, so a project-wide table folded staging's
+ * `db` and production's into one name-keyed map, last row wins. Base rows only
+ * (a preview's DB branch shares the name too). Within main a stamped row is
+ * read after a legacy unstamped one, so it wins the name.
+ */
+export async function loadRefTable(
+  projectId: ProjectId,
+  scope: EnvironmentScopeInput,
+): Promise<RefTable> {
+  const inScope = and(
+    eq(resource.projectId, projectId),
+    isNull(resource.previewId),
+    inEnvironmentScope(scope),
+  );
+  const stampedLast = sql`${resource.environmentId} nulls first`;
   const [dbRows, svcRows] = await Promise.all([
     db
       .select({ resource, database: databaseResource })
       .from(resource)
       .innerJoin(databaseResource, eq(databaseResource.resourceId, resource.id))
-      .where(eq(resource.projectId, projectId)),
+      .where(inScope)
+      .orderBy(stampedLast)
+      .$withCache(false),
     db
       .select({ resource, service: serviceResource })
       .from(resource)
       .innerJoin(serviceResource, eq(serviceResource.resourceId, resource.id))
-      .where(eq(resource.projectId, projectId)),
+      .where(inScope)
+      .orderBy(stampedLast)
+      .$withCache(false),
   ]);
 
   const databases = new Map<string, DatabaseRefView>();
@@ -63,6 +87,25 @@ export async function loadRefTable(projectId: ProjectId): Promise<RefTable> {
   }
 
   return { databases, services };
+}
+
+/**
+ * The ref table plus the services this apply is about to CREATE.
+ *
+ * `${service:<name>.host}` resolves to the service's internal hostname, which
+ * is derived from its name alone ({@link serviceInternalHostname}), so it is
+ * known before the row exists. Without this, a ref to a service staged in the
+ * same apply was skipped as "service not found" (the table is read before the
+ * creates run) and only a second Apply landed it: fider, documenso, rallly and
+ * plausible all needed two. A service that already exists keeps
+ * its stored hostname.
+ */
+export function withStagedServices(refs: RefTable, staged: Iterable<string>): RefTable {
+  const services = new Map(refs.services);
+  for (const name of staged) {
+    if (!services.has(name)) services.set(name, { host: serviceInternalHostname(name) });
+  }
+  return { databases: refs.databases, services };
 }
 
 /**

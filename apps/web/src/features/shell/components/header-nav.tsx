@@ -8,7 +8,7 @@ import {
   useMatch,
   useNavigate,
   useRouteContext,
-  useSearch,
+  useParams,
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
@@ -24,6 +24,7 @@ import {
   type NavLists,
 } from "@/features/shell/components/header-nav-items";
 import { resolveDefaultEnvironment } from "@/features/shell/environment-default";
+import { useSwitchEnvironment } from "@/features/shell/use-switch-environment";
 import { authClient } from "@/lib/auth-client";
 import { invalidateAuth } from "@/lib/auth-queries";
 import {
@@ -35,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
+import { actInOrganization } from "@/shared/server/acting-organization";
 import { orpc, queryClient } from "@/shared/server/orpc";
 
 function Separator() {
@@ -76,7 +78,7 @@ export function HeaderNav() {
   const { organizations } = useRouteContext({ from: "/_app" });
   const { organization } = useLoaderData({ from: "/_app/$orgSlug" });
   const projectMatch = useMatch({
-    from: "/_app/$orgSlug/_shell/$projectSlug",
+    from: "/_app/$orgSlug/_shell/projects/$projectSlug",
     shouldThrow: false,
   });
   const project = projectMatch?.loaderData?.project;
@@ -104,20 +106,23 @@ export function HeaderNav() {
     [project?.id],
   );
 
-  // `strict: false`: this nav also renders on org-level routes, which have no
-  // `env` search param in their schema at all.
-  const search: { env?: string } = useSearch({ strict: false });
+  // `strict: false`: this nav also renders on org-level routes and project
+  // pages with no environment segment; those show the default.
+  const { envSlug } = useParams({ strict: false });
   // The project's own pointer decides which environment is main. Deriving it
   // from list position is what made a newly added environment look like the
   // main one; see environment-default.ts.
   const mainEnvironmentId = project?.environmentId ?? null;
   const defaultEnv = resolveDefaultEnvironment(environments, mainEnvironmentId);
-  const currentEnvSlug = search.env ?? defaultEnv?.slug;
+  const currentEnvSlug = envSlug ?? defaultEnv?.slug;
   const currentEnv = environments.find((e) => e.slug === currentEnvSlug) ?? defaultEnv;
 
   const selectOrg = async (org: { id: string; slug: string }) => {
     if (org.id === organization.id) return;
-    await authClient.organization.setActive({ organizationId: org.id });
+    const switched = await authClient.organization.setActive({ organizationId: org.id });
+    // This tab now acts in the new organization: the refetches below must say
+    // so, or the server refuses them as calls from the previous one.
+    if (!switched.error) actInOrganization(org.id);
     await Promise.all([
       // The session payload carries activeOrganizationId, and the gate now
       // serves it from a 5min-stale cache, so switching org MUST drop it, or
@@ -129,12 +134,8 @@ export function HeaderNav() {
     void navigate({ to: "/$orgSlug", params: { orgSlug: org.slug } });
   };
 
-  // `to: "."` = stay on the current route, only the search changes.
-  const selectEnv = (slug: string) =>
-    void navigate({
-      to: ".",
-      search: (prev) => ({ ...prev, env: slug }),
-    });
+  // The environment is a path segment: same page, other environment.
+  const selectEnv = useSwitchEnvironment();
 
   const lists = {
     orgs: organizations,

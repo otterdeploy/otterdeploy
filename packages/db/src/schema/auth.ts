@@ -150,6 +150,12 @@ export const twoFactor = pgTable(
     // not exist in the \"twoFactor\" Drizzle schema". Default true matches the
     // plugin's own schema (pre-existing rows are treated as verified).
     verified: boolean("verified").default(true),
+    // Account-level lockout budget (better-auth ≥1.6.25): consecutive failed
+    // verifications, and when the account unlocks once the budget is spent.
+    // Nullable on purpose: rows written before these columns existed read as
+    // zero failures / not locked.
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until"),
   },
   (table) => [index("two_factor_userId_idx").on(table.userId)],
 );
@@ -274,6 +280,13 @@ export const invitation = pgTable(
     // `createdAt` on create). Missing it made every invite 500 with "The field
     // createdAt does not exist in the invitation Drizzle schema".
     createdAt: timestamp("created_at").defaultNow().notNull(),
+    // Outcome of the latest invitation email: "sent" or "failed", NULL for
+    // invitations created before this was recorded. Written by the auth
+    // package's sendInvitationEmail, read by the members page so a failed
+    // email is not indistinguishable from a delivered one.
+    emailStatus: text("email_status"),
+    // The provider's reason when emailStatus is "failed".
+    emailError: text("email_error"),
   },
   (table) => [index("invitation_organizationId_idx").on(table.organizationId)],
 );

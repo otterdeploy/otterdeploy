@@ -23,6 +23,7 @@ import {
   ServerNotFoundError,
 } from "./errors";
 import { enqueueProvision } from "./provision-runner";
+import { readPublicIp } from "./public-ip";
 import {
   bootstrapLocalhostIfMissing,
   createServerRecord,
@@ -33,12 +34,23 @@ import {
   patchServerProvision,
   type ServerRecord,
 } from "./queries";
+import { type ServerAddress, serverAddress } from "./server-address";
 
-export async function listServers(input: OrgRef): Promise<ServerRecord[]> {
+export async function listServers(
+  input: OrgRef,
+  opts: { revealInstallAddress: boolean },
+): Promise<Array<ServerRecord & ServerAddress>> {
   // Guarantee at least the bootstrap localhost row exists for every org.
   // No-op once the row is present (ON CONFLICT DO NOTHING).
   await bootstrapLocalhostIfMissing(input.organizationId);
-  return listServersByOrg(input.organizationId);
+  const [rows, publicIp] = await Promise.all([
+    listServersByOrg(input.organizationId),
+    readPublicIp(),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    ...serverAddress(row, publicIp, { reveal: opts.revealInstallAddress }),
+  }));
 }
 
 export async function getServer(

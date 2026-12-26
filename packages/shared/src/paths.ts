@@ -121,6 +121,12 @@ export const envDir = (
 export const resourceDir = (ref: ResourceRef): string =>
   `${envDir(ref.organizationId, ref.projectId, ref.environmentId)}/resources/${ref.resourceId}`;
 
+/** A git compose stack's copy of its repo's bind-mount sources (./init.sh,
+ *  ./config/), made by the build so the binds outlive the build's checkout.
+ *  Beside, never inside, the file tree an inline stack writes at the resource
+ *  root. The build helper mounts exactly this dir. */
+export const composeRepoBindDir = (ref: ResourceRef): string => `${resourceDir(ref)}/repo`;
+
 /** Managed DB data volume for a resource: the canonical, rename-safe placement
  *  keyed by the stable `resourceId` (NOT the Docker volume name). A branch is a
  *  new resource → its own dir automatically. On a ZFS host this is a managed
@@ -161,3 +167,8 @@ export const sourceTarballPath = (projectId: ProjectId, deploymentId: Deployment
 
 /** BuildKit layer cache (per-image OCI caches + buildx state). */
 export const buildxCacheDir = (): string => `${DATA_ROOT}/cache/buildx`;
+
+/** Last known state of the isolated build sandbox (od-48w), written by the
+ *  builder after each provisioning check and read by the server's System
+ *  health card, so a sandbox that cannot start is visible outside a build log. */
+export const buildSandboxStatusPath = (): string => `${DATA_ROOT}/platform/build-sandbox.json`;

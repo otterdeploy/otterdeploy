@@ -20,6 +20,7 @@ import {
   project,
   resource,
 } from "@otterdeploy/db/schema";
+import { Temporal } from "@otterdeploy/shared/temporal";
 import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
 
 import { listStackDatabaseResources } from "./stack";
@@ -110,22 +111,46 @@ export async function getScheduleRunTarget(input: {
   return row ?? null;
 }
 
-export async function updateScheduleAfterRun(
+/** Arm (or re-arm) a schedule: its next fire time only. Arming is not a run,
+ *  so the last-run fields keep reporting the last pass that actually ran:
+ *  stamping `queued` here read as a pending run when nothing was queued, over
+ *  a manual run that had already succeeded. */
+export async function setScheduleNextRun(
   scheduleId: BackupScheduleId,
-  fields: {
-    lastRunAt: Date;
-    lastRunStatus: "queued" | "running" | "succeeded" | "failed";
-    nextRunAt: Date | null;
-  },
+  nextRunAt: Date | null,
 ): Promise<void> {
-  await db
+  await db.update(backupSchedule).set({ nextRunAt }).where(eq(backupSchedule.id, scheduleId));
+}
+
+/**
+ * Record a pass's outcome (a scheduled tick, or a manual "run now" of the
+ * schedule). Guarded on the pass start: a pass that finishes after a NEWER
+ * one has reported never overwrites it, so two overlapping passes settle on
+ * the latest one's outcome. Returns whether this pass's outcome was written.
+ */
+export async function recordSchedulePass(
+  scheduleId: BackupScheduleId,
+  pass: { startedAt: Temporal.Instant; status: "succeeded" | "failed" },
+): Promise<boolean> {
+  // A Date only at the drizzle timestamp seam.
+  const startedAt = new Date(pass.startedAt.epochMilliseconds);
+  const rows = await db
     .update(backupSchedule)
-    .set(
+    .set({
+      lastRunAt: startedAt,
+      lastRunStatus: pass.status,
       // A successful pass ends any overdue episode, so the next lapse notifies
       // again instead of being swallowed by a stale marker.
-      fields.lastRunStatus === "succeeded" ? { ...fields, overdueNotifiedAt: null } : fields,
+      ...(pass.status === "succeeded" ? { overdueNotifiedAt: null } : {}),
+    })
+    .where(
+      and(
+        eq(backupSchedule.id, scheduleId),
+        or(isNull(backupSchedule.lastRunAt), lte(backupSchedule.lastRunAt, startedAt)),
+      ),
     )
-    .where(eq(backupSchedule.id, scheduleId));
+    .returning({ id: backupSchedule.id });
+  return rows.length > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -195,6 +220,10 @@ export interface ScheduleSourceResolution {
   /** Source refs that no longer match any live database. The schedule was
    *  orphaned (its DB/volume/stack service was deleted out from under it). */
   missing: string[];
+  /** What to call each source ref, in `sources` order: the resource's name
+   *  for an id ref, the ref itself for a name ref or one that no longer
+   *  resolves. A schedule stores ids, and an id is not something to read. */
+  labels: string[];
 }
 
 /** Pure matcher (no DB): partition `sources` against a set of candidate
@@ -205,20 +234,26 @@ export function partitionSources(
   sources: string[],
   candidates: Array<{ id: ResourceId; name: string; kind: "database" | "stack" }>,
 ): ScheduleSourceResolution {
-  if (sources.length === 0) return { resolved: [], missing: [] };
+  if (sources.length === 0) return { resolved: [], missing: [], labels: [] };
   const wanted = new Set(sources);
   const resolved: ResolvedSource[] = [];
   const matchedRefs = new Set<string>();
+  const nameById = new Map<string, string>();
   for (const c of candidates) {
     if (wanted.has(c.id)) {
       resolved.push({ id: c.id, kind: c.kind });
       matchedRefs.add(c.id);
+      nameById.set(c.id, c.name);
     } else if (wanted.has(c.name)) {
       resolved.push({ id: c.id, kind: c.kind });
       matchedRefs.add(c.name);
     }
   }
-  return { resolved, missing: sources.filter((s) => !matchedRefs.has(s)) };
+  return {
+    resolved,
+    missing: sources.filter((s) => !matchedRefs.has(s)),
+    labels: sources.map((s) => nameById.get(s) ?? s),
+  };
 }
 
 /** Match a schedule's source refs against the org's live databases. Both
@@ -228,7 +263,7 @@ export async function classifyScheduleSources(
   organizationId: OrganizationId,
   sources: string[],
 ): Promise<ScheduleSourceResolution> {
-  if (sources.length === 0) return { resolved: [], missing: [] };
+  if (sources.length === 0) return { resolved: [], missing: [], labels: [] };
   const [dbRows, stackRows] = await Promise.all([
     db
       .select({ id: resource.id, name: resource.name })

@@ -15,16 +15,18 @@ import type {
   ComposeCreateFailure,
   ComposeCreateInput,
   ComposeCreateOutput,
+  ComposeCreateTarget,
   ComposeProject,
   ExposedSeed,
 } from "./create";
+import type { StackVariableSeed } from "./stack-env";
 
 import { parseCompose, summarizeCompose } from "../../stack/compose";
 import { isUniqueViolation } from "../project/views";
 import { enqueueInlineComposeBuild } from "./build-trigger";
 import { deployCompose } from "./deploy";
 import { createComposeRecord } from "./queries";
-import { pickComposeFile, stackNameFor } from "./util";
+import { pickComposeFile, SECRETISH, stackNameFor } from "./util";
 
 const invalid = (message: string): ComposeCreateFailure => ({ reason: "invalid", message });
 
@@ -62,10 +64,24 @@ function resolveInlineInput(
   return Result.ok({ files, composeContent, composePath, parsed: parsed.value, services, name });
 }
 
+/**
+ * The wizard's filled-in `${VAR}` values, as seeds for the new stack's OWN
+ * variables. Never the project bag: a same-named project variable
+ * belongs to the project and to every other stack reading it.
+ */
+export function composeCreateVariables(input: ComposeCreateInput): StackVariableSeed[] {
+  return input.variables.map((v) => ({
+    key: v.key,
+    value: v.value,
+    isSecret: v.secret ?? SECRETISH.test(v.key),
+  }));
+}
+
 /** Inline source: parse + persist, then deploy (or enqueue a build). */
 export async function createInlineCompose(
   input: ComposeCreateInput,
   project: ComposeProject,
+  target: ComposeCreateTarget,
   exposed: ExposedSeed[],
   placementServerId: ServerId | null,
   log: RequestLogger,
@@ -73,17 +89,14 @@ export async function createInlineCompose(
   const resolved = resolveInlineInput(input);
   if (resolved.isErr()) return Result.err(resolved.error);
   const { files, composeContent, composePath, parsed, services, name } = resolved.value;
-  const stackName = stackNameFor(project.slug, name);
+  const stackName = stackNameFor(project.slug, `${name}${target.stackSuffix}`);
 
   const created = await Result.tryPromise({
     try: () =>
       createComposeRecord({
         projectId: input.projectId,
-        // Stamp the environment like every other create path. Unstamped rows
-        // are only visible because MAIN additionally owns NULL (a legacy
-        // allowance in inEnvironmentScope): a non-main environment would
-        // never see this stack.
-        environmentId: project.environmentId,
+        // The environment the caller asked for; see create.ts.
+        environmentId: target.environmentId,
         name,
         source: "inline",
         composeContent,
@@ -93,6 +106,7 @@ export async function createInlineCompose(
         services,
         exposed,
         placementServerId,
+        variables: composeCreateVariables(input),
       }),
     catch: (e) => (e instanceof Error ? e : new Error(String(e))),
   });

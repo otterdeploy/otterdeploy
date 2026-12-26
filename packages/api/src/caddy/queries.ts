@@ -3,7 +3,7 @@ import type { RoutePolicy } from "@otterdeploy/shared/route-policy";
 import type { InferSelectModel } from "drizzle-orm";
 
 import { db } from "@otterdeploy/db";
-import { environment, resource } from "@otterdeploy/db/schema/project";
+import { resource } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { DEFAULT_ROUTE_POLICY, routePolicySchema } from "@otterdeploy/shared/route-policy";
 import { and, asc, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
@@ -49,29 +49,6 @@ export async function listEnabledRoutePlacements(): Promise<
     ...r,
     placementServerId: r.placementServerId ?? null,
   }));
-}
-
-/**
- * Route ids whose owning ENVIRONMENT is private.
- *
- * The floor is declared on the environment, but the edge renders ROUTES, so it
- * has to be resolved into route identity before the Caddyfile is built. Two
- * hops get there: a route names a resource, a resource names an environment.
- *
- * An INNER join, deliberately the opposite choice from listEnabledRoutePlacements
- * above. There a missing resource meant a route silently vanishing from the
- * config, which is a bug. Here a route with no resource - the synthesized
- * control-plane route, a compose member mid-reconcile - belongs to no
- * environment and so inherits no floor. Dropping it is the answer, not a hole.
- */
-export async function protectedEnvironmentRouteIds(): Promise<Set<ProxyRouteId>> {
-  const rows = await db
-    .select({ routeId: proxyRoute.id })
-    .from(proxyRoute)
-    .innerJoin(resource, eq(proxyRoute.resourceId, resource.id))
-    .innerJoin(environment, eq(resource.environmentId, environment.id))
-    .where(eq(environment.protected, true));
-  return new Set(rows.map((r) => r.routeId));
 }
 
 export async function listProxyRoutesByProject(projectId: ProjectId): Promise<ProxyRouteRecord[]> {
@@ -131,7 +108,8 @@ export async function getProxyRouteById(id: ProxyRouteId): Promise<ProxyRouteRec
   return record;
 }
 
-export async function insertProxyRoute(input: {
+/** A route to insert; see insertProxyRoute. */
+export interface ProxyRouteInsert {
   projectId: ProjectId;
   resourceId?: ResourceId;
   /** Present only on preview-scoped routes; see the schema comment. */
@@ -152,13 +130,28 @@ export async function insertProxyRoute(input: {
    *  DNS verification flips them on. */
   enabled?: boolean;
   source?: "generated" | "custom";
+  /** Set by primary-route.ts only, which decides it under the resource lock. */
   isPrimary?: boolean;
   dnsState?: "pointed" | "proxied" | "unpointed" | "unknown";
   dnsCheckedAt?: Date | null;
   domainVerifyToken?: string | null;
   domainVerifiedAt?: Date | null;
-}): Promise<ProxyRouteRecord> {
-  const [record] = await db
+  /** Set by primary-route.ts only: a host added to a protected service
+   *  inherits the service's protection and PIN. */
+  protected?: boolean;
+  accessPinHash?: string | null;
+}
+
+/** A transaction handle (primary-route.ts writes routes inside its own). */
+export type RouteTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Write one route row, defaults filled in, inside `tx`; insertProxyRoute
+ *  announces it once the transaction has committed. */
+export async function writeProxyRoute(
+  tx: RouteTx,
+  input: ProxyRouteInsert,
+): Promise<ProxyRouteRecord | undefined> {
+  const [record] = await tx
     .insert(proxyRoute)
     .values({
       projectId: input.projectId,
@@ -178,8 +171,25 @@ export async function insertProxyRoute(input: {
       dnsCheckedAt: input.dnsCheckedAt ?? null,
       domainVerifyToken: input.domainVerifyToken ?? null,
       domainVerifiedAt: input.domainVerifiedAt ?? null,
+      protected: input.protected ?? false,
+      accessPinHash: input.accessPinHash ?? null,
     })
     .returning();
+  return record;
+}
+
+/**
+ * Insert a route and announce it once committed. `write` is how the row is
+ * written inside the transaction: by default as given (preview and database
+ * routes, never primary); primary-route.ts passes one that first takes the
+ * resource lock and decides the primary flag.
+ */
+export async function insertProxyRoute(
+  input: Omit<ProxyRouteInsert, "isPrimary">,
+  write: (tx: RouteTx) => Promise<ProxyRouteRecord | undefined> = (tx) =>
+    writeProxyRoute(tx, input),
+): Promise<ProxyRouteRecord> {
+  const record = await db.transaction(write);
 
   if (!record) {
     throw createError({
@@ -276,24 +286,6 @@ function publishRemovedRows(
   for (const row of rows) {
     publishRouteRemoved(row.projectId, row.id, row.resourceId);
   }
-}
-
-/** Clear the primary flag on every route of a resource. Used before
- *  promoting a new primary so the (resourceId, isPrimary=true) invariant
- *  stays at most one. */
-export async function clearPrimaryForResource(resourceId: ResourceId): Promise<void> {
-  const rows = await db
-    .update(proxyRoute)
-    .set({ isPrimary: false, updatedAt: new Date() })
-    .where(
-      and(
-        eq(proxyRoute.resourceId, resourceId),
-        eq(proxyRoute.isPrimary, true),
-        isNull(proxyRoute.previewId),
-      ),
-    )
-    .returning();
-  for (const row of rows) publishRouteUpserted("updated", row);
 }
 
 /** Flip the live state of every route on a resource. expose enables them;

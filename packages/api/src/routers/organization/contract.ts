@@ -14,7 +14,9 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
 
+import { projectRefs } from "../../authz/project-refs";
 import { organizationIdField } from "../project/contract/shared";
+import { baseDomainContract } from "./base-domain-contract";
 import {
   runtimeSettingsDraftSchema,
   signInMethodsDraftSchema,
@@ -93,6 +95,13 @@ const autoConfigureDomainOutput = z.object({
    *  knows exactly which records are now under otterdeploy management. */
   txtRecordId: z.string().nullable(),
   aRecordId: z.string().nullable(),
+  /** The `*.<base>` record every service hostname resolves through. */
+  wildcardRecordId: z.string().nullable(),
+  /** What happened to each address record. `elsewhere`: the name already
+   *  had a record pointing somewhere else, which one-click never overwrites
+   *  (its id is then null). */
+  apex: z.enum(["created", "present", "elsewhere"]),
+  wildcard: z.enum(["created", "present", "elsewhere"]),
   /** Outcome of the verify step that runs after DNS is in place. Lets
    *  the UI show "Verified" or "DNS created, still propagating" without
    *  a separate roundtrip. */
@@ -302,7 +311,16 @@ const setSocialProviderInput = z.object({
   organizationId: organizationIdField,
   id: socialProviderIdEnum,
   enabled: z.boolean(),
-  clientId: z.string().trim().max(255).nullable(),
+  // A blank client id means "none stored": stored as '' it
+  // would outrank the env-configured id (`?? env`) and then fail the
+  // credential check, so the provider silently left sign-in while the row
+  // still read enabled.
+  clientId: z
+    .string()
+    .trim()
+    .max(255)
+    .nullable()
+    .transform((value) => value || null),
   clientSecret: z.string().min(1).nullable().optional(),
   issuer: z.url().nullable().optional(),
 });
@@ -373,22 +391,42 @@ const invitationViewSchema = z.object({
   expiresAt: z.string().nullable(),
 });
 
+/**
+ * A member / invitation reference handed to better-auth, which looks it up in
+ * Postgres. A NUL byte cannot be stored there, so the lookup FAILS rather than
+ * finding nothing, and the failed query's SQL text used to come back as the
+ * NOT_FOUND message. No real id or email holds a control character: refused
+ * here as invalid input instead.
+ */
+const authRowRef = z
+  .string()
+  .min(1)
+  .max(320)
+  .refine((value) => !/\p{Cc}/u.test(value), { message: "must not contain control characters" });
+
 const removeMemberInput = z.object({
   organizationId: organizationIdField,
   // better-auth accepts a member id or the member's email.
-  memberIdOrEmail: z.string().min(1),
+  memberIdOrEmail: authRowRef,
 });
 
 const updateMemberRoleInput = z.object({
   organizationId: organizationIdField,
-  memberId: z.string().min(1),
+  memberId: authRowRef,
   role: z.enum(["admin", "member"]),
 });
 
 const cancelInvitationInput = z.object({
   organizationId: organizationIdField,
-  invitationId: z.string().min(1),
+  invitationId: authRowRef,
 });
+
+/** Cloudflare could not be reached at all (DNS, TLS, timeout): not a verdict
+ *  on the token, which INVALID_INPUT would wrongly suggest. */
+const cloudflareUnreachableError = {
+  status: 502,
+  message: "Could not reach Cloudflare" as const,
+};
 
 export const organizationContract = {
   settings: oc
@@ -421,6 +459,7 @@ export const organizationContract = {
   cloudflareListZones: oc
     .errors({
       INVALID_INPUT: { status: 400, message: "Invalid Cloudflare token" as const },
+      CLOUDFLARE_UNREACHABLE: cloudflareUnreachableError,
     })
     .meta({
       path: `${basePath}/cloudflare/zones`,
@@ -431,6 +470,7 @@ export const organizationContract = {
     .output(z.array(cloudflareZoneSchema)),
 
   setCloudflareConfig: oc
+    .errors({ CLOUDFLARE_UNREACHABLE: cloudflareUnreachableError })
     .meta({
       path: `${basePath}/{organizationId}/settings/cloudflare`,
       tag,
@@ -445,6 +485,7 @@ export const organizationContract = {
         status: 400,
         message: "Cloudflare token / zone / base domain not configured" as const,
       },
+      CLOUDFLARE_UNREACHABLE: cloudflareUnreachableError,
     })
     .meta({
       path: `${basePath}/{organizationId}/settings/base-domain/auto-configure`,
@@ -453,6 +494,9 @@ export const organizationContract = {
     })
     .input(autoConfigureDomainInput)
     .output(autoConfigureDomainOutput),
+
+  // Base-domain DNS check, change impact, Cloudflare zone: ./base-domain-contract
+  ...baseDomainContract,
 
   // ── Control-plane domain ───────────────────────────────────────────
   controlPlaneDomain: oc
@@ -554,6 +598,7 @@ export const organizationContract = {
     .output(z.array(socialProviderSchema)),
 
   setSocialProvider: oc
+    .meta(projectRefs({ id: "none" }))
     .meta({ path: `${basePath}/{organizationId}/instance/social-providers`, tag, method: "PATCH" })
     .input(setSocialProviderInput)
     .output(z.array(socialProviderSchema)),

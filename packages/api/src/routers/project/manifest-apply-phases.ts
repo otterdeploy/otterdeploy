@@ -5,7 +5,13 @@
  * orchestrator sums. Execution order is owned by applyManifest in
  * ./manifest-apply.
  */
-import type { EnvironmentId, OrganizationId, ProjectId, ResourceId } from "@otterdeploy/shared/id";
+import type {
+  DeploymentId,
+  EnvironmentId,
+  OrganizationId,
+  ProjectId,
+  ResourceId,
+} from "@otterdeploy/shared/id";
 import type { RequestLogger } from "evlog";
 
 import { Result } from "better-result";
@@ -40,6 +46,13 @@ export interface ApplyContext {
   organizationId: OrgId;
   manifest: Manifest;
   current: CurrentState;
+  /** Upload-sourced services whose new source the caller sends right after
+   *  this apply (`otterdeploy deploy`). Their updates ride that upload's build
+   *  instead of rolling the running image first. */
+  sourceUploads: ReadonlySet<string>;
+  /** The signed-in user who asked for this apply, recorded on the builds it
+   *  starts as who triggered them. Null for an API key or no session. */
+  actorUserId: string | null;
   log: RequestLogger;
 }
 
@@ -48,10 +61,17 @@ export interface GitBuild {
   name: string;
 }
 
+/** An image-service rollout a phase started (off the request). */
+export interface StartedRollout {
+  name: string;
+  resourceId: ResourceId;
+  deploymentId: DeploymentId;
+}
+
 export interface PhaseContribution {
   applied: number;
   skipped: ManifestApplySkipError[];
-  gitBuilds: GitBuild[];
+  rollouts?: StartedRollout[];
 }
 
 // Fold a batch of per-resource Results into a contribution: ok → applied++,
@@ -66,7 +86,7 @@ function tallyResults(
     if (r.isOk()) applied += 1;
     else skipped.push(r.error);
   }
-  return { applied, skipped, gitBuilds: [] };
+  return { applied, skipped };
 }
 
 export async function runDatabaseCreates(
@@ -113,6 +133,7 @@ export async function runComposeCreates(
       if (placement.isErr()) return Result.err(placement.error);
       return createComposeFromManifest({
         projectId: ctx.projectId,
+        environmentId: ctx.environmentId,
         organizationId: ctx.organizationId,
         name: change.name,
         spec,
@@ -180,7 +201,7 @@ export async function runServiceDeletes(
         }),
       );
   }
-  return { applied, skipped, gitBuilds: [] };
+  return { applied, skipped };
 }
 
 // ── 7. Database deletes ────────────────────────────────────────────────
@@ -216,10 +237,14 @@ export async function runDatabaseDeletes(
         }),
       );
   }
-  return { applied, skipped, gitBuilds: [] };
+  return { applied, skipped };
 }
 
-// ── Enqueue builds for git-sourced service creates/updates ─────────────
+// ── Enqueue builds for git-sourced services ─────────────────────────────
+// Called by the service phases the moment a create/update lands (never
+// deferred to the end of the apply, where anything that aborted the apply in
+// between stranded a created service with no build), and once more at the end
+// for a service whose first build never started (see unbuiltGitServices).
 export async function runGitBuilds(
   ctx: ApplyContext,
   gitBuilds: GitBuild[],
@@ -231,6 +256,10 @@ export async function runGitBuilds(
         projectId: ctx.projectId,
         organizationId: ctx.organizationId,
         resourceId: b.resourceId,
+        // Apply only ever builds a service that has not built yet: one it just
+        // created, or one still on its placeholder image.
+        reason: "create",
+        triggeredByUserId: ctx.actorUserId,
         log: ctx.log,
       }),
     })),

@@ -20,6 +20,7 @@ import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
 import { BuildStepError } from "./errors";
 import { railpackBuild } from "./railpack";
+import { NO_SERVICE_BUILD_ENV } from "./railpack-env";
 import { type RegistryCredentialSource, resolvePushCredentials } from "./registry-credential";
 
 /** Build one compose `build:` service to its own image and push it when the
@@ -27,6 +28,8 @@ import { type RegistryCredentialSource, resolvePushCredentials } from "./registr
 export function buildComposeService(args: {
   serviceName: string;
   build: ParsedBuild;
+  organizationId: string;
+  projectId: string;
   imageRepository: string;
   registry: RegistryCredentialSource | null;
   workDir: string;
@@ -39,7 +42,16 @@ export function buildComposeService(args: {
       args;
     const subdir = build.context.replace(/^\.\//, "").replace(/\/$/, "");
     const repoBase = `${imageRepository}-${serviceName}`.toLowerCase();
-    const cachePath = cacheBuilder ? cachePathFor(repoBase) : null;
+    // Cache namespaced by org/project (od-48w): no stack's service cache can
+    // ever collide with another tenant's; `repoBase` keeps per-service dirs
+    // distinct within this project.
+    const cachePath = cacheBuilder
+      ? cachePathFor({
+          organizationId: args.organizationId,
+          projectId: args.projectId,
+          imageRepository: repoBase,
+        })
+      : null;
 
     const image = yield* await Result.tryPromise({
       try: () => {
@@ -52,8 +64,10 @@ export function buildComposeService(args: {
         for (const w of resolution.warnings) sink.system(w);
         if (resolution.kind === "dockerfile") {
           // Fail fast on unsupported instructions before docker runs.
-          assertDockerfileValid(readFileSync(resolution.dockerfilePath, "utf8"), (m) =>
-            sink.system(m),
+          assertDockerfileValid(
+            readFileSync(resolution.dockerfilePath, "utf8"),
+            (m) => sink.system(m),
+            "compose",
           );
           return dockerfileBuild({
             workDir,
@@ -76,6 +90,9 @@ export function buildComposeService(args: {
           config: null,
           builderName: cacheBuilder,
           cachePath,
+          // A compose service's env lives in the compose file, not in service
+          // variables; this path forwards none, as before.
+          serviceEnv: NO_SERVICE_BUILD_ENV,
           sink,
         });
       },

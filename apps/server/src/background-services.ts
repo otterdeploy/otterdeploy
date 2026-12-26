@@ -5,6 +5,8 @@
  * startup output is unchanged. Returns a single stop handle for shutdown.
  */
 import { startBackupScheduler } from "@otterdeploy/api/backups";
+import { desiredEdgeRevision, startEdgeWatch } from "@otterdeploy/api/caddy";
+import { claimEdgeOwnership, requestEdgeSync } from "@otterdeploy/api/caddy/edge-sync";
 import { startEphemeralDbSweeper } from "@otterdeploy/api/ephemeral-db";
 import { startPreviewReaper } from "@otterdeploy/api/git/preview-reaper";
 import { startDataFolderSweep } from "@otterdeploy/api/lib/data-folder-sweep";
@@ -15,14 +17,18 @@ import { startFirewallRecorder } from "@otterdeploy/api/routers/firewall/recorde
 import { startBlocklistScheduler } from "@otterdeploy/api/routers/firewall/scheduler";
 import { startDeployCrashWatcher } from "@otterdeploy/api/routers/project/deploy-crash-watcher";
 import { startNodeEnrollmentReaper } from "@otterdeploy/api/routers/server/enrollment";
+import { startProvisionReaper } from "@otterdeploy/api/routers/server/provision-status";
 import { startCertRecheckSweep } from "@otterdeploy/api/routers/service/cert-recheck-sweep";
+import { startCertStateProbe } from "@otterdeploy/api/routers/service/cert-state-probe";
 import {
   startHealthAgentReconciler,
   startHostHealthMonitor,
   startLocalHealthSampler,
   startOrphanResourceGc,
+  startServiceDownWatch,
 } from "@otterdeploy/api/system-health";
 import { reconcileInterruptedDeployments } from "@otterdeploy/jobs/reconcile";
+import { Result } from "better-result";
 import { log } from "evlog";
 
 /** Periodic deploy reconcile. The builder runs the same pass at ITS boot, but
@@ -84,6 +90,12 @@ export function startBackgroundServices(): () => void {
   // before its joining node can report completion.
   start("node-enrollment-reaper", startNodeEnrollmentReaper);
 
+  // Stalled-provision reaper: `server.provision` runs once, so a worker that
+  // dies mid-job would leave its server in provisioning/joining forever (and
+  // retry only accepts `failed`). Fails rows with no progress past the stall
+  // window so the operator can retry them.
+  start("provision-reaper", startProvisionReaper);
+
   // Managed blocklists: re-import enabled public/custom lists into CrowdSec on
   // their interval so the imported decisions refresh before they expire.
   start("blocklist-scheduler", startBlocklistScheduler);
@@ -93,6 +105,36 @@ export function startBackgroundServices(): () => void {
   // served a self-signed cert until an operator noticed and pressed Recheck.
   // Upgrade-only; the downgrade guard owns the other direction.
   start("cert-recheck-sweep", startCertRecheckSweep);
+
+  // Certificate state probe: settles each ACME route's cert_state from the
+  // certificate the edge actually serves, so a route whose issuance event was
+  // never seen (cert obtained before an upgrade, sink down) still shows its
+  // valid cert instead of "unknown" until the next renewal.
+  start("cert-state-probe", startCertStateProbe);
+
+  // Edge config watch: when the control-plane Caddy stops running the config
+  // last loaded into it (it restarted from the stub Caddyfile, or its config
+  // was replaced), reconcile so routes come back without a server restart.
+  // Also when the database holds routes this process never loaded: the build
+  // worker writes a git stack's routes but cannot reach the edge.
+  // Its reconciles ride the same queue as the route writers', so the two
+  // never load Caddy at once, and a reload it retries records its failure on
+  // the routes it carried.
+  claimEdgeOwnership();
+  start("edge-watch", () =>
+    startEdgeWatch(
+      // A reconcile that threw counts as a failed load: the watch backs off.
+      () =>
+        requestEdgeSync().then((outcome) =>
+          outcome.isOk() ? outcome.value : { loadError: outcome.error.message },
+        ),
+      () =>
+        Result.tryPromise({
+          try: desiredEdgeRevision,
+          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+        }),
+    ),
+  );
 
   // Firewall decision recorder: CrowdSec deletes a decision the moment its TTL
   // elapses, so without this an expired ban leaves no trace anywhere in the
@@ -129,6 +171,12 @@ export function startBackgroundServices(): () => void {
   // lines ("restarting, attempt 2 of 5" / "gave up after 5 attempts"),
   // instant resource-changed pushes, and deploy.crashed notifications.
   start("deploy-crash-watcher", startDeployCrashWatcher);
+
+  // Service down watch. The crash watcher above only hears about deaths it is
+  // AWAKE for, and the health detector only speaks about containers that
+  // exist. This is the periodic desired-vs-actual pass that catches what both
+  // miss: a resource whose deployment says `running` with nothing running.
+  start("service-down-watch", startServiceDownWatch);
 
   // Edge-threat scan: flags client IPs hammering an org's domains with
   // scanner-style probes (/.env, /actuator, *.php, ?cmd=…) and emits

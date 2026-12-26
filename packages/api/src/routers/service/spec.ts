@@ -18,12 +18,39 @@ import {
   type ScopeLike,
   networkScopeSuffix,
 } from "../../lib/environment/scoping";
+import { isGrantableHostBind, withoutUngrantedHostBinds } from "../../lib/host-binds";
+import { ensurePreviewDatabaseAccess } from "../../runtime/preview-network-access";
+import { resolveComposeKeyAlias } from "../../stack/compose";
 import { materializeServiceMounts, type SpecMount, type SwarmServiceSpec } from "../../swarm";
 import { resolveRegistryAuth } from "../../swarm/registry-auth";
 import { resolvePlacementForProject } from "../../swarm/resolve-placement";
+import { loadStackHostBindGrants } from "../compose/queries";
 import { getLatestDeploymentForResource } from "../project/deployments";
 import { type ServiceRecord } from "./queries";
+import { containerCommand } from "./start-command";
 import { sanitizeSlug } from "./views";
+
+/** `record.mounts` minus any listed host bind its stack is not granted. The
+ *  grant lookup only runs when such a bind is present, which is almost never. */
+async function grantedMounts(record: ServiceRecord): Promise<ServiceRecord["mounts"]> {
+  if (!record.mounts.some((m) => m.type === "bind" && m.source && isGrantableHostBind(m.source))) {
+    return record.mounts;
+  }
+  const grants = await loadStackHostBindGrants(record.service.stackId);
+  return withoutUngrantedHostBinds(record.mounts, grants);
+}
+
+const SHA256_DIGEST = /^sha256:[0-9a-f]{64}$/;
+
+/** The deployed image's digest: the build's handoff for an override, else the stored one. */
+function imageDigestOf(
+  record: ServiceRecord,
+  imageOverride: string | null | undefined,
+  override: string | null | undefined,
+): { imageDigest?: string } {
+  const digest = imageOverride ? override : record.service.imageDigest;
+  return digest && SHA256_DIGEST.test(digest) ? { imageDigest: digest } : {};
+}
 
 export async function buildSwarmSpec(
   record: ServiceRecord,
@@ -39,7 +66,12 @@ export async function buildSwarmSpec(
   // the shared serviceResource.image column (which would clobber production's
   // image pointer). Omitted → the resource's stored image.
   imageOverride?: string | null,
+  // The build worker's handoff for an overridden image: its pushed digest,
+  // or null when it went to no registry.
+  imageDigestOverride?: string | null,
 ): Promise<SwarmServiceSpec> {
+  const previewId = previewIdOf(preview);
+  if (previewId) await ensurePreviewDatabaseAccess(previewId);
   const serviceName = runtimeServiceName(record.service.serviceName, preview);
   // Previews must not share the base container's DNS aliases on the project
   // network: Docker round-robins same-alias containers, so production
@@ -47,6 +79,11 @@ export async function buildSwarmSpec(
   // (serviceName, internalHostname, resourceName) gets the preview scope;
   // base deploys pass through byte-identical.
   const internalHostname = runtimeServiceName(record.service.internalHostname, preview);
+  // Scoped exactly like internalHostname, for the same reason.
+  const composeKeyAlias = resolveComposeKeyAlias(
+    record.service.composeService,
+    record.service.internalHostname,
+  );
   const resourceName = runtimeServiceName(record.resource.name, preview);
   // Stamp the rollout with the resource's latest deployment row. By the time
   // we build the spec the latest deployment IS the one being applied (the
@@ -59,10 +96,13 @@ export async function buildSwarmSpec(
   );
   // Materialize file-type mounts to disk before we ship the spec to swarm.
   // A bind-mount with no source on disk causes the container to fail to
-  // start with no useful error. Volume + bind types pass through verbatim.
+  // start with no useful error. Volume + bind types pass through verbatim,
+  // except a listed host path (the docker socket) the service's stack holds no
+  // install-admin grant for: stored rows predate the grant, so the
+  // deploy is where it is enforced for every path that builds a spec.
   const mounts: SpecMount[] = await materializeServiceMounts(
     serviceName,
-    record.mounts.map((m) => ({
+    (await grantedMounts(record)).map((m) => ({
       type: m.type,
       target: m.target,
       source: m.source,
@@ -98,12 +138,14 @@ export async function buildSwarmSpec(
     projectSlug: sanitizeSlug(projectSlug),
     serviceName,
     internalHostname,
-    // Environment-scoped network. A non-main environment gets its own overlay,
-    // so this service can only resolve hostnames inside it. Previews stay on
-    // the base network by design — see networkScopeSuffix.
+    composeKeyAlias: composeKeyAlias ? runtimeServiceName(composeKeyAlias, preview) : null,
+    // A distinct network namespace for each environment and preview.
     networkScopeSuffix: networkScopeSuffix(preview),
     image,
-    command: record.service.command,
+    ...imageDigestOf(record, imageOverride, imageDigestOverride),
+    // Exec form as stored, except behind Railpack's `bash -c` entrypoint where
+    // it has to be one shell line. See start-command.ts.
+    command: containerCommand(record.service),
     entrypoint: record.service.entrypoint,
     env: resolvedEnv,
     replicas: record.service.replicas,
@@ -112,6 +154,8 @@ export async function buildSwarmSpec(
       maxAttempts: record.service.restartMaxAttempts,
       delayMs: record.service.restartDelayMs,
     },
+    stopGracePeriodMs: record.service.stopGracePeriodMs,
+    stopSignal: record.service.stopSignal,
     healthcheck: record.service.healthcheckCmd
       ? {
           cmd: record.service.healthcheckCmd,
@@ -132,6 +176,7 @@ export async function buildSwarmSpec(
       containerPort: p.containerPort,
       protocol: p.protocol,
       appProtocol: p.appProtocol,
+      isPrimary: p.isPrimary,
     })),
     mounts,
     // Operator-attached extra networks (names). Joined in addition to the

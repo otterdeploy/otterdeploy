@@ -6,14 +6,20 @@
  * Execution order (phases run in sequence; resources WITHIN a phase run in
  * parallel: they're mutually independent once the prior phase has settled):
  *   1. Database creates                     (services may reference them)
- *   2. Resolve refs in service env values   (database rows exist by step 1)
+ *   2. Resolve refs in service env values   (database rows exist by step 1;
+ *                                            services created in step 3 resolve
+ *                                            by the hostname they will get)
  *   3. Service creates
  *   4. Service updates (fields + env)
  *   4b. Compose stack creates
  *   5. Database updates (publicEnabled + extraEnv)
  *   6. Service deletes
  *   7. Database deletes
- *   8. Enqueue builds for git-sourced service creates/updates
+ *   8. Build git services created earlier that never started a build
+ *
+ * A git service's build is enqueued by phase 3/4 the moment it is created or
+ * updated, never deferred to the end: a later phase that aborts the apply
+ * would otherwise leave it created and never built.
  *
  * The per-phase logic lives in ./manifest-apply-phases; the handlers it calls
  * live in the ./manifest-apply-{services,databases,refs,git} siblings.
@@ -21,18 +27,14 @@
 
 import type { EnvironmentId, OrganizationId, ProjectId } from "@otterdeploy/shared/id";
 
-import { db } from "@otterdeploy/db";
-import { project } from "@otterdeploy/db/schema/project";
-import { and, eq } from "drizzle-orm";
+import { Result } from "better-result";
 import { createError } from "evlog";
 
 import type { Manifest } from "../../stack/manifest";
-import type { ApplyContext, GitBuild, PhaseContribution } from "./manifest-apply-phases";
+import type { ApplyContext, PhaseContribution, StartedRollout } from "./manifest-apply-phases";
 
-import { writeProjectEscapeHatch } from "../../lib/escape-hatch";
-import { diffManifest, manifestSchema } from "../../stack/manifest";
-import { loadAppliedSnapshot } from "./manifest";
-import { snapshotAfterApply } from "./manifest-applied-snapshot";
+import { diffManifest } from "../../stack/manifest";
+import { UntracedDeleteError } from "./errors";
 import {
   runComposeCreates,
   runDatabaseCreates,
@@ -41,11 +43,17 @@ import {
   runGitBuilds,
   runServiceDeletes,
 } from "./manifest-apply-phases";
-import { runServiceCreates, runServiceUpdates } from "./manifest-apply-phases-services";
-import { loadRefTable, makeEnvRefResolver } from "./manifest-apply-refs";
+import {
+  runServiceCreates,
+  runServiceUpdates,
+  unbuiltGitServices,
+} from "./manifest-apply-phases-services";
+import { persistApplied } from "./manifest-apply-record";
+import { loadRefTable, makeEnvRefResolver, withStagedServices } from "./manifest-apply-refs";
 import { groupChanges } from "./manifest-apply-support";
+import { loadEnvironmentApplied } from "./manifest-environment-applied";
+import { untracedDeletes } from "./manifest-environment-baseline";
 import { loadCurrentState } from "./manifest-state";
-import { publishManifestChanged } from "./project-event-bus";
 import { resolveProjectEnvironmentScope } from "./queries/resource";
 
 export { enqueueGitBuild } from "./manifest-apply-git";
@@ -58,6 +66,9 @@ export interface ApplyResult {
     reason: string;
   }>;
   lastAppliedAt: string;
+  /** Image services this apply started rolling; each continues in the
+   *  background and records its outcome on its deployment. */
+  rollouts: StartedRollout[];
 }
 
 export interface ApplyInput {
@@ -69,10 +80,19 @@ export interface ApplyInput {
    *  passed in has ALREADY been resolved for this environment; this is what
    *  scopes the deployed state it gets diffed against, so the two agree. */
   environmentId?: EnvironmentId | null;
+  /** The whole document `manifest` was resolved from, and the environment
+   *  slug it was resolved for. Recorded as this environment's apply, so a
+   *  later discard here can go back to it. Omitted = `manifest` itself. */
+  document?: { manifest: Manifest; environment: string | undefined };
   /** Apply only these resources; every other staged change stays PENDING.
    *  Omitted = apply everything. See the contract for why this is not the
    *  same as a selective discard. */
   only?: ReadonlyArray<{ resource: "service" | "database" | "env" | "compose"; name: string }>;
+  /** Services whose source the caller uploads right after this apply. See
+   *  the applyChange contract; only upload-sourced services are honoured. */
+  sourceUploads?: ReadonlyArray<string>;
+  /** Who asked for this apply; see ApplyContext.actorUserId. */
+  actorUserId?: string | null;
   log: ApplyContext["log"];
 }
 
@@ -98,7 +118,8 @@ export function applyManifest(input: ApplyInput): Promise<ApplyResult> {
 }
 
 async function runApply(input: ApplyInput): Promise<ApplyResult> {
-  const { projectId, organizationId, manifest, environmentId, only, log } = input;
+  const { projectId, organizationId, manifest, environmentId, only, sourceUploads, log } = input;
+  const actorUserId = input.actorUserId ?? null;
   // Load state inside the queue slot. A snapshot taken while a prior apply
   // was still running would re-plan (and re-provision) its work.
   // Resolve to a concrete scope before diffing. A project with no environment
@@ -120,6 +141,8 @@ async function runApply(input: ApplyInput): Promise<ApplyResult> {
     organizationId,
     manifest,
     current,
+    sourceUploads: new Set(sourceUploads),
+    actorUserId,
     log,
   };
   // Plan with the same ref resolver the router's diff endpoint uses, so what
@@ -127,21 +150,40 @@ async function runApply(input: ApplyInput): Promise<ApplyResult> {
   // phase on purpose: refs to a database created THIS apply stay unresolved in
   // the plan (its env changes read as creates) and resolve in the write-path
   // refTable loaded after phase 1.
-  const planRefTable = await loadRefTable(projectId);
-  // Same applied snapshot the diff endpoint uses, so what the operator
-  // previewed is what executes: without it apply would compute deletes the
-  // preview never showed.
-  const appliedSnapshot = await loadAppliedSnapshot({ projectId, organizationId });
-  const byKind = groupChanges(
-    diffManifest(manifest, current, {
-      resolveEnvValue: makeEnvRefResolver(planRefTable),
-      applied: appliedSnapshot,
-    }),
-  );
+  // Services this manifest declares that don't exist yet: refs to them resolve
+  // to the hostname they are about to get (withStagedServices).
+  const stagedServices = Object.keys(manifest.services).filter((n) => !current.services[n]);
+  const planRefTable = withStagedServices(await loadRefTable(projectId, scope), stagedServices);
+  // Same evidence the diff endpoint uses, so what the operator previewed is
+  // what executes: what THIS environment last applied, never another's.
+  const previous = await loadEnvironmentApplied(scope.environmentId);
+  const planned = diffManifest(manifest, current, {
+    resolveEnvValue: makeEnvRefResolver(planRefTable),
+    applied: previous.resolved,
+  });
+  // The last line between a faulty plan and a running service: every delete
+  // must trace to a removal from what this environment applied. Refused
+  // before any phase runs, so a refusal changes nothing.
+  const untraced = untracedDeletes(planned, { desired: manifest, applied: previous.resolved });
+  if (untraced.length > 0) {
+    throw new UntracedDeleteError({ environmentId: scope.environmentId, resources: untraced });
+  }
+  const record = (recordedSkips: ApplyResult["skipped"]) =>
+    persistApplied({
+      projectId,
+      organizationId,
+      manifest,
+      document: input.document?.manifest,
+      environment: input.document?.environment,
+      environmentId: scope.environmentId,
+      previous,
+      skipped: recordedSkips,
+    });
+  const byKind = groupChanges(planned);
 
   let appliedCount = 0;
   const skipped: ApplyResult["skipped"] = [];
-  const gitBuilds: GitBuild[] = [];
+  const rollouts: StartedRollout[] = [];
 
   // Cherry-pick. Split each planned list into "run now" and "leave staged"
   // BEFORE any phase executes, and route the deferred half into `skipped`.
@@ -194,77 +236,103 @@ async function runApply(input: ApplyInput): Promise<ApplyResult> {
   const fold = (c: PhaseContribution): void => {
     appliedCount += c.applied;
     for (const e of c.skipped)
-      skipped.push({ resource: e.resource, name: e.name, reason: e.reason });
-    gitBuilds.push(...c.gitBuilds);
+      skipped.push({ resource: e.resource, name: e.resourceName, reason: e.reason });
+    rollouts.push(...(c.rollouts ?? []));
   };
 
-  // 1. Database creates first. Services may reference them.
-  fold(await runDatabaseCreates(ctx, plan.databaseCreates));
-  // 2. Build the ${database:…}/${service:…} ref table now the rows exist.
-  const refTable = await loadRefTable(projectId);
-  // A source change diffs to delete+create of the SAME name (see diff.ts) and
-  // MUST delete before it creates. Otherwise the create collides with the
-  // still-live resource ("service already exists") and is skipped, leaving the
-  // service torn down and never recreated. Split those replace-deletes out and
-  // run them first; unrelated deletes stay last (frees their ports/domains
-  // without tearing anything down early).
-  const createdServiceNames = new Set(plan.serviceCreates.map((c) => c.name));
-  const replaceDeletes = plan.serviceDeletes.filter((c) => createdServiceNames.has(c.name));
-  const standaloneDeletes = plan.serviceDeletes.filter((c) => !createdServiceNames.has(c.name));
+  // Every change this apply will run, tagged with its resource kind. A phase
+  // marks its changes before it runs; on an abort the unmarked ones never ran.
+  const toRun: ReadonlyArray<
+    readonly [resource: "service" | "database" | "compose", change: { name: string }]
+  > = [
+    ...plan.databaseCreates.map((c) => ["database", c] as const),
+    ...plan.serviceDeletes.map((c) => ["service", c] as const),
+    ...plan.serviceCreates.map((c) => ["service", c] as const),
+    ...plan.serviceUpdates.map((c) => ["service", c] as const),
+    ...plan.composeCreates.map((c) => ["compose", c] as const),
+    ...plan.databaseUpdates.map((c) => ["database", c] as const),
+    ...plan.databaseDeletes.map((c) => ["database", c] as const),
+  ];
+  // A change counts as reached once its phase starts, even if that phase then
+  // throws part-way. Recording one that did not land costs a create the next
+  // diff re-proposes; dropping one that did land orphans it for good.
+  const reached = new Set<{ name: string }>();
+  const starting = <T extends { name: string }>(changes: T[]): T[] => {
+    for (const change of changes) reached.add(change);
+    return changes;
+  };
 
-  // 3-7. Same-name replace-deletes, then creates, updates, then deletes.
-  fold(await runServiceDeletes(ctx, replaceDeletes));
-  fold(await runServiceCreates(ctx, plan.serviceCreates, refTable));
-  fold(await runServiceUpdates(ctx, plan.serviceUpdates, refTable));
-  fold(await runComposeCreates(ctx, plan.composeCreates));
-  fold(await runDatabaseUpdates(ctx, plan.databaseUpdates));
-  fold(await runServiceDeletes(ctx, standaloneDeletes));
-  fold(await runDatabaseDeletes(ctx, plan.databaseDeletes));
+  // The snapshot of what landed is written after the last phase. A hard throw
+  // anywhere in between would skip it while the rows earlier phases wrote stay,
+  // so it is written on the way out too. No `catch`: the error propagates as
+  // it was.
+  let completed = false;
+  try {
+    // 1. Database creates first. Services may reference them.
+    fold(await runDatabaseCreates(ctx, starting(plan.databaseCreates)));
+    // 2. Build the ${database:…}/${service:…} ref table now the database rows
+    // exist, with the services this apply creates already in it, so a ref to
+    // one lands in THIS apply instead of a second one.
+    const refTable = withStagedServices(
+      await loadRefTable(projectId, scope),
+      plan.serviceCreates.map((c) => c.name),
+    );
+    // A source change diffs to delete+create of the SAME name (see diff.ts) and
+    // MUST delete before it creates. Otherwise the create collides with the
+    // still-live resource ("service already exists") and is skipped, leaving the
+    // service torn down and never recreated. Split those replace-deletes out and
+    // run them first; unrelated deletes stay last (frees their ports/domains
+    // without tearing anything down early).
+    const createdServiceNames = new Set(plan.serviceCreates.map((c) => c.name));
+    const replaceDeletes = plan.serviceDeletes.filter((c) => createdServiceNames.has(c.name));
+    const standaloneDeletes = plan.serviceDeletes.filter((c) => !createdServiceNames.has(c.name));
 
-  // 8. Enqueue builds for the git-sourced services collected above. A failure
-  // means the resource exists but won't build, so it joins skipped[].
-  for (const e of await runGitBuilds(ctx, gitBuilds)) {
-    skipped.push({ resource: e.resource, name: e.name, reason: e.reason });
+    // 3-7. Same-name replace-deletes, then creates, updates, then deletes.
+    fold(await runServiceDeletes(ctx, starting(replaceDeletes)));
+    fold(await runServiceCreates(ctx, starting(plan.serviceCreates), refTable));
+    fold(await runServiceUpdates(ctx, starting(plan.serviceUpdates), refTable));
+    fold(await runComposeCreates(ctx, starting(plan.composeCreates)));
+    fold(await runDatabaseUpdates(ctx, starting(plan.databaseUpdates)));
+    fold(await runServiceDeletes(ctx, starting(standaloneDeletes)));
+    fold(await runDatabaseDeletes(ctx, starting(plan.databaseDeletes)));
+
+    // 8. A git service with no change of its own that was created and never
+    // built (an earlier apply was cut short before its build) builds now, if
+    // this apply covers it. A failure joins skipped[].
+    const unchanged = planned
+      .filter((c) => c.kind === "no-op" && c.resource === "service")
+      .map((c) => c.name)
+      .filter((name) => selected === null || selected.has(`service:${name}`));
+    for (const e of await runGitBuilds(ctx, await unbuiltGitServices(ctx, unchanged))) {
+      skipped.push({ resource: e.resource, name: e.resourceName, reason: e.reason });
+    }
+    completed = true;
+  } finally {
+    if (!completed) {
+      for (const [resource, change] of toRun) {
+        if (reached.has(change)) continue;
+        skipped.push({
+          resource,
+          name: change.name,
+          reason: "the apply stopped before reaching this resource",
+        });
+      }
+      // Best-effort: the error already on its way out is the one the caller
+      // needs, so a second failure here must not replace it.
+      await Result.tryPromise({
+        try: () => record(skipped),
+        catch: (cause) => cause,
+      });
+    }
   }
 
-  // Record what LANDED, not what was asked for. A resource in `skipped[]`
-  // never happened, and writing it here would bake it into the snapshot that
-  // `discard` reverts to, making a failed create both unappliable (its name
-  // collides with whatever did get created) and undiscardable, forever. See
-  // manifest-applied-snapshot.ts.
-  const [before] = await db
-    .select({ lastApplied: project.lastAppliedManifest })
-    .from(project)
-    .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
-    .limit(1);
-  // `lastApplied` is a jsonb column written exclusively by this pipeline from
-  // schema-validated manifests, so re-parse it at the read boundary instead of
-  // asserting. A row that no longer parses is treated as a first apply.
-  const parsedBefore = manifestSchema.safeParse(before?.lastApplied);
-  const applied = snapshotAfterApply({
-    submitted: manifest,
-    previous: parsedBefore.success ? parsedBefore.data : null,
-    skipped,
-  });
-
-  await db
-    .update(project)
-    .set({ lastAppliedManifest: applied, lastManifestAppliedAt: new Date() })
-    .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)));
-
-  // Refresh the project's DR escape hatch (rendered compose + JSON snapshot)
-  // from the now-current rows. Best-effort: it never throws, never blocks the
-  // apply result, and no-ops when the data folder isn't writable.
-  await writeProjectEscapeHatch(organizationId, projectId);
-
-  // lastAppliedManifest just moved, so every open tab's pending-changes diff
-  // is stale, announce it so the stream resyncs them now instead of at the
-  // slow poll backstop.
-  publishManifestChanged(projectId);
+  // Outside the `finally`, so a failure of the normal write surfaces as itself.
+  await record(skipped);
 
   return {
     appliedCount,
     skipped,
     lastAppliedAt: new Date().toISOString(),
+    rollouts,
   };
 }

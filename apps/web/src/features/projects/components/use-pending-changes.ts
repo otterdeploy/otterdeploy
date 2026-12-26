@@ -144,7 +144,10 @@ export function usePendingChanges(projectId: ProjectId, environment: string | un
   });
 
   const discardMut = useMutation({
-    mutationFn: (only?: ChangeRef[]) => orpc.project.manifest.discard.call({ projectId, only }),
+    // Scoped like the diff: Discard drops what THIS environment's bar shows,
+    // not whatever another environment's apply last recorded.
+    mutationFn: (only?: ChangeRef[]) =>
+      orpc.project.manifest.discard.call({ projectId, environment, only }),
     // Clear the ghost stores up front so a create-ghost from a prior apply
     // vanishes the instant the operator discards; otherwise `computePendingByName`
     // keeps re-synthesizing it until the TTL — the "ghost that won't die".
@@ -153,10 +156,19 @@ export function usePendingChanges(projectId: ProjectId, environment: string | un
       clearPendingFrameworksForProject(projectId);
     },
     onSuccess: async (_res, only) => {
+      await refreshAll();
+      const refreshed = await diff.refetch();
+      if (refreshed.isError) {
+        toast.error("Discard saved, but pending changes could not be refreshed. Reload to verify.");
+        return;
+      }
+      if (!only?.length && refreshed.data?.changes.some((change) => change.kind !== "no-op")) {
+        toast.warning("Changes still remain after discard. Review them before applying.");
+        return;
+      }
       toast.success(
         only?.length ? `Discarded the change to ${only[0].name}` : "Pending changes discarded",
       );
-      await refreshAll();
     },
     onError: (err) => toast.error(toastMessage(err, "Discard failed")),
   });

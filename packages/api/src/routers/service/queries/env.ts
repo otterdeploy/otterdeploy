@@ -2,13 +2,16 @@ import type { PreviewId, ProjectId, ResourceId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { resource, serviceEnvVar, serviceResource } from "@otterdeploy/db/schema/project";
-import { and, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { createError } from "evlog";
 
 import type { EnvVarSource, ResourceRow, ServiceEnvVarRow } from ".";
+import type { EnvironmentScopeInput } from "../../project/queries/environment-scope";
 import type { StackRefIdentity } from "./stack";
 
 import { decryptEnvValue, decryptUnsealedEnvRows, encryptEnvValue } from "../../../lib/env-crypto";
+import { inEnvironmentScope } from "../../project/queries/environment-scope";
+import { lockServiceForEnvWrite, markEnvChanged } from "./env-liveness";
 import { getStackRefIdentity } from "./stack";
 // ---------------------------------------------------------------------------
 // Env vars
@@ -86,6 +89,7 @@ export async function upsertServiceEnvVar(input: {
   sealed?: boolean;
 }): Promise<ServiceEnvVarRow> {
   return db.transaction(async (tx) => {
+    await lockServiceForEnvWrite(tx, input.serviceResourceId);
     const [existing] = await tx
       .select({ sealed: serviceEnvVar.sealed })
       .from(serviceEnvVar)
@@ -135,6 +139,7 @@ export async function upsertServiceEnvVar(input: {
         why: "Database upsert returned no row",
       });
     }
+    await markEnvChanged(tx, input.serviceResourceId);
     // Echo the caller's plaintext back (the UI renders the returned row);
     // sealed rows keep ciphertext so mapEnvVar's masking contract holds.
     return sealed ? row : { ...row, value: input.value };
@@ -145,122 +150,45 @@ export async function deleteServiceEnvVar(input: {
   serviceResourceId: ResourceId;
   key: string;
 }): Promise<boolean> {
-  const result = await db
-    .delete(serviceEnvVar)
-    .where(
-      and(
-        eq(serviceEnvVar.serviceResourceId, input.serviceResourceId),
-        eq(serviceEnvVar.key, input.key),
-        isNull(serviceEnvVar.previewId),
-      ),
-    )
-    .returning({ id: serviceEnvVar.id });
-  return result.length > 0;
-}
-
-/**
- * Sealed rows are DELIBERATELY exempt from this whole dance, mirroring
- * `bulkReplaceProjectEnvVars`: they're never deleted by the "base rows"
- * pruning, and any `vars` entry whose key collides with an existing sealed
- * row is dropped rather than applied. The bulk editor round-trips values it
- * read back from the API. A sealed row's plaintext was never sent to it in
- * the first place (masked by `mapEnvVar`), so blindly re-inserting that
- * entry would silently clobber the secret with an empty/stale value. Sealed
- * vars are managed one at a time via `upsertServiceEnvVar` / `deleteServiceEnvVar`.
- */
-export async function bulkReplaceServiceEnvVars(
-  serviceResourceId: ResourceId,
-  vars: Array<{ key: string; value: string; isSecret?: boolean }>,
-  source: EnvVarSource = "unknown",
-): Promise<ServiceEnvVarRow[]> {
   return db.transaction(async (tx) => {
-    const baseRows: ServiceEnvVarRow[] = await tx
-      .select()
-      .from(serviceEnvVar)
-      .where(
-        and(
-          eq(serviceEnvVar.serviceResourceId, serviceResourceId),
-          isNull(serviceEnvVar.previewId),
-        ),
-      );
-    const sealedRows = baseRows.filter((r) => r.sealed);
-    const sealedKeys = new Set(sealedRows.map((r) => r.key));
-
-    // od-y64.8: a MANIFEST reconcile owns only what the manifest wrote. Rows a
-    // human set with `env set` are not the file's to prune, and deleting them
-    // is how imperative secrets disappeared on deploy. A live edit still
-    // replaces wholesale — the editor sends the whole bag, so omission there
-    // really is a delete.
-    const incoming = new Set(vars.map((v) => v.key));
-    const kept =
-      source === "manifest"
-        ? baseRows.filter((r) => !r.sealed && r.source !== "manifest" && !incoming.has(r.key))
-        : [];
-    const keptKeys = new Set(kept.map((r) => r.key));
-
-    // Base, unsealed rows only: a bulk edit of the base env must never wipe a
-    // PR preview's overrides, and never touches a sealed row.
-    await tx
+    await lockServiceForEnvWrite(tx, input.serviceResourceId);
+    const result = await tx
       .delete(serviceEnvVar)
       .where(
         and(
-          eq(serviceEnvVar.serviceResourceId, serviceResourceId),
+          eq(serviceEnvVar.serviceResourceId, input.serviceResourceId),
+          eq(serviceEnvVar.key, input.key),
           isNull(serviceEnvVar.previewId),
-          eq(serviceEnvVar.sealed, false),
-          keptKeys.size > 0 ? notInArray(serviceEnvVar.key, [...keptKeys]) : undefined,
         ),
-      );
-
-    const toInsert = vars.filter((v) => !sealedKeys.has(v.key));
-    let inserted: ServiceEnvVarRow[] = [];
-    if (toInsert.length > 0) {
-      // Encrypt-at-rest (od-3pp7): ciphertext in the DB, but return the
-      // caller's plaintext (the editor re-renders the returned rows).
-      const values = await Promise.all(
-        toInsert.map(async (v) => ({
-          serviceResourceId,
-          key: v.key,
-          value: await encryptEnvValue(v.value),
-          isSecret: v.isSecret ?? false,
-          sealed: false,
-          source,
-        })),
-      );
-      const plaintextByKey = new Map(toInsert.map((v) => [v.key, v.value]));
-      const rows = await tx.insert(serviceEnvVar).values(values).returning();
-      inserted = rows.map((row) => ({
-        ...row,
-        value: plaintextByKey.get(row.key) ?? row.value,
-      }));
-    }
-
-    return [...inserted, ...sealedRows, ...kept].sort((a, b) => a.key.localeCompare(b.key));
+      )
+      .returning({ id: serviceEnvVar.id });
+    if (result.length > 0) await markEnvChanged(tx, input.serviceResourceId);
+    return result.length > 0;
   });
 }
 
+export { bulkReplaceServiceEnvVars, bulkReplaceServiceEnvVarsAt } from "./env-bulk";
+
 /**
- * Preview-aware resource lookup for the variable resolver: a preview-scoped
- * row (an opt-in DB branch, `previewId = <preview>`) wins over the base row
- * (`previewId IS NULL`), which every non-preview resource is. Ordering NULLs
- * last puts the preview-scoped match first, so LIMIT 1 returns the branch when
- * present and the base otherwise. With no preview scope this always resolves
- * to the base row: identical to `getResourceByProjectAndName`.
+ * Preview-aware resource lookup for the variable resolver, within the CALLING
+ * service's environment. A non-main environment reuses the base
+ * names on purpose, so without the environment predicate `${{db.…}}` matched
+ * every environment's `db` and LIMIT 1 returned whichever row the scan met
+ * first: a staging service could read production's credentials.
+ *
+ * Narrowest scope wins: a preview-scoped row (an opt-in DB branch,
+ * `previewId = <preview>`) over the environment's base row, and within main an
+ * environment-stamped row over a legacy unstamped one (main owns both, see
+ * inEnvironmentScope). The preview row is matched on the preview alone: a
+ * preview belongs to exactly one environment already.
  */
 export async function resolveResourceForPreview(
   projectId: ProjectId,
   previewId: PreviewId | null,
   name: string,
+  scope: EnvironmentScopeInput,
 ): Promise<ResourceRow | undefined> {
-  if (!previewId) {
-    const [row] = await db
-      .select()
-      .from(resource)
-      .where(
-        and(eq(resource.projectId, projectId), eq(resource.name, name), isNull(resource.previewId)),
-      )
-      .limit(1);
-    return row;
-  }
+  const base = and(isNull(resource.previewId), inEnvironmentScope(scope));
   const [row] = await db
     .select()
     .from(resource)
@@ -268,10 +196,10 @@ export async function resolveResourceForPreview(
       and(
         eq(resource.projectId, projectId),
         eq(resource.name, name),
-        or(eq(resource.previewId, previewId), isNull(resource.previewId)),
+        previewId ? or(eq(resource.previewId, previewId), base) : base,
       ),
     )
-    .orderBy(sql`${resource.previewId} nulls last`)
+    .orderBy(sql`${resource.previewId} nulls last`, sql`${resource.environmentId} nulls last`)
     .limit(1);
   return row;
 }

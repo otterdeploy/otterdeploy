@@ -15,6 +15,7 @@ import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
 import { createSelectSchema } from "drizzle-zod";
 import * as z from "zod";
 
+import { projectRefs } from "../../authz/project-refs";
 import { validateCron } from "../../lib/cron";
 import { zJsonObject } from "../../lib/z-json";
 import { projectIdField, resourceIdField } from "../project/contract/shared";
@@ -76,6 +77,9 @@ export const scheduleSchema = createSelectSchema(backupSchedule).extend({
   // Source refs that no longer resolve to a live database resource. Non-empty ⇒
   // the schedule is orphaned (its DB was deleted) and can't run until repaired.
   missingSources: z.array(z.string()),
+  // A readable name for each of `sources`, in the same order (a source is
+  // stored as a resource id).
+  sourceNames: z.array(z.string()),
 });
 
 /**
@@ -354,6 +358,37 @@ const restoreRowSchema = z.object({
   completedAt: z.date().nullable(),
 });
 
+/** Restore refusals and failures, each naming its reason: the wizard shows
+ *  the error text, so a bare 500 left the operator guessing. */
+const restoreErrors = {
+  ...backupNotFound,
+  CONFIRMATION_REQUIRED: {
+    status: 422 as const,
+    message: "Type the name of what this restore overwrites to confirm it" as const,
+    data: z.object({ expected: z.string() }),
+  },
+  INVALID_TARGET: {
+    status: 422 as const,
+    message: "This snapshot cannot be restored into that target" as const,
+    data: z.object({ reason: z.string() }),
+  },
+  REFUSED: {
+    status: 409 as const,
+    message: "The restore was refused" as const,
+    data: z.object({ reason: z.string() }),
+  },
+  RESTORE_IN_PROGRESS: {
+    status: 409 as const,
+    message: "Another restore into this target is running" as const,
+  },
+  RESTORE_FAILED: {
+    status: 500 as const,
+    message: "The restore did not complete" as const,
+    /** The failed restore's row: its cause is in the restore history. */
+    data: z.object({ restoreId: z.string() }),
+  },
+};
+
 /** A verification request against a run it can't prove (volume tar, non-pg
  *  engine, never-succeeded run): a 422 naming the reason, not a fake failure. */
 const verifyRestoreErrors = {
@@ -385,6 +420,7 @@ export const backupsContract = {
     .output(z.array(backupSchema)),
 
   get: oc
+    .meta(projectRefs({ id: "backup" }))
     .errors(backupNotFound)
     .meta({ path: `${basePath}/{id}`, tag, method: "GET" })
     .input(getBackupInput)
@@ -399,7 +435,8 @@ export const backupsContract = {
 
   // Restore a succeeded backup (download bytes as base64, or in-place).
   restore: oc
-    .errors(backupNotFound)
+    .meta(projectRefs({ id: "backup" }))
+    .errors(restoreErrors)
     .meta({ path: `${basePath}/{id}/restore`, tag, method: "POST" })
     .input(restoreBackupInput)
     .output(
@@ -414,6 +451,7 @@ export const backupsContract = {
 
   // Integrity check: re-fetch the stored archive and recompute its checksum.
   verify: oc
+    .meta(projectRefs({ id: "backup" }))
     .errors(backupNotFound)
     .meta({ path: `${basePath}/{id}/verify`, tag, method: "POST" })
     .input(getBackupInput)
@@ -422,6 +460,7 @@ export const backupsContract = {
   // Start a restore-proving verification (sandbox restore) detached; poll
   // `verifications` for the outcome.
   verifyRestore: oc
+    .meta(projectRefs({ id: "backup" }))
     .errors(verifyRestoreErrors)
     .meta({ path: `${basePath}/{id}/verify-restore`, tag, method: "POST" })
     .input(getBackupInput)
@@ -429,6 +468,7 @@ export const backupsContract = {
 
   // Verification history for a run, newest first.
   verifications: oc
+    .meta(projectRefs({ id: "backup" }))
     .errors(backupNotFound)
     .meta({ path: `${basePath}/{id}/verifications`, tag, method: "GET" })
     .input(getBackupInput)
@@ -436,6 +476,7 @@ export const backupsContract = {
 
   // Restore history for a run, newest first.
   restores: oc
+    .meta(projectRefs({ id: "backup" }))
     .errors(backupNotFound)
     .meta({ path: `${basePath}/{id}/restores`, tag, method: "GET" })
     .input(getBackupInput)
@@ -443,6 +484,7 @@ export const backupsContract = {
 
   // Paginated per-run log lines (cursor = afterSeq).
   logs: oc
+    .meta(projectRefs({ id: "backup" }))
     .meta({ path: `${basePath}/{id}/logs`, tag, method: "GET" })
     .input(backupLogsInput)
     .output(z.array(backupLogLineSchema)),
@@ -454,18 +496,25 @@ export const backupsContract = {
       .output(z.array(scheduleSchema)),
 
     create: oc
-      .errors(scheduleInvalidDestination)
+      .errors({
+        // `projectId` names no project of the caller's organization: missing,
+        // or another organization's. One answer for both.
+        NOT_FOUND: { status: 404 as const, message: "Project not found" as const },
+        ...scheduleInvalidDestination,
+      })
       .meta({ path: `${basePath}/schedules`, tag, method: "POST" })
       .input(createScheduleInput)
       .output(scheduleSchema),
 
     update: oc
+      .meta(projectRefs({ id: "backupSchedule" }))
       .errors({ ...scheduleNotFound, ...scheduleInvalidDestination })
       .meta({ path: `${basePath}/schedules/{id}`, tag, method: "PATCH" })
       .input(updateScheduleInput)
       .output(scheduleSchema),
 
     delete: oc
+      .meta(projectRefs({ id: "backupSchedule" }))
       .errors(scheduleNotFound)
       .meta({ path: `${basePath}/schedules/{id}`, tag, method: "DELETE" })
       .input(scheduleIdInput)
@@ -473,6 +522,7 @@ export const backupsContract = {
 
     // Trigger a schedule's backups immediately, out-of-band from its cron.
     run: oc
+      .meta(projectRefs({ id: "backupSchedule" }))
       .errors(scheduleRunErrors)
       .meta({ path: `${basePath}/schedules/{id}/run`, tag, method: "POST" })
       .input(scheduleIdInput)
@@ -499,6 +549,7 @@ export const backupsContract = {
       .output(destinationSchema),
 
     update: oc
+      .meta(projectRefs({ id: "none" }))
       .errors({ ...destinationNotFound, ...destinationInvalidConfig, ...destinationManaged })
       .meta({ path: `${basePath}/destinations/{id}`, tag, method: "PATCH" })
       .input(updateDestinationInput)
@@ -508,6 +559,7 @@ export const backupsContract = {
     // backups but keeps its snapshots restorable. Separate from `update` so it
     // works on the managed row, whose config is not editable.
     setEnabled: oc
+      .meta(projectRefs({ id: "none" }))
       .errors({ ...destinationNotFound, ...destinationLastActive })
       .meta({ path: `${basePath}/destinations/{id}/enabled`, tag, method: "PUT" })
       .input(setDestinationEnabledInput)
@@ -518,12 +570,14 @@ export const backupsContract = {
     // explicit "yes, back up into this bucket" the connect flow deliberately
     // does not ask for.
     setUsedForBackups: oc
+      .meta(projectRefs({ id: "none" }))
       .errors({ ...destinationNotFound, ...destinationLastActive })
       .meta({ path: `${basePath}/destinations/{id}/used-for-backups`, tag, method: "PUT" })
       .input(setDestinationUsedForBackupsInput)
       .output(destinationSchema),
 
     delete: oc
+      .meta(projectRefs({ id: "none" }))
       .errors({
         ...destinationNotFound,
         ...destinationManaged,
@@ -538,6 +592,7 @@ export const backupsContract = {
       .output(z.object({ ok: z.boolean() })),
 
     test: oc
+      .meta(projectRefs({ id: "none" }))
       .errors({
         ...destinationNotFound,
         TEST_FAILED: {

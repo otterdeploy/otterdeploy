@@ -47,6 +47,7 @@ export {
 
 export {
   bumpForceUpdateCounter,
+  markServiceEnvApplied,
   setPublicExposure,
   setServicePublicDomain,
   setResourcePlacement,
@@ -57,6 +58,7 @@ export { getPrimaryHttpPort, listServicePorts, replaceServicePorts } from "./por
 
 export {
   bulkReplaceServiceEnvVars,
+  bulkReplaceServiceEnvVarsAt,
   deleteServiceEnvVar,
   findExternalDependents,
   findServiceDependentsByName,

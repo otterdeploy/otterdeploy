@@ -23,6 +23,10 @@ import { reconcile } from "../../caddy";
 import { deleteProxyRoutesByResource } from "../../caddy/queries";
 import { listTenantRows } from "../../database-hosting";
 import { branchDependencyConflict } from "../../lib/environment/branch-dependents";
+import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
+import { runtimeServiceName } from "../../lib/environment/scoping";
+import { deleteComposeStack } from "../compose/delete-stack";
+import { getComposeRecord } from "../compose/queries";
 import { reclaimDatabaseVolume, reclaimServiceHostArtifacts } from "../service/teardown";
 import {
   DatabaseHasBranchesError,
@@ -264,6 +268,14 @@ export async function deleteProjectResource(
           name: found.record.resource.name,
         },
       });
+      // The name it RUNS as. The stored one is the base production shares, so
+      // tearing down by it from a staging delete would destroy production's
+      // container and orphan staging's. Resolved before any
+      // write, so a failure here leaves everything as it was.
+      const runtimeName = runtimeServiceName(
+        found.record.service.serviceName,
+        await resolveRuntimeScope(found.record.resource),
+      );
       // Strip it from the manifest FIRST (see the database branch) so a partial
       // teardown can never leave the service declared-but-absent → phantom
       // `create`. A deployed service must never revert to pending.
@@ -273,7 +285,7 @@ export async function deleteProjectResource(
       );
       await deleteProxyRoutesByResource(input.resourceId);
       await teardownServiceRuntime(
-        found.record.service.serviceName,
+        runtimeName,
         // Host-side paths key on the resource's environment too (null = main) -
         // the row carries it; the API-scope ref does not.
         { ...input, environmentId: found.record.resource.environmentId ?? null },
@@ -286,11 +298,17 @@ export async function deleteProjectResource(
       break;
     }
     case "compose": {
-      // Stack deletion is compose.delete's job. It tears down every child
-      // service, the swarm stack, routes, and seeded vars. Falling through
-      // here would report success without removing anything.
-      log.set({ resource: { outcome: "compose_not_deletable_here" } });
-      return Result.err(new PostgresResourceNotFoundError({ resourceId: input.resourceId }));
+      // The same teardown compose.delete runs: every child, the stack's
+      // routes, record, variables and volumes. Refusing here left a stack no
+      // generic client could delete, and its project undeletable behind it.
+      const rec = await getComposeRecord(input.projectId, input.resourceId);
+      if (!rec)
+        return Result.err(new PostgresResourceNotFoundError({ resourceId: input.resourceId }));
+      log.set({
+        resource: { kind: "compose", projectId: input.projectId, name: rec.resource.name },
+      });
+      await deleteComposeStack(rec, { ...input, keepVolumes: false }, log);
+      break;
     }
   }
 

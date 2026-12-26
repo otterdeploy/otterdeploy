@@ -8,6 +8,8 @@ import { asStepLogger } from "../lib/logger";
 import { ensureProjectNetwork } from "./client";
 import { applyableSwarmExtraNetworks } from "./extra-networks";
 import { buildServiceSpec, inspectSwarmService, waitForServiceReady } from "./internals";
+import { pinLocalImage } from "./local-image-placement";
+import { settleSwarmUpdate } from "./update-settle";
 
 export interface SwarmServiceRuntime {
   serviceId: string | null;
@@ -19,12 +21,18 @@ export interface SwarmServiceRuntime {
    *  that can't be pulled), so callers can report *why* instead of a generic
    *  error. Absent/null on healthy or still-converging services. */
   errorMessage?: string | null;
+  /** True when the new version failed its readiness gate and the version that
+   *  was serving before it is still (or again) the one running: the deploy
+   *  failed, the service did not. */
+  rolledBack?: boolean;
 }
 
 export interface SwarmServicePort {
   containerPort: number;
   protocol: "tcp" | "udp";
   appProtocol: "http" | "tcp";
+  /** The port the service is reached on; the readiness gate probes it. */
+  isPrimary?: boolean;
 }
 
 export interface SwarmServiceHealthcheck {
@@ -54,6 +62,11 @@ export interface SwarmServiceSpec {
   projectSlug: string;
   serviceName: string;
   internalHostname: string;
+  /** A stack child's compose key, when it is not already `internalHostname`
+   *  (`plausible_db` beside `plausible-db`): one more alias on the project
+   *  network, so names an app has built in still resolve. See
+   *  stack/compose/hostname.ts. Omitted for everything else. */
+  composeKeyAlias?: string | null;
   /** `scopeSuffix(scope)` for the environment (or preview) this runs in: ""
    *  for base/main, `-<env>`, `-pr-<n>`. Selects the overlay network, so a
    *  service can only resolve hostnames belonging to its own environment.
@@ -62,12 +75,21 @@ export interface SwarmServiceSpec {
   networkScopeSuffix?: string;
 
   image: string;
+  /** The image's content digest (`sha256:…`) when it was pushed to a
+   *  registry. The otterd runtime runs by digest; the others pull by tag. */
+  imageDigest?: string | null;
   command?: string[] | null; // CMD
   entrypoint?: string[] | null; // ENTRYPOINT
   env: Record<string, string>;
 
   replicas: number;
   restart: SwarmServiceRestart;
+  /** Grace between the stop signal and the kill on the plain-Docker runtime
+   *  (container StopTimeout). Null/omitted = the runtime's default for the
+   *  kind of service (stop-policy.ts). */
+  stopGracePeriodMs?: number | null;
+  /** Stop signal override (container StopSignal); null/omitted = the image's. */
+  stopSignal?: string | null;
   healthcheck?: SwarmServiceHealthcheck | null;
   resources?: SwarmServiceResources;
   ports: SwarmServicePort[];
@@ -156,8 +178,9 @@ export async function provisionSwarmService(
   // Filter the extras against the live daemon FIRST: swarm rejects the whole
   // create if any Networks target is missing or not an overlay.
   const extraNetworks = await applyableSwarmExtraNetworks(docker, spec, networkName, rlog);
+  const placed = await pinLocalImage(docker, spec);
   const createResult = await docker.services.create(
-    buildServiceSpec({ ...spec, extraNetworks }, networkName),
+    buildServiceSpec({ ...placed, extraNetworks }, networkName),
   );
 
   if (createResult.isErr()) {
@@ -211,7 +234,8 @@ export async function updateSwarmService(
   // Same live filter as the provision path: a deleted extra network must
   // degrade to a logged skip, not a failed rolling update.
   const extraNetworks = await applyableSwarmExtraNetworks(docker, spec, networkName, rlog);
-  const newSpec = buildServiceSpec({ ...spec, extraNetworks }, networkName);
+  const placed = await pinLocalImage(docker, spec);
+  const newSpec = buildServiceSpec({ ...placed, extraNetworks }, networkName);
   const updateResult = await docker.services.getService(existing.serviceId ?? "").update({
     version: currentVersion,
     Name: newSpec.Name,
@@ -232,9 +256,11 @@ export async function updateSwarmService(
     throw updateResult.error;
   }
 
-  const runtime = await waitForServiceReady(docker, spec.serviceName, networkName);
-  docker.destroy();
-  return runtime;
+  try {
+    return await settleSwarmUpdate(docker, spec, existing.serviceId ?? "", networkName);
+  } finally {
+    docker.destroy();
+  }
 }
 
 // ---------------------------------------------------------------------------

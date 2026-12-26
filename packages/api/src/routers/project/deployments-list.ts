@@ -12,24 +12,22 @@ import type {
   ResourceId,
 } from "@otterdeploy/shared/id";
 
-import { db } from "@otterdeploy/db";
-import { deployment } from "@otterdeploy/db/schema/project";
 import { Docker } from "@otterdeploy/docker";
 import { Result } from "better-result";
-import { and, desc, eq, isNull } from "drizzle-orm";
 
-import type { DeploymentRow } from "./deployments";
+import type { DeploymentActor, DeploymentRow, ListedDeployment } from "./deployments";
 import type { DerivedDeploymentStatus, InstanceGlimpse } from "./deployments-derive";
 
 import { loadPreviewScope } from "../../lib/environment/load";
 import { runtimeServiceName } from "../../lib/environment/scoping";
 import { backfillCommitMeta } from "./deployment-commit-backfill";
-import { resolveListingScope } from "./deployments";
+import { listDeploymentsByResource, resolveListingScope } from "./deployments";
 import { deriveDeploymentStatus, FAILED_TASK_COUNT_STATES } from "./deployments-derive";
 import {
-  isBuildStillLogging,
+  latestRowSignals,
+  type LatestRowSignals,
   reconcileDeployFailure,
-  reconcileDeploySuccess,
+  reconcileObservedSuccess,
 } from "./deployments-reconcile";
 import { PostgresResourceNotFoundError, ProjectNotFoundError } from "./errors";
 import { getProjectInOrg, getProjectRecord } from "./queries";
@@ -44,7 +42,7 @@ export { deriveDeploymentStatus } from "./deployments-derive";
 export type { DerivedDeploymentStatus } from "./deployments-derive";
 // Settlement writers moved to a sibling under the file cap; re-exported so
 // call sites keep importing from the list module.
-export { isBuildStillLogging, reconcileDeploySuccess } from "./deployments-reconcile";
+export { isBuildStillLogging } from "./deployments-reconcile";
 
 export interface DeploymentWithStats {
   id: DeploymentId;
@@ -67,6 +65,9 @@ export interface DeploymentWithStats {
   gitCommitAuthor: string | null;
   gitCommitAuthorAvatar: string | null;
   sourceSha: string | null;
+  /** Who asked for it (clicked Deploy, applied the manifest). Null when
+   *  nobody did by hand. Distinct from the commit author. */
+  triggeredBy: DeploymentActor | null;
   completedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -77,27 +78,6 @@ export interface DeploymentWithStats {
   /** The configured restart cap (RestartPolicy MaxAttempts, incl. the
    *  platform default). Null = unlimited ("any"/"unless-stopped"). */
   restartMaxAttempts: number | null;
-}
-
-/** All deployments for a resource, newest first. Status is the value
- *  stored in the row. Derived live by `listResourceDeployments`. */
-async function listDeploymentsByResource(
-  resourceId: ResourceId,
-  // Base rows by default; a preview id scopes to that PR's deployments (the
-  // preview panel's history view).
-  previewId: PreviewId | null = null,
-): Promise<DeploymentRow[]> {
-  const rows = await db
-    .select()
-    .from(deployment)
-    .where(
-      and(
-        eq(deployment.resourceId, resourceId),
-        previewId ? eq(deployment.previewId, previewId) : isNull(deployment.previewId),
-      ),
-    )
-    .orderBy(desc(deployment.createdAt));
-  return rows;
 }
 
 // Resolve the swarm service name backing a resource. Postgres uses the
@@ -172,21 +152,22 @@ function resolveRestartMaxAttempts(found: ResolvedResource): number | null {
 }
 
 function toDeploymentWithStats(
-  row: DeploymentRow,
+  row: ListedDeployment,
   projectId: ProjectId,
-  isLatest: boolean,
+  /** Null for every row but the latest. */
+  latest: LatestRowSignals | null,
   instances: InstanceGlimpse[],
-  buildActive: boolean,
   restartMaxAttempts: number | null,
   paused: boolean,
 ): DeploymentWithStats {
   const status = deriveDeploymentStatus(
     row.status,
-    isLatest,
+    latest !== null,
     instances,
     row.createdAt,
-    buildActive,
+    latest?.buildActive ?? false,
     paused,
+    latest?.ownerSettling ?? false,
   );
   const failed = instances.filter((i) => FAILED_TASK_COUNT_STATES.has(i.state)).length;
   const running = instances.filter((i) => i.state === "running").length;
@@ -218,6 +199,7 @@ function toDeploymentWithStats(
     gitCommitAuthor: row.gitCommitAuthor,
     gitCommitAuthorAvatar: row.gitCommitAuthorAvatar,
     sourceSha: row.sourceSha,
+    triggeredBy: row.triggeredBy,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -275,7 +257,7 @@ export async function listResourceDeployments(
   const backfilled = await backfillCommitMeta(input.resourceId, rows);
 
   const latestId = rows[0]?.id;
-  const latestBuildActive = await isBuildStillLogging(rows[0], tasksByDeployment);
+  const latest = await latestRowSignals(rows[0], tasksByDeployment);
   const restartMaxAttempts = resolveRestartMaxAttempts(found);
   // Paused services scale to zero deliberately; their latest deployment reads
   // "paused" rather than the stale last-known "running". Only services carry a
@@ -291,9 +273,8 @@ export async function listResourceDeployments(
     const stats = toDeploymentWithStats(
       meta ? { ...row, ...meta } : row,
       input.projectId,
-      row.id === latestId,
+      row.id === latestId ? latest : null,
       states,
-      row.id === latestId && latestBuildActive,
       restartMaxAttempts,
       paused,
     );
@@ -326,7 +307,7 @@ export async function listResourceDeployments(
   });
 
   if (justSucceeded.length > 0) {
-    await reconcileDeploySuccess(justSucceeded, input.resourceId);
+    await reconcileObservedSuccess(justSucceeded, input.resourceId);
   }
   if (justDied.length > 0) {
     await reconcileDeployFailure(justDied);

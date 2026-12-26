@@ -13,32 +13,62 @@ import {
   user as userTbl,
 } from "@otterdeploy/db/schema/auth";
 import { PLATFORM_SETTINGS_ID, platformSettings } from "@otterdeploy/db/schema/platform";
-import { OrganizationInvitationEmail, sendEmail } from "@otterdeploy/email";
 import { env } from "@otterdeploy/env/server";
+import { API_KEY_EXPIRATION_DAYS } from "@otterdeploy/shared/api-key-expiry";
 import { ID_PREFIX, createId } from "@otterdeploy/shared/id";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, deviceAuthorization, organization, twoFactor } from "better-auth/plugins";
 import { Result } from "better-result";
 import { and, asc, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import { createAuthAuditHook } from "./audit";
+import { createGitlabProviderOptions, TRUSTED_LINKING_PROVIDERS } from "./gitlab-trust";
 import { ANY_HTTPS_ORIGIN, mayReachExternalIdp } from "./idp-trust";
+import { sendInvitationEmail } from "./invitation-email";
 import { enabledSocialProviderIds, setEnabledSocialProviderIds } from "./live-providers";
+import { organizationGuards } from "./organization-guards";
+import { bindPasskeyRelyingParty } from "./passkey-rp";
 import { ac, roles } from "./permissions";
 import {
   envSocialProviders,
   resolveSocialProviders,
   toBetterAuthSocialProviders,
 } from "./platform-config";
+import { authRateLimit } from "./rate-limit";
 import {
   BOOTSTRAP_TOKEN_HEADER,
   decideRegistration,
   isSsoCallbackPath,
 } from "./registration-policy";
-import { resolveCanonicalWebOrigin } from "./web-origin";
+import { assertOrganizationSlugAllowed } from "./reserved-organization-slug";
+
+/** The api-key plugin's HTTP create endpoint, closed (see `disabledPaths`). */
+export const API_KEY_CREATE_PATH = "/api-key/create";
+
+/**
+ * The organization plugin's team WRITE endpoints, closed over HTTP. Teams are
+ * modelled on the `project` table (see `teams.schema.team` below), so these
+ * would write project rows directly, bypassing `project.create` /
+ * `project.delete` (their slug and environment rules, teardown and
+ * protection). Nothing in the product calls them. Reads stay open (they list
+ * the caller's own organization's projects).
+ */
+export const TEAM_WRITE_PATHS = [
+  "/organization/create-team",
+  "/organization/update-team",
+  "/organization/remove-team",
+  "/organization/add-team-member",
+  "/organization/remove-team-member",
+  "/organization/set-active-team",
+] as const;
+
+/** API-key budget: 600 requests per one-minute window per key (10/s sustained).
+ *  See the `apiKey()` plugin config below. */
+export const API_KEY_RATE_LIMIT_WINDOW_MS = 60_000;
+export const API_KEY_RATE_LIMIT_MAX_REQUESTS = 600;
 
 /**
  * Pick the org to make active on a fresh session. Prefers the org from the
@@ -142,6 +172,30 @@ function mintUnregisteredId(prefix: string): string {
   return `${prefix}${createId(ID_PREFIX.user).slice(ID_PREFIX.user.length)}`;
 }
 
+/**
+ * better-auth clears `activeOrganizationId` only on the REMOVER's own session;
+ * the removed user's sessions keep naming the organization until they expire.
+ * Clear it on every one of their sessions, so a removed member
+ * has no workspace the moment the removal commits. The org-scoped API
+ * middleware also re-checks membership per request (packages/api/src/index.ts),
+ * which covers the session cookie cache this cannot reach.
+ */
+async function clearRemovedMemberWorkspace({
+  member: removed,
+}: {
+  member: { userId: string; organizationId: string };
+}): Promise<void> {
+  await db
+    .update(sessionTbl)
+    .set({ activeOrganizationId: null })
+    .where(
+      and(
+        eq(sessionTbl.userId, removed.userId),
+        eq(sessionTbl.activeOrganizationId, removed.organizationId),
+      ),
+    );
+}
+
 function buildAuth(socialProviders: SocialProvidersConfig) {
   return betterAuth({
     appName: "otterdeploy",
@@ -149,19 +203,29 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
     // email matches an existing account links to it rather than erroring or
     // creating a duplicate. The set is resolved at build time from the DB (with
     // env as the fallback) and swapped in wholesale by `reloadAuth()`.
-    socialProviders,
+    //
+    // GitLab is deliberately absent from `trustedProviders`, and its email
+    // counts as verified only on gitlab.com with a confirmed address: a
+    // self-managed GitLab (operator-set issuer) could otherwise claim any
+    // account by email (see ./gitlab-trust.ts).
+    socialProviders: {
+      ...socialProviders,
+      ...(socialProviders.gitlab
+        ? { gitlab: createGitlabProviderOptions(socialProviders.gitlab) }
+        : {}),
+    },
     account: {
       accountLinking: {
         enabled: true,
-        trustedProviders: ["github", "google", "gitlab"],
+        trustedProviders: [...TRUSTED_LINKING_PROVIDERS],
       },
     },
     user: {
       additionalFields: {
         // Server-owned and returned with sessions so every transport can enforce
-        // installation authority without interpreting an organization role.
-        // No `fieldName` override: the drizzle adapter's getFieldName() treats
-        // that as the SCHEMA OBJECT'S key to look up (schema.user.fields.<js
+        // installation authority without interpreting an organization role. No
+        // `fieldName` override: the drizzle adapter's getFieldName() treats that
+        // as the SCHEMA OBJECT'S key to look up (schema.user.fields.<js
         // key>.fieldName), not the SQL column name: schema/auth.ts already
         // declares `isInstallAdmin: boolean("is_install_admin")`, i.e. the JS
         // key IS "isInstallAdmin" and drizzle owns the snake_case SQL column
@@ -184,11 +248,17 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
       provider: "pg",
       schema: schema,
     }),
-    rateLimit: {
-      enabled: true,
-      window: 60, // time window in seconds
-      max: 100, // max requests in the window
-    },
+    // Per-IP, per-endpoint budgets; the dashboard's own session reads get a
+    // much larger one than sign-in and friends (./rate-limit.ts).
+    rateLimit: authRateLimit,
+    // The api-key plugin's own create endpoint is closed over HTTP: it mints a
+    // key with NO permission map (better-auth forbids `permissions` from a
+    // browser), which authorization reads as full access, so a browser call
+    // would mint a full-access key nobody chose. Keys are minted through the
+    // oRPC `apiKeys.create`, which requires an explicit choice and calls
+    // `auth.api.createApiKey` server-side (unaffected by this list).
+    // The team writes are closed for the same reason: see TEAM_WRITE_PATHS.
+    disabledPaths: [API_KEY_CREATE_PATH, ...TEAM_WRITE_PATHS],
     // `experimental.joins` would let the Drizzle adapter use the RQB
     // v2 query builder (`db.query.user.findFirst({ with: { session } })`).
     // That requires `relations` passed to drizzle() in
@@ -294,6 +364,11 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
     // Durable audit rows for the identity surface: better-auth owns these routes,
     // so the oRPC audit middleware never sees them. See ./audit-policy.ts.
     hooks: {
+      // Passkey ceremonies run for the host the browser is on, not the
+      // configured BETTER_AUTH_URL. See ./passkey-rp.ts.
+      before: createAuthMiddleware(async (ctx) => {
+        bindPasskeyRelyingParty(ctx);
+      }),
       after: createAuthAuditHook({
         resolveOrganizationId: resolveActiveOrganizationId,
       }),
@@ -403,11 +478,13 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
       twoFactor({ issuer: "otterdeploy" }),
       // WebAuthn passkeys — passwordless sign-in with platform biometrics or a
       // security key, plus a second credential type for password accounts.
-      // `rpID` and `origin` are deliberately omitted: the plugin derives the
-      // rpID from the request's baseURL hostname and validates the origin the
-      // client reports, which is the only workable default for a self-hosted
-      // box reachable at many names (LAN IP, hostname, tunnel) — the same
-      // reasoning as the dynamic `trustedOrigins` above. A passkey is bound to
+      // `rpID` and `origin` are deliberately omitted. The plugin derives the
+      // rpID from `options.baseURL`, which on its own is BETTER_AUTH_URL; the
+      // `hooks.before` above rebinds it to the request's host for the four
+      // ceremony endpoints (./passkey-rp.ts), so a box reachable at many
+      // names (LAN IP, hostname, tunnel) works on each. The origin is the one
+      // the client reports, behind the same-origin `trustedOrigins` rule
+      // above. A passkey is bound to
       // the hostname it was registered on; registering on a raw IP and later
       // moving to a domain means re-registering, which WebAuthn imposes by
       // design. The matching `passkey` table lives in db/schema/auth.ts
@@ -424,11 +501,28 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
       // and `requireName` forces a human label so the list stays identifiable.
       // The matching `apikey` table lives in db/schema/auth.ts (schema: {} uses
       // the plugin's default field names).
+      //
+      // `rateLimit` is set explicitly. Left unset, the plugin
+      // defaults to 10 requests per 24 hours and stamps that budget onto every
+      // new key row, which locks the CLI or a CI job out after its tenth call
+      // of the day. A key is verified once per request (createContext), so this
+      // is the key's per-minute request budget across every endpoint. When it
+      // is exceeded the API answers 429 (see packages/api/src/authz/actor.ts),
+      // not 401. Existing rows were moved onto these values by the
+      // `api_key_rate_limit` migration; keep the two in step.
       apiKey({
         references: "organization",
         defaultPrefix: "otter_",
         enableMetadata: true,
         requireName: true,
+        // The range apiKeys.create's contract enforces, stated here too so
+        // the two cannot drift apart.
+        keyExpiration: API_KEY_EXPIRATION_DAYS,
+        rateLimit: {
+          enabled: true,
+          timeWindow: API_KEY_RATE_LIMIT_WINDOW_MS,
+          maxRequests: API_KEY_RATE_LIMIT_MAX_REQUESTS,
+        },
         schema: {},
       }),
       // OAuth 2.0 Device Authorization Grant (RFC 8628). The CLI requests a
@@ -514,43 +608,18 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
         // email cancels the prior pending invite so duplicates don't pile up.
         invitationExpiresIn: 60 * 60 * 48,
         cancelPendingInvitationsOnReInvite: true,
-        sendInvitationEmail: async (data) => {
-          // Build the accept link against the CANONICAL web origin (where
-          // /accept-invite renders): the verified control-plane FQDN when the
-          // operator has set one, else the env web origin. On a default
-          // self-hosted install CORS_ORIGIN/BETTER_AUTH_URL hold the raw public
-          // IP: the FQDN keeps that IP out of invite emails. Never throws
-          // (falls back to env), so a settings hiccup can't fail inviteMember.
-          const webOrigin = await resolveCanonicalWebOrigin();
-          const inviteUrl = `${webOrigin}/accept-invite/${data.invitation.id}`;
-          // Non-fatal by design: the invitation row is already persisted before
-          // this runs, so a failed email send (e.g. missing/placeholder
-          // RESEND_API_KEY in dev) must NOT fail inviteMember. Swallow the error
-          // and log the accept link for out-of-band delivery; the invite still
-          // shows in the org's pending list either way.
-          try {
-            await sendEmail({
-              to: data.email,
-              subject: `Join ${data.organization.name} on otterdeploy`,
-              react: OrganizationInvitationEmail({
-                organizationName: data.organization.name,
-                inviterName: data.inviter.user.name,
-                inviteUrl,
-                role: String(data.role ?? "member"),
-              }),
-            });
-          } catch (error) {
-            log.warn({
-              invite: {
-                status: "email-failed",
-                email: data.email,
-                // Logged so the operator can deliver the link out-of-band when
-                // email isn't configured (e.g. placeholder RESEND_API_KEY in dev).
-                inviteUrl,
-                detail: error instanceof Error ? error.message : String(error),
-              },
-            });
-          }
+        // Sends, retries transient provider errors, and records the outcome
+        // on the invitation. See ./invitation-email.ts.
+        sendInvitationEmail,
+        organizationHooks: {
+          afterRemoveMember: clearRemovedMemberWorkspace,
+          // A slug the dashboard already answers at `/<slug>` (status pages,
+          // sign-in, the server's /api …) would leave the organization
+          // unreachable. See ./reserved-organization-slug.ts.
+          beforeCreateOrganization: async ({ organization }) =>
+            assertOrganizationSlugAllowed(organization),
+          beforeUpdateOrganization: async ({ organization }) =>
+            assertOrganizationSlugAllowed(organization),
         },
         // RBAC: custom access-control statements + owner/admin/member roles
         // (packages/auth/src/permissions.ts). `auth.api.hasPermission` resolves
@@ -572,8 +641,20 @@ function buildAuth(socialProviders: SocialProvidersConfig) {
               environmentId: { type: "string", required: true },
             },
           },
+          // The latest invitation email's outcome, written by
+          // sendInvitationEmail above; server-owned, never client input.
+          invitation: {
+            additionalFields: {
+              emailStatus: { type: "string", required: false, input: false },
+              emailError: { type: "string", required: false, input: false },
+            },
+          },
         },
       }),
+      // A refused org switch keeps the session's workspace; an
+      // invitation sent twice at once, or retried, is sent once.
+      // See ./organization-guards.ts.
+      organizationGuards(),
     ],
   });
 }

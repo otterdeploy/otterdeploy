@@ -5,6 +5,7 @@
  */
 import type { ComposeFile, ComposeServiceSummary } from "@otterdeploy/shared/compose";
 import type {
+  EnvironmentId,
   GitRepoId,
   OrganizationId,
   ProjectId,
@@ -18,18 +19,23 @@ import { Result } from "better-result";
 
 import { fetchBranchHead } from "../../git/github-app";
 import { resolveRepoCloneBinding } from "../../git/repo-binding";
-import { resolvePlacementSeed } from "../../lib/placement-seed";
-import { getProjectInOrg, upsertProjectEnvVar } from "../project/queries";
+import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
+import { scopeSuffix } from "../../lib/environment/scoping";
+import { resolveRunPlacementSeed } from "../../lib/placement-seed";
+import { getProjectInOrg } from "../project/queries";
+import { resolveNewResourceEnvironment } from "../project/queries/new-resource-environment";
 import { isUniqueViolation } from "../project/views";
 import { enqueueComposeBuild } from "./build-trigger";
-import { createInlineCompose } from "./create-inline";
+import { composeCreateVariables, createInlineCompose } from "./create-inline";
 import { createComposeRecord } from "./queries";
-import { parseGitHubUrl, SECRETISH, stackNameFor } from "./util";
+import { parseGitHubUrl, stackNameFor } from "./util";
 
 export type ComposeProject = NonNullable<Awaited<ReturnType<typeof getProjectInOrg>>>;
 
 export interface ComposeCreateInput {
   projectId: ProjectId;
+  /** Environment the stack is created in. Omitted = the project's main one. */
+  environmentId?: EnvironmentId;
   name?: string;
   source: "inline" | "git";
   composeContent?: string;
@@ -44,6 +50,19 @@ export interface ComposeCreateInput {
   /** Server every child of this stack is seeded onto. See the contract. */
   placementServerId?: string | null;
   deploy: boolean;
+}
+
+/**
+ * Where a new stack lands: its environment, and the suffix that environment
+ * adds to the stack name. The stack name is global and every child container
+ * and named volume derives from it, so a non-main environment's stack has to
+ * carry the suffix or it would claim production's volumes (or fail on
+ * production's name). Main has no suffix, so its stacks keep the names they
+ * have. The same rule the manifest apply follows (manifest-reconcile.ts).
+ */
+export interface ComposeCreateTarget {
+  environmentId: EnvironmentId | null;
+  stackSuffix: string;
 }
 
 export interface ExposedSeed {
@@ -72,32 +91,13 @@ const invalid = (message: string): ComposeCreateFailure => ({ reason: "invalid",
  *  id at this boundary (also canonicalizing a legacy "gitrepo_" spelling). */
 const gitRepoIdSchema = zId(ID_PREFIX.gitRepo);
 
-/**
- * Persist the filled-in `${VAR}` values as project variables so the compose
- * interpolation (and any future redeploy) resolves them. Applies to both
- * inline and git sources.
- */
-async function persistComposeVariables(
-  input: ComposeCreateInput,
-  project: ComposeProject,
-): Promise<void> {
-  if (input.variables.length === 0 || !project.environmentId) return;
-  for (const v of input.variables) {
-    if (!v.value) continue;
-    await upsertProjectEnvVar({
-      scope: { projectId: input.projectId, environmentId: project.environmentId },
-      key: v.key,
-      value: v.value,
-      isSecret: v.secret ?? SECRETISH.test(v.key),
-    });
-  }
-}
-
 /** Git source: build the stack from a bound repo (private-capable via the
  *  GitHub App installation) or, legacy, a pasted public URL. */
 async function createGitCompose(
   input: ComposeCreateInput,
+  organizationId: OrganizationId,
   project: ComposeProject,
+  target: ComposeCreateTarget,
   exposed: ExposedSeed[],
   placementServerId: ServerId | null,
 ): Promise<Result<ComposeCreateOutput, ComposeCreateFailure>> {
@@ -116,7 +116,7 @@ async function createGitCompose(
       return Result.err(invalid(`"${boundRepoId}" is not a repository id`));
     }
     const bound = await Result.tryPromise({
-      try: () => resolveRepoCloneBinding(parsedRepoId.data),
+      try: () => resolveRepoCloneBinding(parsedRepoId.data, organizationId),
       catch: (e) => (e instanceof Error ? e.message : String(e)),
     });
     if (bound.isErr()) return Result.err(invalid(bound.error));
@@ -141,7 +141,7 @@ async function createGitCompose(
 
   // Name from the user, else the repo name.
   const name = input.name?.trim() || repoName;
-  const stackName = stackNameFor(project.slug, name);
+  const stackName = stackNameFor(project.slug, `${name}${target.stackSuffix}`);
   const branch = input.gitRef?.trim() || "main";
   const headRes = await Result.tryPromise({
     try: () => fetchBranchHead(installationId, owner, repoName, branch),
@@ -158,11 +158,10 @@ async function createGitCompose(
     try: () =>
       createComposeRecord({
         projectId: input.projectId,
-        // Stamp the environment like every other create path. Unstamped rows
-        // are only visible because MAIN additionally owns NULL (a legacy
-        // allowance in inEnvironmentScope): a non-main environment would
-        // never see this stack.
-        environmentId: project.environmentId,
+        // The environment the caller asked for (main when omitted), like every
+        // other create path. This used to be the project's main environment
+        // whatever was asked for.
+        environmentId: target.environmentId,
         name,
         source: "git",
         composeContent: null,
@@ -176,6 +175,7 @@ async function createGitCompose(
         services: [],
         exposed,
         placementServerId,
+        variables: composeCreateVariables(input),
       }),
     catch: (e) => (e instanceof Error ? e : new Error(String(e))),
   });
@@ -185,6 +185,7 @@ async function createGitCompose(
   }
 
   await enqueueComposeBuild({
+    organizationId,
     projectId: input.projectId,
     resourceId: created.value.resource.id,
     gitRepoUrl: cloneUrl,
@@ -222,13 +223,20 @@ export async function createComposeResource(args: {
   // Validated before anything is written: at deploy an unresolvable pin
   // degrades to "schedule anywhere", which would silently ignore the machine
   // the operator picked in the install form. See lib/placement-seed.ts.
-  const placement = await resolvePlacementSeed({
+  const placement = await resolveRunPlacementSeed({
     serverId: input.placementServerId,
     organizationId,
   });
   if (placement.isErr()) return Result.err(invalid(placement.error.message));
 
-  await persistComposeVariables(input, project);
+  const environment = await resolveNewResourceEnvironment(input.projectId, input.environmentId);
+  if (environment.isErr()) return Result.err(invalid(environment.error.message));
+  const target: ComposeCreateTarget = {
+    environmentId: environment.value,
+    stackSuffix: scopeSuffix(
+      await resolveRuntimeScope({ projectId: input.projectId, environmentId: environment.value }),
+    ),
+  };
 
   const exposed: ExposedSeed[] = input.exposed.map((e) => ({
     service: e.service,
@@ -237,6 +245,6 @@ export async function createComposeResource(args: {
   }));
 
   return input.source === "git"
-    ? createGitCompose(input, project, exposed, placement.value)
-    : createInlineCompose(input, project, exposed, placement.value, log);
+    ? createGitCompose(input, organizationId, project, target, exposed, placement.value)
+    : createInlineCompose(input, project, target, exposed, placement.value, log);
 }

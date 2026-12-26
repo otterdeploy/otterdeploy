@@ -7,6 +7,7 @@
 import { matchError } from "better-result";
 
 import { requirePermission } from "../..";
+import { gitBuildReason } from "../project/deployments";
 import { enqueueGitBuild } from "../project/manifest-apply";
 import { setServiceBuildServer } from "./build-server";
 import { loadResource } from "./context";
@@ -38,6 +39,12 @@ export const serviceRuntimeRouter = {
         projectId: input.projectId,
         organizationId: context.activeOrganizationId,
         resourceId: input.resourceId,
+        // Deploy on a service that has run before is a redeploy, and its
+        // history should say so rather than read as the first deploy again.
+        reason: await gitBuildReason(input.resourceId),
+        // Who clicked Deploy. The deployment's commit author is who wrote the
+        // code, which is not the same person (and is often a bot).
+        triggeredByUserId: context.session?.user.id ?? null,
         noCache: input.noCache ?? false,
         log: context.log,
       });
@@ -67,16 +74,19 @@ export const serviceRuntimeRouter = {
         context.log,
       );
       if (result.isErr()) {
-        // Resolve errors can propagate from the redeploy. The contract doesn't
-        // enumerate REF_*, so they surface as generic 500s (same as restart).
+        // Resolve errors propagate from the redeploy: typed, and the message
+        // names the reference that broke.
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ServiceNotFoundError: () => errors.NOT_FOUND(),
-          RefMissingResourceError: (e) => new Error(e.message),
-          RefCycleError: (e) => new Error(e.message),
-          RefParseError: (e) => new Error(e.message),
-          RefUnknownVarError: (e) => new Error(e.message),
-          VaultResolveError: (e) => new Error(e.message),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          VaultResolveError: (e) =>
+            e.unavailable
+              ? errors.VAULT_UNAVAILABLE({ message: e.message })
+              : errors.VAULT_UNRESOLVED({ message: e.message }),
         });
       }
       return result.value;
@@ -131,13 +141,19 @@ export const serviceRuntimeRouter = {
           ServiceNotFoundError: () => errors.NOT_FOUND(),
           // The mounts ride along so the UI can name exactly what gets left
           // behind instead of asking the operator to confirm in the abstract.
+          // A server that is not the caller's reads as one that does not exist.
+          UnknownPlacementServerError: () => errors.NOT_FOUND(),
+          PlacementNeedsSwarmError: (e) => errors.PLACEMENT_UNSUPPORTED({ message: e.message }),
           PlacementVolumeLossError: (e) =>
             errors.PLACEMENT_VOLUME_LOSS({ message: e.message, data: { mounts: e.mounts } }),
-          RefMissingResourceError: (e) => new Error(e.message),
-          RefCycleError: (e) => new Error(e.message),
-          RefParseError: (e) => new Error(e.message),
-          RefUnknownVarError: (e) => new Error(e.message),
-          VaultResolveError: (e) => new Error(e.message),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          VaultResolveError: (e) =>
+            e.unavailable
+              ? errors.VAULT_UNAVAILABLE({ message: e.message })
+              : errors.VAULT_UNRESOLVED({ message: e.message }),
         });
       }
       return result.value;
@@ -161,11 +177,14 @@ export const serviceRuntimeRouter = {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ServiceNotFoundError: () => errors.NOT_FOUND(),
-          RefMissingResourceError: (e) => new Error(e.message),
-          RefCycleError: (e) => new Error(e.message),
-          RefParseError: (e) => new Error(e.message),
-          RefUnknownVarError: (e) => new Error(e.message),
-          VaultResolveError: (e) => new Error(e.message),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          VaultResolveError: (e) =>
+            e.unavailable
+              ? errors.VAULT_UNAVAILABLE({ message: e.message })
+              : errors.VAULT_UNRESOLVED({ message: e.message }),
         });
       }
       return result.value;

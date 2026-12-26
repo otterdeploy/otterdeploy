@@ -14,8 +14,15 @@ import { Result } from "better-result";
 
 import type { ProjectNotFoundError } from "../project/errors";
 
-import { resolvePlacementSeed, UnknownPlacementServerError } from "../../lib/placement-seed";
-import { insertDeployment, markDeploymentFailed } from "../project/deployments";
+import {
+  type PlacementNeedsSwarmError,
+  resolveRunPlacementSeed,
+  type UnknownPlacementServerError,
+} from "../../lib/placement-seed";
+import {
+  resolveNewResourceEnvironment,
+  type ResourceEnvironmentNotFoundError,
+} from "../project/queries/new-resource-environment";
 import { resolveEnvironmentScope } from "../project/queries/resource";
 import { loadProject } from "./context";
 import { MissingServiceBuildBindingError, ServiceConflictError, type ResolveError } from "./errors";
@@ -27,12 +34,19 @@ import {
 } from "./inputs";
 import {
   createServiceRecord,
+  deleteServiceRecord,
   getServiceRecord,
   getServiceRecordByName,
   type ServiceRecord,
 } from "./queries";
-import { provisionFresh, settleCreateDeployment } from "./redeploy";
-import { isUniqueViolation, mapServiceView, normalizePorts, type ServiceView } from "./views";
+import { provisionFresh } from "./redeploy";
+import { checkRolloutResolvable, startRollout } from "./rollout";
+import {
+  isUniqueViolation,
+  mapServiceView,
+  normalizePorts,
+  type ServiceMutationView,
+} from "./views";
 
 /**
  * Is this service name already used IN THE TARGET ENVIRONMENT?
@@ -46,9 +60,10 @@ import { isUniqueViolation, mapServiceView, normalizePorts, type ServiceView } f
  */
 async function serviceNameTaken(
   project: { environmentId: EnvironmentId | null },
-  input: { projectId: ProjectId; name: string; environmentId?: EnvironmentId },
+  input: { projectId: ProjectId; name: string },
+  environmentId: EnvironmentId | null,
 ): Promise<boolean> {
-  const scope = resolveEnvironmentScope(project, input.environmentId);
+  const scope = resolveEnvironmentScope(project, environmentId);
   if (!scope) return false;
   return (await getServiceRecordByName(input.projectId, input.name, scope)) !== undefined;
 }
@@ -58,12 +73,14 @@ export async function createService(
   log: RequestLogger,
 ): Promise<
   Result<
-    ServiceView,
+    ServiceMutationView,
     | ProjectNotFoundError
     | ServiceConflictError
     | MissingServiceBuildBindingError
     | ResolveError
     | UnknownPlacementServerError
+    | PlacementNeedsSwarmError
+    | ResourceEnvironmentNotFoundError
   >
 > {
   log.set({
@@ -74,7 +91,13 @@ export async function createService(
   if (projectResult.isErr()) return Result.err(projectResult.error);
   const project = projectResult.value;
 
-  if (await serviceNameTaken(project, input)) {
+  // The environment comes first: a name check against an environment that is
+  // not this project's would answer a question about someone else's rows, and
+  // the insert must never stamp a foreign id. Omitted means main.
+  const environment = await resolveNewResourceEnvironment(input.projectId, input.environmentId);
+  if (environment.isErr()) return Result.err(environment.error);
+
+  if (await serviceNameTaken(project, input, environment.value)) {
     return Result.err(new ServiceConflictError({ name: input.name }));
   }
 
@@ -88,7 +111,7 @@ export async function createService(
   // degrades to "schedule anywhere", which is right for a rollout and wrong
   // for a form the operator just submitted: silently ignoring their choice is
   // how a volume ends up on the wrong disk. See lib/placement-seed.ts.
-  const placement = await resolvePlacementSeed({
+  const placement = await resolveRunPlacementSeed({
     serverId: input.placementServerId,
     organizationId: input.organizationId,
   });
@@ -109,6 +132,7 @@ export async function createService(
         networkName,
         internalHostname,
         placementServerId: placement.value,
+        environmentId: environment.value,
       }),
     );
   } catch (error) {
@@ -118,43 +142,52 @@ export async function createService(
     throw error;
   }
 
-  // Image-sourced creates deploy right here (no build): record the deployment
-  // BEFORE provisioning so the ledger has a row for it (history, logs anchor,
-  // rollback anchor) and buildSwarmSpec stamps its id onto the container's
-  // labels. Git/upload creates skip this: their row is inserted by the build
-  // enqueue (manifest-apply-git / upload-source) when the build actually starts.
-  // Compose stacks don't pass through here (reconcileStackServices owns its
-  // own per-service rows). The image is prebuilt/pulled: nothing compiles -
-  // so the row starts at "pending", not "building".
-  const deploysNow = !record.service.image.startsWith("pending:");
-  const deploymentRow = deploysNow
-    ? await insertDeployment({
-        resourceId: record.service.resourceId,
-        image: record.service.image,
-        reason: "create",
-        status: "pending",
-        snapshot: { image: record.service.image, source },
-      })
-    : null;
-
-  const provisioned = await provisionFresh(input.projectId, record, projectSlug, log);
-  if (provisioned.isErr()) {
-    if (deploymentRow) {
-      await markDeploymentFailed(deploymentRow.id, provisioned.error.message).catch(
-        () => undefined,
-      );
-    }
-    return Result.err(provisioned.error);
+  // Git/upload creates sit on a placeholder image until their first build:
+  // nothing to roll, and their row is inserted by the build enqueue.
+  if (record.service.image.startsWith("pending:")) {
+    const provisioned = await provisionFresh(input.projectId, record, projectSlug, log);
+    if (provisioned.isErr()) return Result.err(provisioned.error);
+    const refreshed = await getServiceRecord(input.projectId, record.service.resourceId);
+    const view = await mapServiceView(refreshed ?? record, projectSlug, provisioned.value);
+    return Result.ok({ ...view, deploymentId: null });
   }
-  const runtime = provisioned.value;
-  await settleCreateDeployment(
-    deploymentRow?.id ?? null,
-    record.service.resourceId,
-    runtime.status,
-    runtime.errorMessage,
-  );
-  log.set({ provision: { service: serviceName, status: runtime.status } });
+
+  // Image-sourced creates deploy now, off the request (./rollout.ts): the
+  // health-gated first start can outlast the request's deadline. The row is
+  // recorded first (history, logs anchor, rollback anchor, and the id
+  // buildSwarmSpec stamps onto the container) and its id is the answer; the
+  // outcome lands on it. A broken env reference is still refused here.
+  const resolvable = await checkRolloutResolvable(input.projectId, record.service.resourceId);
+  if (resolvable.isErr()) {
+    // The env did not resolve (a broken reference, a vault provider that is
+    // not configured): the create is refused with a 4xx, and a 4xx means
+    // nothing was created. Keeping the row made the corrected retry answer
+    // 409 CONFLICT under the same name. The env, port and service rows go
+    // with it (ON DELETE CASCADE).
+    await deleteServiceRecord(record.service.resourceId);
+    return Result.err(resolvable.error);
+  }
+  const deploymentId = await startRollout({
+    kind: "create",
+    projectId: input.projectId,
+    organizationId: input.organizationId,
+    resourceId: record.service.resourceId,
+    reason: "create",
+    image: record.service.image,
+    snapshot: { image: record.service.image, source },
+    fanOut: false,
+    log,
+  });
+  log.set({ provision: { service: serviceName, deploymentId } });
 
   const refreshed = await getServiceRecord(input.projectId, record.service.resourceId);
-  return Result.ok(await mapServiceView(refreshed ?? record, projectSlug, runtime));
+  // Honest about the moment: the first version is starting, not yet up.
+  const view = await mapServiceView(refreshed ?? record, projectSlug, {
+    serviceId: null,
+    serviceName,
+    networkName,
+    status: "starting",
+    health: null,
+  });
+  return Result.ok({ ...view, deploymentId });
 }

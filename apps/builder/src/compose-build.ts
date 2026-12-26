@@ -6,6 +6,7 @@ import { parseCompose } from "@otterdeploy/api/stack/compose/parse";
 import { summarizeCompose } from "@otterdeploy/api/stack/compose/summary";
 import { db } from "@otterdeploy/db";
 import { composeResource, deployment, resource } from "@otterdeploy/db/schema";
+import { env } from "@otterdeploy/env/server";
 import { COMPOSE_FILENAMES } from "@otterdeploy/shared/compose";
 /**
  * Build path for `type: compose` resources with `build:` services.
@@ -25,15 +26,21 @@ import { Result } from "better-result";
 import { eq } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { LogSink } from "./log-stream";
 
 import { ensureBuildxBuilder } from "./buildx";
 import { buildComposeService } from "./compose-build-service";
 import { acquireComposeSource, loadComposeBuildContext } from "./compose-source";
-import { BuildStepError, InvalidDeploymentError } from "./errors";
+import {
+  BuildIsolationError,
+  BuildStepError,
+  type DeploymentSupersededError,
+  InvalidDeploymentError,
+} from "./errors";
 import { PipelineLoadError } from "./load";
+import { transitionStep } from "./pipeline-steps";
 import { markBuilding, markImageReady, markRunning } from "./state";
 
 /** True when the deployment's resource is a compose stack (drives dispatch). */
@@ -51,7 +58,16 @@ export async function runComposeBuild(
   opts: { deploymentId: DeploymentId },
   sink: LogSink,
   work: { path: string | null },
-): Promise<Result<string, PipelineLoadError | BuildStepError | InvalidDeploymentError>> {
+): Promise<
+  Result<
+    string,
+    | PipelineLoadError
+    | BuildStepError
+    | BuildIsolationError
+    | InvalidDeploymentError
+    | DeploymentSupersededError
+  >
+> {
   return Result.gen(async function* () {
     const ctx = yield* await Result.tryPromise({
       try: () => loadComposeBuildContext(opts.deploymentId),
@@ -59,10 +75,7 @@ export async function runComposeBuild(
         cause instanceof PipelineLoadError ? cause : new BuildStepError({ step: "load", cause }),
     });
 
-    yield* await Result.tryPromise({
-      try: () => markBuilding(opts.deploymentId),
-      catch: (cause) => new BuildStepError({ step: "mark-building", cause }),
-    });
+    yield* await transitionStep("mark-building", opts.deploymentId, markBuilding);
 
     const { gitSha, gitRef } = ctx.deployment;
     if (!gitSha || !gitRef) {
@@ -116,9 +129,13 @@ export async function runComposeBuild(
       );
     }
 
-    // Best-effort persistent layer cache, shared across this stack's services
-    // (each keyed by its own image repo below). Null → no cache, default build.
-    const cacheBuilder = await ensureBuildxBuilder(sink);
+    // Ready the isolated rootless build backend, shared across this stack's
+    // services (each cache-namespaced by org/project/image below). FAILS CLOSED
+    // on a configured install (od-48w); null only under the explicit opt-out.
+    const cacheBuilder = yield* await ensureBuildxBuilder(sink, {
+      buildkitHost: env.BUILDKIT_HOST,
+      allowUnisolated: env.BUILDER_ALLOW_UNISOLATED,
+    });
 
     // Build each `build:` service to its own image; image-only services pass
     // through untouched.
@@ -144,6 +161,8 @@ export async function runComposeBuild(
       builtImages[svc.name] = yield* await buildComposeService({
         serviceName: svc.name,
         build: svc.build,
+        organizationId: ctx.project.organizationId,
+        projectId: ctx.project.id,
         imageRepository: ctx.imageRepository,
         registry: ctx.registry,
         workDir,
@@ -185,6 +204,9 @@ export async function runComposeBuild(
             projectId: ctx.project.id,
             resourceId: ctx.resource.id,
             deploymentId: opts.deploymentId,
+            // A git stack's env_file targets live in this checkout, beside
+            // the compose file; nothing after the build can read them.
+            sourceDir: join(workDir, subdir, dirname(found)),
           },
           "redeploy",
         );
@@ -212,10 +234,7 @@ export async function runComposeBuild(
       );
     }
 
-    yield* await Result.tryPromise({
-      try: () => markRunning(opts.deploymentId),
-      catch: (cause) => new BuildStepError({ step: "mark-running", cause }),
-    });
+    yield* await transitionStep("mark-running", opts.deploymentId, markRunning);
 
     return Result.ok(ctx.compose.stackName);
   });

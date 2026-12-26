@@ -28,7 +28,7 @@ interface ProjectMetricsSectionProps {
 }
 
 export function ProjectMetricsSection({ projectId, windowMinutes }: ProjectMetricsSectionProps) {
-  const { orgSlug } = useParams({ from: "/_app/$orgSlug/_shell/$projectSlug" });
+  const { orgSlug } = useParams({ from: "/_app/$orgSlug/_shell/projects/$projectSlug" });
   const agg = useProjectAggregateMetrics(projectId, windowMinutes);
 
   const aggHasData = agg.rows.length > 0;
@@ -71,6 +71,7 @@ export function ProjectMetricsSection({ projectId, windowMinutes }: ProjectMetri
             <TimeSeriesChart
               smooth
               data={agg.rows}
+              timeWindow={agg.timeWindow}
               ariaLabel="Project CPU usage over the selected window"
               format={(v) => formatPercent(v, 1)}
               series={[{ dataKey: "cpuPct", label: "CPU", color: CPU_COLOR }]}
@@ -89,6 +90,7 @@ export function ProjectMetricsSection({ projectId, windowMinutes }: ProjectMetri
             <TimeSeriesChart
               smooth
               data={agg.rows}
+              timeWindow={agg.timeWindow}
               ariaLabel="Project memory usage over the selected window"
               format={(v) => formatBytes(v)}
               series={[{ dataKey: "memBytes", label: "Memory", color: MEMORY_COLOR }]}
@@ -100,7 +102,7 @@ export function ProjectMetricsSection({ projectId, windowMinutes }: ProjectMetri
       <p className="text-xs text-muted-foreground">
         Traffic, latency, and visitors live on the{" "}
         <Link
-          to="/$orgSlug/analytics"
+          to="/$orgSlug/monitoring/analytics"
           params={{ orgSlug }}
           search={{ range: "24h" }}
           className="text-foreground underline-offset-2 hover:underline"

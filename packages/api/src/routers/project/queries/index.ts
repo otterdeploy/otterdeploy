@@ -25,6 +25,8 @@ export {
   updateProjectRecord,
 } from "./project";
 
+export { isProjectSlugTaken, suggestFreeProjectSlug } from "./project-slug";
+
 export {
   createDatabaseResourceRecord,
   getDatabaseResourceByProjectAndName,
@@ -39,6 +41,8 @@ export {
   updateDatabaseResourceStatus,
   type DatabaseResourceRecord,
 } from "./postgres-resource";
+
+export { setDatabaseResourceExtraEnvAt } from "./database-env";
 
 export {
   deleteDraftCredential,
@@ -60,9 +64,10 @@ export {
 } from "./resource";
 
 export {
-  bulkReplaceProjectEnvVars,
+  bulkReplaceProjectEnvVarsAt,
   deleteProjectEnvVar,
   listProjectEnvVars,
+  listSecretProjectEnvKeys,
   upsertProjectEnvVar,
   type ProjectEnvVarRow,
 } from "./project-env";

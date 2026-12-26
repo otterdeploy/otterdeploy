@@ -59,11 +59,14 @@ export function dumpCommand(ctx: DumpTarget): {
         cmd: [
           "sh",
           "-c",
-          `exec mysqldump -u ${shellQuote(ctx.username)} ${shellQuote(ctx.databaseName)}`,
+          mysqlFamilyExec(
+            MYSQL_FAMILY_DUMP,
+            `-u ${shellQuote(ctx.username)} ${shellQuote(ctx.databaseName)}`,
+          ),
         ],
         env: [`MYSQL_PWD=${ctx.password}`],
         ext: "sql.gz",
-        method: "mysqldump | gzip",
+        method: "mariadb-dump (mysqldump on MySQL images)",
       };
     case "mongodb":
       return {
@@ -89,7 +92,24 @@ export function dumpCommand(ctx: DumpTarget): {
   }
 }
 
-export function shellQuote(s: string): string {
+/**
+ * The MySQL-family tools under both names. MariaDB 11+ images ship ONLY the
+ * `mariadb-*` names (the `mysql*` compatibility symlinks are gone, so a
+ * `mysqldump` backup exited 127 on every managed MariaDB);
+ * MySQL images (a compose stack's `mysql` service backs up through this same
+ * engine) ship only the `mysql*` names. The command probes for the MariaDB
+ * name first and falls back, so one argv works on either image.
+ */
+const MYSQL_FAMILY_DUMP = { mariadb: "mariadb-dump", mysql: "mysqldump" } as const;
+const MYSQL_FAMILY_CLIENT = { mariadb: "mariadb", mysql: "mysql" } as const;
+
+/** `sh -c` body that execs whichever name of `tool` the image has, with
+ *  `args` (already shell-quoted). */
+function mysqlFamilyExec(tool: { mariadb: string; mysql: string }, args: string): string {
+  return `if command -v ${tool.mariadb} >/dev/null 2>&1; then exec ${tool.mariadb} ${args}; else exec ${tool.mysql} ${args}; fi`;
+}
+
+function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
@@ -121,7 +141,13 @@ export function physicalDumpCommand(ctx: DumpTarget): {
  * live database. Same in-container exec model, so credentials stay off the
  * wire and the restore client matches the server version by construction.
  */
-export function restoreCommand(ctx: DumpTarget): { cmd: string[]; env: string[]; method: string } {
+export function restoreCommand(
+  ctx: DumpTarget,
+  /** The database the dump was TAKEN from. A mongodump archive carries its
+   *  namespaces (`<source>.<collection>`); restoring into another database
+   *  renames them, or mongorestore filters every one out and "succeeds". */
+  source: { databaseName: string } = ctx,
+): { cmd: string[]; env: string[]; method: string } {
   switch (ctx.engine) {
     case "postgres":
       return {
@@ -139,16 +165,18 @@ export function restoreCommand(ctx: DumpTarget): { cmd: string[]; env: string[];
         method: "pg_restore --clean --if-exists",
       };
     case "mariadb":
-      // mysqldump emits plain SQL; the mysql client replays it. mariadb images
-      // ship both `mysql` and `mariadb` client names; `mysql` exists on both.
+      // The dump is plain SQL; the engine's own client replays it.
       return {
         cmd: [
           "sh",
           "-c",
-          `exec mysql -u ${shellQuote(ctx.username)} ${shellQuote(ctx.databaseName)}`,
+          mysqlFamilyExec(
+            MYSQL_FAMILY_CLIENT,
+            `-u ${shellQuote(ctx.username)} ${shellQuote(ctx.databaseName)}`,
+          ),
         ],
         env: [`MYSQL_PWD=${ctx.password}`],
-        method: "mysql < dump.sql",
+        method: "mariadb < dump.sql (mysql on MySQL images)",
       };
     case "mongodb":
       return {
@@ -156,7 +184,7 @@ export function restoreCommand(ctx: DumpTarget): { cmd: string[]; env: string[];
           "mongorestore",
           "--archive",
           "--drop",
-          `--nsInclude=${ctx.databaseName}.*`,
+          ...mongoNamespaceArgs(source.databaseName, ctx.databaseName),
           `--username=${ctx.username}`,
           `--password=${ctx.password}`,
           "--authenticationDatabase=admin",
@@ -169,6 +197,88 @@ export function restoreCommand(ctx: DumpTarget): { cmd: string[]; env: string[];
     default:
       throw new Error(`in-place restore is not supported for engine "${ctx.engine}"`);
   }
+}
+
+/** A database name as a literal inside a mongorestore namespace pattern:
+ *  `*` is the wildcard, and literal asterisks and backslashes are escaped
+ *  with a backslash (mongorestore docs, --nsFrom). MongoDB database names
+ *  cannot contain `$`, so the `$var$` syntax needs no escape here. */
+function mongoNamespaceLiteral(name: string): string {
+  return name.replace(/[\\*]/g, (c) => `\\${c}`);
+}
+
+/**
+ * mongorestore namespace flags: take the archive's `<source>.*` collections
+ * and, when the target is another database, write them as `<target>.*`.
+ * Filtering on the TARGET name (the old `--nsInclude=<target>.*`) matched
+ * nothing in an archive of another database: 0 documents restored, exit 0,
+ * and a restore reported as succeeded.
+ */
+export function mongoNamespaceArgs(sourceDatabase: string, targetDatabase: string): string[] {
+  const from = mongoNamespaceLiteral(sourceDatabase);
+  const include = `--nsInclude=${from}.*`;
+  if (sourceDatabase === targetDatabase) return [include];
+  const to = mongoNamespaceLiteral(targetDatabase);
+  return [include, `--nsFrom=${from}.*`, `--nsTo=${to}.*`];
+}
+
+/** mongorestore's closing line: "N document(s) restored successfully. M document(s) failed to restore." */
+const MONGO_RESTORE_SUMMARY =
+  /(\d+) document\(s\) restored successfully\. (\d+) document\(s\) failed to restore/;
+
+/**
+ * Why a restore client that exited 0 still did not restore the snapshot, or
+ * null when it did. Only mongorestore needs this: it exits 0 having written
+ * nothing (every namespace filtered out) or with documents it failed to
+ * insert. A summary it did not print is not evidence either way.
+ */
+export function restoreShortfall(engine: DatabaseEngine, stderr: string): string | null {
+  if (engine !== "mongodb") return null;
+  const summary = MONGO_RESTORE_SUMMARY.exec(stderr);
+  if (!summary) return null;
+  const restored = Number(summary[1]);
+  const failed = Number(summary[2]);
+  if (failed > 0) return `mongorestore failed to restore ${failed} document(s)`;
+  if (restored === 0) {
+    return "mongorestore restored 0 documents: the snapshot held nothing it could write into this database";
+  }
+  return null;
+}
+
+/** One `pg_restore: error:` line, whatever it says. */
+const PG_RESTORE_ERROR_LINE = /^pg_restore: error: /gm;
+/** pg_restore's closing count of the statements that failed. */
+const PG_RESTORE_ERRORS_IGNORED = /^pg_restore: warning: errors ignored on restore: (\d+)$/m;
+/** The `--clean` drop of a partition's own copy of its parent's primary-key or
+ *  unique constraint, with the statement that raised it. */
+const PG_RESTORE_INHERITED_DROP =
+  /^pg_restore: error: could not execute query: ERROR: {2}cannot drop inherited constraint "[^"\n]+" of relation "[^"\n]+"\nCommand was: ALTER TABLE IF EXISTS ONLY [^\n]+ DROP CONSTRAINT IF EXISTS [^\n]+;$/gm;
+
+/**
+ * Whether a restore client's non-zero exit failed nothing that matters.
+ *
+ * `pg_restore --clean` drops every object of the dump in reverse order before
+ * recreating it, and for a partitioned table with a primary key or unique
+ * constraint pg_dump lists each partition's copy of that constraint as its own
+ * entry. Into a database that still holds the table (any in-place restore that
+ * is not into an empty database) the partition's drop comes first and fails,
+ * "cannot drop inherited constraint", the parent's drop right after removes it
+ * anyway, and every object is recreated from the dump. pg_restore still exits
+ * 1, which failed every such restore. Only those drops are forgiven: any
+ * other error, or an error count that does not add up, is a failed restore.
+ */
+export function restoreFailureIsBenign(
+  engine: DatabaseEngine,
+  exitCode: number,
+  stderr: string,
+): boolean {
+  if (engine !== "postgres" || exitCode !== 1) return false;
+  const errors = stderr.match(PG_RESTORE_ERROR_LINE)?.length ?? 0;
+  const ignored = PG_RESTORE_ERRORS_IGNORED.exec(stderr);
+  const inheritedDrops = stderr.match(PG_RESTORE_INHERITED_DROP)?.length ?? 0;
+  return (
+    errors > 0 && ignored !== null && Number(ignored[1]) === errors && inheritedDrops === errors
+  );
 }
 
 /** Filesystem the engine's data lives on inside its container, for the
