@@ -1,5 +1,6 @@
 {
   "common": {
+    "zoneTitle": "Zeiten in {{zone}} (Zeitzone deines Browsers). Für UTC mit der Maus über eine Zeit fahren.",
     "search": "Suchen",
     "searchOrRun": "Suchen oder Befehl ausführen...",
     "loading": "Lädt…",
@@ -218,6 +219,16 @@
     "secrets": "Secrets"
   },
   "projects": {
+    "applyNote": {
+      "database": "Beim Anwenden zieht Otterdeploy das Image, legt ein Volume an, startet die Datenbank, registriert internes DNS und bindet sie ins interne Netzwerk ein, meist in etwa 45 Sekunden.",
+      "image": "Beim Anwenden zieht Otterdeploy das Image, registriert internes DNS und bindet den Dienst ins interne Netzwerk ein, meist in etwa 45 Sekunden.",
+      "build": "Beim Anwenden baut Otterdeploy das Image aus dem Quellcode, registriert internes DNS und bindet den Dienst ins interne Netzwerk ein, meist in etwa 90 Sekunden.",
+      "docker": "Er läuft als Docker-Container.",
+      "dockerSingle": "Er läuft als ein Docker-Container: Diese Installation nutzt einfaches Docker mit einem Container pro Dienst.",
+      "otterd": "Er läuft auf otterd.",
+      "swarm_one": "Er wird mit {{count}} Replica über Docker Swarm deployt.",
+      "swarm_other": "Er wird mit {{count}} Replicas über Docker Swarm deployt."
+    },
     "title": "Projekte",
     "subtitle": "Öffne ein Projekt, um seine Services, Datenbanken und Routen zu verwalten.",
     "newProject": "Neues Projekt",
@@ -635,6 +646,9 @@
     "nextPage": "Nächste Seite"
   },
   "logs": {
+    "message": "Nachricht",
+    "fields": "Felder",
+    "zoneTitle": "Zeiten in {{zone}} (Zeitzone deines Browsers). Öffne eine Zeile für den UTC-Zeitstempel.",
     "allServices": "Alle Services",
     "filterVisible": "sichtbare Meldungen filtern…",
     "copyVisible": "Sichtbare Zeilen kopieren",
@@ -1772,6 +1786,9 @@
     "view": "Ansehen"
   },
   "edgeLogs": {
+    "probeIndexPage": "Indexseite, nicht ausgeliefert",
+    "probeFallbackDetail": "Scanner-Anfrage ({{category}}). Der Host hat mit seiner Indexseite geantwortet ({{size}}, dieselbe Antwort wie /), die Datei wurde also nicht ausgeliefert.",
+    "probeDetail": "Scanner-Anfrage ({{category}}). Antwort {{status}}, {{size}}.",
     "events": "Edge-Ereignisse",
     "accessLogs": "Edge-Zugriffslogs",
     "searchEvents": "Meldung, Host, Fehler suchen…",
@@ -1882,6 +1899,12 @@
     }
   },
   "domains": {
+    "tlsRowSelfSigned": "Selbstsigniert für {{host}}, daher warnen Browser. Eine eigene Domain, die auf diesen Server zeigt, erhält automatisch ein vertrauenswürdiges Let's-Encrypt-Zertifikat.",
+    "tlsRowTrusted": "Let's Encrypt für Hostnamen, die auf diesen Server zeigen · automatisch ausgestellt und erneuert",
+    "hostSelfSigned": "{{host}} (selbstsigniert)",
+    "selfSignedNote": "{{host}} wird mit einem selbstsignierten Zertifikat ausgeliefert, daher warnen Browser. Füge eine eigene Domain hinzu, die auf diesen Server zeigt: Sie erhält automatisch ein vertrauenswürdiges Let's-Encrypt-Zertifikat.",
+    "selfSignedTile": "selbstsigniertes Zertifikat · Browser warnen",
+    "uploadedHint": "Wird mit einem unter Edge → Zertifikate hochgeladenen Zertifikat ausgeliefert.",
     "targetPort": "Ziel-Port",
     "noPublishedPort": "kein veröffentlichter Port",
     "domain": "Domain",
@@ -2288,12 +2311,13 @@
       "footerTimes": "Zeiten in {{tz}}",
       "footerUpdated": "aktualisiert {{ago}}",
       "footerSource": "Seitenaufrufe & Besucher vom Tracker; Requests & Latenz unter Traffic",
-      "nudgeNoSite": "Web-Analytics ist für {{project}} noch nicht eingerichtet.",
       "nudgeSetUp": "Einrichten",
-      "nudgeWaiting": "Warte auf den ersten Seitenaufruf von {{project}}.",
       "nudgeShowSnippet": "Snippet anzeigen",
-      "nudgeWaitingAny": "Sites sind eingerichtet, aber es ist noch kein Seitenaufruf eingetroffen.",
-      "nudgeNone": "Web-Analytics ist noch für kein Projekt eingerichtet.",
+      "setupTitle": "Web-Analytics ist noch nicht eingerichtet",
+      "setupBody": "Füge den Tracker zu einem Projekt hinzu, um hier Besucher, Seiten und Quellen zu sehen. Bis eine Site eingerichtet ist, wird nichts erfasst.",
+      "waitingTitle": "Warte auf den ersten Seitenaufruf",
+      "waitingBody": "Der Tracker für {{project}} ist eingerichtet. Besucher, Seiten und Quellen erscheinen hier, sobald der erste Seitenaufruf eintrifft.",
+      "setUpProject": "Web-Analytics für {{project}} einrichten",
       "showing": "{{shown}} von {{loaded}} angezeigt",
       "noDataHint": "In diesem Zeitraum und mit diesen Filtern gab es keine Treffer für diese Dimension.",
       "inRange": "Besucher im Zeitraum",

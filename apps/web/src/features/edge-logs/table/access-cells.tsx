@@ -9,9 +9,16 @@
  * drift from the badges and dots the rest of the app uses.
  */
 
+import type { ReactNode } from "react";
+
+import { formatBytes } from "@otterdeploy/shared/format";
+import { useTranslation } from "react-i18next";
+
 import type { BadgeTone } from "@/shared/components/data-table/schema/types";
 
+import { classifyThreat } from "@/features/edge-logs/threat";
 import { countryFlag } from "@/shared/lib/country";
+import { cn } from "@/shared/lib/utils";
 
 /** GET reads, POST creates, PUT/PATCH change, DELETE removes — in that order
  *  of how much a mistake costs. */
@@ -90,5 +97,73 @@ export function CountryLabel({ code }: { code: string }) {
       ) : null}
       <span className="truncate">{code}</span>
     </span>
+  );
+}
+
+/** What a probe row has to say about itself. */
+export interface ProbeReading {
+  /** The probe category, e.g. `secret-file`. */
+  category: string;
+  /** The app answered with its index page, so the file was not served. */
+  fallback: boolean;
+  status: number;
+  /** Size of what came back, formatted. */
+  size: string;
+}
+
+/**
+ * A scanner probe, read honestly.
+ *
+ * The category stays on every probe: someone asked this host for `/.env`, and
+ * that is worth knowing whatever the answer was. What changes is the claim.
+ * A single-page app answers every unknown path with its index page, so a probe
+ * "succeeding" with a 200 is usually the SPA fallback, not a leaked file; the
+ * server recognises that from the response size (see `spaFallback` in
+ * `routers/edge-logs/access-table.ts`). Those rows say so and drop the alarm
+ * colour, so the red tag is left for a probe that actually got something.
+ */
+export function readProbe(row: {
+  path: string;
+  status: number;
+  resBytes: number;
+  spaFallback: boolean;
+}): ProbeReading | null {
+  const category = classifyThreat(row.path);
+  if (category === null) return null;
+  return {
+    category,
+    fallback: row.spaFallback,
+    status: row.status,
+    size: formatBytes(row.resBytes),
+  };
+}
+
+/** A probed path: the probe tag in front, and, when the answer was only the
+ *  app's index page, a note saying the file was not served. The hover says
+ *  what came back, in plain words. */
+export function ProbedPath({ probe, children }: { probe: ProbeReading; children: ReactNode }) {
+  const { t } = useTranslation();
+  const { category, status, size } = probe;
+  const detail = probe.fallback
+    ? t("edgeLogs.probeFallbackDetail", { category, size })
+    : t("edgeLogs.probeDetail", { category, status, size });
+  return (
+    <>
+      <span
+        title={detail}
+        className={cn(
+          "shrink-0 rounded-[3px] px-1 py-px font-mono text-[9.5px] font-semibold tracking-wide uppercase",
+          probe.fallback ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive",
+        )}
+      >
+        {category}
+      </span>
+      {children}
+      {probe.fallback ? (
+        <span className="shrink-0 text-[11px] text-muted-foreground" title={detail}>
+          {t("edgeLogs.probeIndexPage")}
+        </span>
+      ) : null}
+    </>
   );
 }

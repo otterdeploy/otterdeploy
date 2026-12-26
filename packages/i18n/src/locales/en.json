@@ -1,5 +1,6 @@
 {
   "common": {
+    "zoneTitle": "Times shown in {{zone}} (your browser's zone). Hover a time for UTC.",
     "search": "Search",
     "searchOrRun": "Search or run a command...",
     "loading": "Loading…",
@@ -218,6 +219,16 @@
     "secrets": "Secrets"
   },
   "projects": {
+    "applyNote": {
+      "database": "On apply, Otterdeploy will pull the image, provision a volume, start the database, register internal DNS, and wire it onto the internal network, usually about 45 seconds.",
+      "image": "On apply, Otterdeploy will pull the image, register internal DNS, and wire the service onto the internal network, usually about 45 seconds.",
+      "build": "On apply, Otterdeploy will build the image from source, register internal DNS, and wire the service onto the internal network, usually about 90 seconds.",
+      "docker": "It runs as a Docker container.",
+      "dockerSingle": "It runs as one Docker container: this install runs plain Docker, which runs one container per service.",
+      "otterd": "It runs on otterd.",
+      "swarm_one": "It deploys {{count}} replica via Docker Swarm.",
+      "swarm_other": "It deploys {{count}} replicas via Docker Swarm."
+    },
     "title": "Projects",
     "subtitle": "Open a project to manage its services, databases, and routes.",
     "newProject": "New project",
@@ -635,6 +646,9 @@
     "nextPage": "Next page"
   },
   "logs": {
+    "message": "Message",
+    "fields": "Fields",
+    "zoneTitle": "Times shown in {{zone}} (your browser's zone). Open a row for the UTC stamp.",
     "allServices": "All services",
     "filterVisible": "filter visible messages…",
     "copyVisible": "Copy visible lines",
@@ -1772,6 +1786,9 @@
     "view": "View"
   },
   "edgeLogs": {
+    "probeIndexPage": "index page, not served",
+    "probeFallbackDetail": "Scanner probe ({{category}}). The host answered with its index page ({{size}}, the same response as /), so the file was not served.",
+    "probeDetail": "Scanner probe ({{category}}). Response {{status}}, {{size}}.",
     "events": "Edge events",
     "accessLogs": "Edge access logs",
     "searchEvents": "search message, host, error…",
@@ -1882,6 +1899,12 @@
     }
   },
   "domains": {
+    "tlsRowSelfSigned": "Self-signed for {{host}}, so browsers will warn. A custom domain pointed at this server gets a trusted Let's Encrypt certificate automatically.",
+    "tlsRowTrusted": "Let's Encrypt for hostnames that point at this server · issued and renewed automatically",
+    "hostSelfSigned": "{{host}} (self-signed)",
+    "selfSignedNote": "{{host}} is served with a self-signed certificate, so browsers will warn. Add a custom domain pointed at this server and it gets a trusted Let's Encrypt certificate automatically.",
+    "selfSignedTile": "self-signed certificate · browsers warn",
+    "uploadedHint": "Served with a certificate uploaded under Edge → Certificates.",
     "targetPort": "Target port",
     "noPublishedPort": "no published port",
     "domain": "Domain",
@@ -2288,12 +2311,13 @@
       "footerTimes": "Times in {{tz}}",
       "footerUpdated": "updated {{ago}}",
       "footerSource": "pageviews & visitors from the tracker; requests & latency live under Traffic",
-      "nudgeNoSite": "Web analytics isn't set up for {{project}} yet.",
       "nudgeSetUp": "Set up",
-      "nudgeWaiting": "Waiting for the first pageview from {{project}}.",
       "nudgeShowSnippet": "Show snippet",
-      "nudgeWaitingAny": "Sites are set up, but no pageview has arrived yet.",
-      "nudgeNone": "Web analytics isn't set up for any project yet.",
+      "setupTitle": "Web analytics isn't set up yet",
+      "setupBody": "Add the tracker to a project to see its visitors, pages and sources here. Nothing is collected until a site is set up.",
+      "waitingTitle": "Waiting for the first pageview",
+      "waitingBody": "The tracker for {{project}} is set up. Visitors, pages and sources appear here as soon as the first pageview arrives.",
+      "setUpProject": "Set up web analytics for {{project}}",
       "showing": "Showing {{shown}} of {{loaded}}",
       "noDataHint": "Nothing matched this dimension in the selected range and filters.",
       "inRange": "visitors in range",

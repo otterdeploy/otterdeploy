@@ -1,5 +1,6 @@
 {
   "common": {
+    "zoneTitle": "Horas en {{zone}} (zona de tu navegador). Pasa el cursor sobre una hora para ver UTC.",
     "search": "Buscar",
     "loading": "Cargando…",
     "save": "Guardar",
@@ -218,6 +219,16 @@
     "secrets": "Secretos"
   },
   "projects": {
+    "applyNote": {
+      "database": "Al aplicar, Otterdeploy descargará la imagen, creará un volumen, iniciará la base de datos, registrará el DNS interno y la conectará a la red interna, normalmente en unos 45 segundos.",
+      "image": "Al aplicar, Otterdeploy descargará la imagen, registrará el DNS interno y conectará el servicio a la red interna, normalmente en unos 45 segundos.",
+      "build": "Al aplicar, Otterdeploy construirá la imagen desde el código, registrará el DNS interno y conectará el servicio a la red interna, normalmente en unos 90 segundos.",
+      "docker": "Se ejecuta como un contenedor Docker.",
+      "dockerSingle": "Se ejecuta como un solo contenedor Docker: esta instalación usa Docker simple, con un contenedor por servicio.",
+      "otterd": "Se ejecuta en otterd.",
+      "swarm_one": "Despliega {{count}} réplica mediante Docker Swarm.",
+      "swarm_other": "Despliega {{count}} réplicas mediante Docker Swarm."
+    },
     "title": "Proyectos",
     "subtitle": "Abre un proyecto para gestionar sus servicios, bases de datos y rutas.",
     "newProject": "Nuevo proyecto",
@@ -635,6 +646,9 @@
     "nextPage": "Página siguiente"
   },
   "logs": {
+    "message": "Mensaje",
+    "fields": "Campos",
+    "zoneTitle": "Horas en {{zone}} (zona de tu navegador). Abre una fila para ver la marca UTC.",
     "allServices": "Todos los servicios",
     "filterVisible": "filtrar mensajes visibles…",
     "copyVisible": "Copiar líneas visibles",
@@ -1772,6 +1786,9 @@
     "view": "Ver"
   },
   "edgeLogs": {
+    "probeIndexPage": "página de inicio, no servido",
+    "probeFallbackDetail": "Sondeo de escáner ({{category}}). El host respondió con su página de inicio ({{size}}, la misma respuesta que /), así que el archivo no se sirvió.",
+    "probeDetail": "Sondeo de escáner ({{category}}). Respuesta {{status}}, {{size}}.",
     "events": "Eventos del edge",
     "accessLogs": "Registros de acceso del edge",
     "searchEvents": "buscar mensaje, host, error…",
@@ -1882,6 +1899,12 @@
     }
   },
   "domains": {
+    "tlsRowSelfSigned": "Autofirmado para {{host}}, así que los navegadores avisarán. Un dominio propio que apunte a este servidor obtiene automáticamente un certificado de confianza de Let's Encrypt.",
+    "tlsRowTrusted": "Let's Encrypt para los hosts que apuntan a este servidor · emitido y renovado automáticamente",
+    "hostSelfSigned": "{{host}} (autofirmado)",
+    "selfSignedNote": "{{host}} se sirve con un certificado autofirmado, así que los navegadores avisarán. Añade un dominio propio que apunte a este servidor y obtendrá automáticamente un certificado de confianza de Let's Encrypt.",
+    "selfSignedTile": "certificado autofirmado · los navegadores avisan",
+    "uploadedHint": "Se sirve con un certificado subido en Edge → Certificados.",
     "targetPort": "Puerto de destino",
     "noPublishedPort": "sin puerto publicado",
     "domain": "Dominio",
@@ -2288,12 +2311,13 @@
       "footerTimes": "Horas en {{tz}}",
       "footerUpdated": "actualizado {{ago}}",
       "footerSource": "páginas vistas y visitantes del rastreador; peticiones y latencia en Tráfico",
-      "nudgeNoSite": "Web analytics aún no está configurado para {{project}}.",
       "nudgeSetUp": "Configurar",
-      "nudgeWaiting": "Esperando la primera página vista de {{project}}.",
       "nudgeShowSnippet": "Mostrar snippet",
-      "nudgeWaitingAny": "Los sitios están configurados, pero aún no ha llegado ninguna página vista.",
-      "nudgeNone": "Web analytics aún no está configurado para ningún proyecto.",
+      "setupTitle": "Web analytics aún no está configurado",
+      "setupBody": "Añade el tracker a un proyecto para ver aquí sus visitantes, páginas y fuentes. No se recoge nada hasta que haya un sitio configurado.",
+      "waitingTitle": "Esperando la primera página vista",
+      "waitingBody": "El tracker de {{project}} está configurado. Los visitantes, páginas y fuentes aparecerán aquí en cuanto llegue la primera página vista.",
+      "setUpProject": "Configurar web analytics para {{project}}",
       "showing": "Mostrando {{shown}} de {{loaded}}",
       "noDataHint": "Nada coincidió con esta dimensión en el rango y los filtros seleccionados.",
       "inRange": "visitantes en el rango",
