@@ -129,7 +129,7 @@ export class MeshProviderError extends TaggedError("MeshProviderError")<{
   message: string;
   status: number | null;
   provider: MeshProviderKind;
-}>() {
+}> {
   constructor(args: { message: string; status?: number | null; provider: MeshProviderKind }) {
     super({ message: args.message, status: args.status ?? null, provider: args.provider });
   }

@@ -87,7 +87,7 @@ export interface DeployLaneActivity {
   lane: string;
   /** Jobs a builder on this lane is processing right now. */
   active: number;
-  /** Jobs sitting on this lane's queue (waiting/delayed/paused). */
+  /** Jobs sitting on this lane's queue (waiting/delayed; a paused queue's jobs count as waiting). */
   queued: number;
 }
 
@@ -126,12 +126,12 @@ async function laneQueueStats(): Promise<{ anyActive: boolean; lanes?: DeployLan
         // Fail-fast request queue: Redis down lands in the catch below within
         // QUEUE_READY_TIMEOUT_MS instead of holding the activity feed.
         const counts = await runOnRequestQueue(deployQueueName(lane), (queue) =>
-          queue.getJobCounts("active", "waiting", "delayed", "paused"),
+          queue.getJobCounts("active", "waiting", "delayed"),
         );
         return {
           lane,
           active: counts.active ?? 0,
-          queued: (counts.waiting ?? 0) + (counts.delayed ?? 0) + (counts.paused ?? 0),
+          queued: (counts.waiting ?? 0) + (counts.delayed ?? 0),
         };
       }),
     );

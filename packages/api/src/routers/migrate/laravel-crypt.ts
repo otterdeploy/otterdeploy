@@ -19,7 +19,7 @@ import * as z from "zod";
 
 class LaravelDecryptError extends TaggedError("LaravelDecryptError")<{
   message: string;
-}>() {}
+}> {}
 
 const payloadSchema = z.looseObject({
   iv: z.string().min(1),

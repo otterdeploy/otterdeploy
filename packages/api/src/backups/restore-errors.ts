@@ -13,7 +13,7 @@ import { TaggedError } from "better-result";
 export class RestoreConfirmationError extends TaggedError("RestoreConfirmationError")<{
   message: string;
   expected: string;
-}>() {
+}> {
   constructor(args: { expected: string }) {
     super({
       expected: args.expected,
@@ -27,7 +27,7 @@ export class RestoreConfirmationError extends TaggedError("RestoreConfirmationEr
 export class RestoreTargetInvalidError extends TaggedError("RestoreTargetInvalidError")<{
   message: string;
   reason: string;
-}>() {
+}> {
   constructor(args: { reason: string }) {
     super({ reason: args.reason, message: args.reason });
   }
@@ -39,7 +39,7 @@ export class RestoreTargetInvalidError extends TaggedError("RestoreTargetInvalid
 export class RestoreRefusedError extends TaggedError("RestoreRefusedError")<{
   message: string;
   reason: string;
-}>() {
+}> {
   constructor(args: { reason: string }) {
     super({ reason: args.reason, message: args.reason });
   }
@@ -49,7 +49,7 @@ export class RestoreRefusedError extends TaggedError("RestoreRefusedError")<{
 export class RestoreInProgressError extends TaggedError("RestoreInProgressError")<{
   message: string;
   target: string;
-}>() {
+}> {
   constructor(args: { target: string }) {
     super({
       target: args.target,
@@ -67,7 +67,7 @@ export class RestoreFailedError extends TaggedError("RestoreFailedError")<{
   message: string;
   reason: string;
   restoreId: BackupRestoreId;
-}>() {
+}> {
   constructor(args: { reason: string; restoreId: BackupRestoreId }) {
     super({ ...args, message: `restore failed: ${args.reason}` });
   }

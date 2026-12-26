@@ -27,7 +27,7 @@ export type DataErrorReason =
 export class DataError extends TaggedError("DataError")<{
   reason: DataErrorReason;
   message: string;
-}>() {}
+}> {}
 
 export const dataError = (reason: DataErrorReason, message: string): DataError =>
   new DataError({ reason, message });

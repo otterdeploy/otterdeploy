@@ -23,7 +23,7 @@ import { decryptSecret } from "../lib/crypto";
 export class StorageError extends TaggedError("StorageError")<{
   reason: "not_found" | "unreachable" | "denied" | "unsupported" | "request";
   message: string;
-}>() {}
+}> {}
 
 type StorageErrorReason = StorageError["reason"];
 

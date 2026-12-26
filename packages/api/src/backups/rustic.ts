@@ -79,7 +79,7 @@ export class RusticDumpNotStoredError extends TaggedError("RusticDumpNotStoredEr
   piped: number;
   stored: number;
   snapshotId: string;
-}>() {
+}> {
   constructor(args: { piped: number; stored: number; snapshotId: string }) {
     super({
       ...args,

@@ -68,7 +68,7 @@ export const DIRECTIVE_LOOKUP_TIMEOUT_MS = 2_000;
 class DirectiveReachError extends TaggedError("DirectiveReachError")<{
   message: string;
   upstream: string;
-}>() {}
+}> {}
 
 export async function systemHostLookup(host: string): Promise<string[]> {
   const answers = await systemDnsLookup(host, { all: true, verbatim: true });

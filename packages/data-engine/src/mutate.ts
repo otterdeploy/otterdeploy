@@ -57,7 +57,7 @@ export class MutationError extends TaggedError("MutationError")<{
     | "empty_assignment"
     | "generated_column";
   message: string;
-}>() {}
+}> {}
 
 interface BuildContext {
   dialect: Dialect;

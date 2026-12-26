@@ -72,7 +72,7 @@ export type CollectEvent = z.infer<typeof collectEventSchema>;
 
 class CollectParseError extends TaggedError("CollectParseError")<{
   message: string;
-}>() {}
+}> {}
 
 /** JSON boundary: parsed with zod, never cast. Malformed JSON and schema
  *  violations both collapse into one error, the caller answers 400 either way. */

@@ -31,7 +31,7 @@ import { isSwarmRuntime } from "../runtime";
 export class UnknownPlacementServerError extends TaggedError("UnknownPlacementServerError")<{
   message: string;
   target: string;
-}>() {
+}> {
   constructor(args: { target: string }) {
     super({
       target: args.target,
@@ -50,7 +50,7 @@ export class UnknownPlacementServerError extends TaggedError("UnknownPlacementSe
 export class PlacementNeedsSwarmError extends TaggedError("PlacementNeedsSwarmError")<{
   message: string;
   target: string;
-}>() {
+}> {
   constructor(args: { target: string }) {
     super({
       target: args.target,

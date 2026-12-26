@@ -45,14 +45,14 @@ import { KIND, METRIC_WIDTH, STATE } from "./model";
 
 type MetricSample = z.infer<typeof metricSample>;
 
-class FrameDecodeError extends TaggedError("FrameDecodeError")<{ message: string }>() {}
+class FrameDecodeError extends TaggedError("FrameDecodeError")<{ message: string }> {}
 
 /** A frame whose records name another install: refused whole, never partly ingested. */
 export class FrameInstallMismatchError extends TaggedError("FrameInstallMismatchError")<{
   message: string;
   expected: string;
   received: string;
-}>() {}
+}> {}
 
 export interface FrameContext {
   /** This control plane's install id; every record must carry it. */

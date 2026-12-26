@@ -31,7 +31,7 @@ import { eq } from "drizzle-orm";
 
 class RepoBindingError extends TaggedError("RepoBindingError")<{
   message: string;
-}>() {
+}> {
   constructor(message: string) {
     super({ message });
   }

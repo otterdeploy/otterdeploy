@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as z from "zod";
 
-export class ToolError extends TaggedError("ToolError")<{ message: string; tool: string }>() {}
+export class ToolError extends TaggedError("ToolError")<{ message: string; tool: string }> {}
 
 export interface ToolConfig {
   /** Path of the `otterd-recover` binary. */

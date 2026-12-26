@@ -6,7 +6,7 @@ import { TaggedError } from "better-result";
 export class EnvironmentNotFoundError extends TaggedError("EnvironmentNotFoundError")<{
   message: string;
   environmentId: EnvironmentId;
-}>() {
+}> {
   constructor(args: { environmentId: EnvironmentId }) {
     super({
       environmentId: args.environmentId,
@@ -23,7 +23,7 @@ export class EnvironmentNotFoundError extends TaggedError("EnvironmentNotFoundEr
 export class EnvironmentNotEmptyError extends TaggedError("EnvironmentNotEmptyError")<{
   message: string;
   environmentId: EnvironmentId;
-}>() {
+}> {
   constructor(args: { environmentId: EnvironmentId }) {
     super({
       environmentId: args.environmentId,
@@ -40,7 +40,7 @@ export class EnvironmentNotEmptyError extends TaggedError("EnvironmentNotEmptyEr
 export class EnvironmentIsMainError extends TaggedError("EnvironmentIsMainError")<{
   message: string;
   environmentId: EnvironmentId;
-}>() {
+}> {
   constructor(args: { environmentId: EnvironmentId }) {
     super({
       environmentId: args.environmentId,
@@ -52,7 +52,7 @@ export class EnvironmentIsMainError extends TaggedError("EnvironmentIsMainError"
 export class EnvironmentConflictError extends TaggedError("EnvironmentConflictError")<{
   message: string;
   slug: string;
-}>() {
+}> {
   constructor(args: { slug: string }) {
     super({
       slug: args.slug,
@@ -74,7 +74,7 @@ export class EnvironmentDatabaseError extends TaggedError("EnvironmentDatabaseEr
   pgDetail: string | null;
   pgConstraint: string | null;
   pgTable: string | null;
-}>() {
+}> {
   constructor(args: { cause: unknown }) {
     const summary = describePgError(args.cause);
     super({

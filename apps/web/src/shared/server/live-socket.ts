@@ -91,7 +91,7 @@ function closeCode(event: Event): number | null {
  *  so the caller's reconnect handles it. */
 export class LiveSocketUnavailableError extends TaggedError("LiveSocketUnavailableError")<{
   message: string;
-}>() {
+}> {
   constructor() {
     super({ message: "The live connection to the control plane could not be opened." });
   }

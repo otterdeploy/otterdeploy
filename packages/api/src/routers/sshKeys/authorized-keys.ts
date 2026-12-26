@@ -85,7 +85,7 @@ if [ -L "$AK" ]; then cat "$TMP" > "$AK" && rm -f "$TMP"; else chmod 600 "$TMP" 
 export class RemoteKeyError extends TaggedError("RemoteKeyError")<{
   message: string;
   stage: "connect" | "run";
-}>() {}
+}> {}
 
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 

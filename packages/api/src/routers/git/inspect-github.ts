@@ -38,7 +38,7 @@ export { isRateLimited, rateLimitReset };
 // as ProjectNotFoundError etc. in routers/project/errors.ts.
 export class InspectRepoNotFoundError extends TaggedError("InspectRepoNotFoundError")<{
   message: string;
-}>() {
+}> {
   constructor() {
     super({ message: "Repo not found" });
   }
@@ -47,7 +47,7 @@ export class InspectRepoNotFoundError extends TaggedError("InspectRepoNotFoundEr
 export class InspectRepoUpstreamError extends TaggedError("InspectRepoUpstreamError")<{
   message: string;
   status: number;
-}>() {
+}> {
   constructor(status: number, message: string) {
     super({ status, message });
   }
@@ -57,7 +57,7 @@ export class InspectRepoRateLimitedError extends TaggedError("InspectRepoRateLim
   message: string;
   resetsAt: number | null;
   authenticated: boolean;
-}>() {
+}> {
   constructor(resetsAt: number | null, authenticated: boolean) {
     super({
       resetsAt,

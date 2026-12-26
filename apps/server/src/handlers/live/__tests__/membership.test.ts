@@ -21,7 +21,7 @@ import { createLiveSocketRpcHandler } from "@otterdeploy/api/routers/live-socket
 import { idSchema } from "@otterdeploy/shared/id";
 import { createRequestLogger } from "evlog";
 import { Hono } from "hono";
-import { websocket } from "hono/bun";
+import { websocket } from "@hono/bun";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("@otterdeploy/api/authz/org-member", () => ({ isOrgMember: async () => true }));

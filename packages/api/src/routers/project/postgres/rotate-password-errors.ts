@@ -30,7 +30,7 @@ export class PasswordRotationUnsupportedError extends TaggedError(
 export class PasswordRotationFailedError extends TaggedError("PasswordRotationFailedError")<{
   message: string;
   resourceId: ResourceId;
-}>() {
+}> {
   constructor(args: { resourceId: ResourceId; reason: string }) {
     super({
       resourceId: args.resourceId,

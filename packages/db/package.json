@@ -29,19 +29,19 @@
     "better-result": "catalog:",
     "drizzle-orm": "catalog:",
     "evlog": "catalog:",
-    "files-sdk": "^2.0.0",
+    "files-sdk": "^3.2.3",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@otterdeploy/config": "workspace:*",
     "@types/ssh2-sftp-client": "^9.0.6",
-    "drizzle-kit": "^1.0.0-rc.3",
+    "drizzle-kit": "1.0.0-rc.6",
     "typescript": "catalog:"
   },
   "optionalDependencies": {
-    "ssh2-sftp-client": "^11.0.0"
+    "ssh2-sftp-client": "^13.0.1"
   },
   "optionalDependenciesNotes": {
-    "ssh2-sftp-client": "used by files-sdk/sftp for the sftp backup backend (storage.ts); optional so ssh2's native build can't break install for local/s3-only operators. Sftp runs fail with an actionable 'run bun install' message until present."
+    "ssh2-sftp-client": "^13.0.1"
   }
 }

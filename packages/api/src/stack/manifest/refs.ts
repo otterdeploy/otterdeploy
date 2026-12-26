@@ -113,7 +113,7 @@ function parseToken(body: string): Ref {
 
 export class ManifestRefError extends TaggedError("ManifestRefError")<{
   message: string;
-}>() {
+}> {
   constructor(message: string) {
     super({ message });
   }

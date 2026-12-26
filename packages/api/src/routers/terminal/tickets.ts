@@ -126,7 +126,7 @@ class TerminalTicketError extends TaggedError("TerminalTicketError")<{
   status: 401 | 403;
   reason: "invalid_or_replayed" | "ip_mismatch";
   message: string;
-}>() {}
+}> {}
 
 function randomToken(): string {
   const bytes = new Uint8Array(32);

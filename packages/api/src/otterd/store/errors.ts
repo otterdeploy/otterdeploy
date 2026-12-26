@@ -13,12 +13,12 @@ class OtterdStoreError extends TaggedError("OtterdStoreError")<{
   message: string;
   /** SQLSTATE when the server raised it, else the driver's code. */
   code: string | null;
-}>() {}
+}> {}
 
 class OtterdRefusal extends TaggedError("OtterdRefusal")<{
   message: string;
   reason: string;
-}>() {}
+}> {}
 
 export type StoreFailure = OtterdStoreError | OtterdRefusal;
 

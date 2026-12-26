@@ -42,7 +42,7 @@ import { REQUEST_QUERY_TIMEOUT_MS, runWithQueryDeadline } from "@otterdeploy/db/
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
 import { Result } from "better-result";
 import { log } from "evlog";
-import { upgradeWebSocket } from "hono/bun";
+import { upgradeWebSocket } from "@hono/bun";
 
 import { watchMembership } from "../../lib/membership-watch";
 import { isTrustedOrigin } from "../terminal/origin";

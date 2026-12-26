@@ -40,7 +40,7 @@ const MAX_UPLOAD_BYTES = MAX_SOURCE_UPLOAD_BYTES;
 /** The caller's upload itself is unusable (no body, over the cap). Its message
  *  is written for the caller; any other staging failure (a disk error naming
  *  a server path) is logged and answered generically. */
-class UploadRejectedError extends TaggedError("UploadRejectedError")<{ message: string }>() {}
+class UploadRejectedError extends TaggedError("UploadRejectedError")<{ message: string }> {}
 
 /** Stream the request body into `path`, enforcing the byte cap and hashing the
  *  bytes as they pass through. Returns the sha256 (hex) content digest of the

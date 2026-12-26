@@ -46,7 +46,7 @@ import { getDatabaseResourceRecord } from "./queries/postgres-resource";
 class DatabaseMoveDataLossError extends TaggedError("DatabaseMoveDataLossError")<{
   message: string;
   resourceId: ResourceId;
-}>() {
+}> {
   constructor(args: { resourceId: ResourceId; name: string }) {
     super({
       resourceId: args.resourceId,
@@ -61,7 +61,7 @@ class DatabaseMoveDataLossError extends TaggedError("DatabaseMoveDataLossError")
 class DatabaseResourceNotFoundError extends TaggedError("DatabaseResourceNotFoundError")<{
   message: string;
   resourceId: ResourceId;
-}>() {
+}> {
   constructor(args: { resourceId: ResourceId }) {
     super({ resourceId: args.resourceId, message: `database ${args.resourceId} not found` });
   }

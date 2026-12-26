@@ -5,7 +5,7 @@ import { TaggedError } from "better-result";
 export class PtySpawnError extends TaggedError("PtySpawnError")<{
   message: string;
   cause: unknown;
-}>() {
+}> {
   constructor(args: { cause: unknown }) {
     const msg = args.cause instanceof Error ? args.cause.message : String(args.cause);
     super({ cause: args.cause, message: `host shell spawn failed: ${msg}` });
@@ -14,7 +14,7 @@ export class PtySpawnError extends TaggedError("PtySpawnError")<{
 
 export class PtyTerminalUnavailableError extends TaggedError("PtyTerminalUnavailableError")<{
   message: string;
-}>() {
+}> {
   constructor() {
     super({ message: "spawned process has no terminal handle" });
   }
@@ -24,7 +24,7 @@ export class PtyExecError extends TaggedError("PtyExecError")<{
   step: "create" | "start";
   message: string;
   cause: unknown;
-}>() {
+}> {
   constructor(args: { step: "create" | "start"; cause: unknown }) {
     const msg = args.cause instanceof Error ? args.cause.message : String(args.cause);
     super({
@@ -41,7 +41,7 @@ export class PtyMessageError extends TaggedError("PtyMessageError")<{
   reason: "invalid-json" | "invalid-schema";
   message: string;
   cause?: unknown;
-}>() {
+}> {
   constructor(args: {
     reason: "invalid-json" | "invalid-schema";
     message: string;
@@ -57,7 +57,7 @@ export class BootstrapError extends TaggedError("BootstrapError")<{
   step: string;
   message: string;
   cause: unknown;
-}>() {
+}> {
   constructor(args: { step: string; cause: unknown }) {
     const msg = args.cause instanceof Error ? args.cause.message : String(args.cause);
     super({

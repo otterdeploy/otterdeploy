@@ -15,7 +15,7 @@
     "@otterdeploy/jobs": "workspace:*",
     "@otterdeploy/shared": "workspace:*",
     "better-result": "catalog:",
-    "bullmq": "^5.81.6",
+    "bullmq": "^6.9.0",
     "drizzle-orm": "catalog:",
     "evlog": "catalog:",
     "tar-stream": "^3.3.0",

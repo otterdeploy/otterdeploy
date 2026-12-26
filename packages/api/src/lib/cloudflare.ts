@@ -51,7 +51,7 @@ export class CloudflareError extends TaggedError("CloudflareError")<{
   message: string;
   code: number;
   cause?: unknown;
-}>() {
+}> {
   constructor(message: string, code: number, cause?: unknown) {
     super({ message, code, cause });
   }

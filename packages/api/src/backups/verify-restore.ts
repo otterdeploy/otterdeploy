@@ -106,7 +106,7 @@ export function verificationVerdict(e: {
 export class VerificationUnsupportedError extends TaggedError("VerificationUnsupportedError")<{
   message: string;
   backupId: BackupId;
-}>() {
+}> {
   constructor(args: { backupId: BackupId; reason: string }) {
     super({ backupId: args.backupId, message: args.reason });
   }
@@ -115,7 +115,7 @@ export class VerificationUnsupportedError extends TaggedError("VerificationUnsup
 export class BackupContextMissingError extends TaggedError("BackupContextMissingError")<{
   message: string;
   backupId: BackupId;
-}>() {
+}> {
   constructor(args: { backupId: BackupId }) {
     super({ backupId: args.backupId, message: `backup ${args.backupId} has no execution context` });
   }

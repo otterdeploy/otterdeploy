@@ -42,7 +42,7 @@ import { publishResourceChanged } from "../project/project-event-bus";
 class DeploymentNotFoundError extends TaggedError("DeploymentNotFoundError")<{
   message: string;
   deploymentId: DeploymentId;
-}>() {
+}> {
   constructor(args: { deploymentId: DeploymentId }) {
     super({
       deploymentId: args.deploymentId,
@@ -56,7 +56,7 @@ class DeploymentNotCancellableError extends TaggedError("DeploymentNotCancellabl
   message: string;
   deploymentId: DeploymentId;
   status: string;
-}>() {
+}> {
   constructor(args: { deploymentId: DeploymentId; status: string }) {
     super({
       deploymentId: args.deploymentId,
@@ -95,7 +95,7 @@ async function dequeue(deploymentId: DeploymentId): Promise<boolean> {
     // QUEUE_READY_TIMEOUT_MS; the `cancelled` row already stops the builder.
     const listed = await Result.tryPromise(() =>
       runOnRequestQueue(deployQueueName(lane), (queue) =>
-        queue.getJobs(["waiting", "delayed", "paused"]),
+        queue.getJobs(["waiting", "delayed"]),
       ),
     );
     if (listed.isErr()) continue;

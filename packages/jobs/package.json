@@ -20,9 +20,10 @@
     "@otterdeploy/env": "workspace:*",
     "@otterdeploy/shared": "workspace:*",
     "better-result": "catalog:",
-    "bullmq": "^5.81.6",
+    "bullmq": "^6.9.0",
     "drizzle-orm": "catalog:",
     "evlog": "catalog:",
+    "ioredis": "^6.2.0",
     "zod": "catalog:"
   },
   "devDependencies": {

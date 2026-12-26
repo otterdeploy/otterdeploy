@@ -17,7 +17,7 @@ export class HealthDbError extends TaggedError("HealthDbError")<{
   message: string;
   /** SQLSTATE when the server raised it (e.g. "40001"), else the driver's code. */
   code: string | null;
-}>() {}
+}> {}
 
 /** `db` or a transaction handle: anything that can run a raw statement. */
 export type Executor = Pick<typeof db, "execute">;

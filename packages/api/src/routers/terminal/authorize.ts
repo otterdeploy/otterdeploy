@@ -19,7 +19,7 @@ export type TerminalTarget = { kind: "container"; id: string } | { kind: "host" 
 class TerminalAuthzError extends TaggedError("TerminalAuthzError")<{
   status: 401 | 403 | 404;
   message: string;
-}>() {}
+}> {}
 
 /**
  * Authorize `actor` to open a shell on `target` within `organizationId`.

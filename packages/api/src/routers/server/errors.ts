@@ -7,7 +7,7 @@ import { TaggedError } from "better-result";
 export class ServerNotFoundError extends TaggedError("ServerNotFoundError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId }) {
     super({
       serverId: args.serverId,
@@ -19,7 +19,7 @@ export class ServerNotFoundError extends TaggedError("ServerNotFoundError")<{
 export class ServerConflictError extends TaggedError("ServerConflictError")<{
   message: string;
   host: string;
-}>() {
+}> {
   constructor(args: { host: string }) {
     super({
       host: args.host,
@@ -64,7 +64,7 @@ function describeCause(cause: unknown): string {
 export class ServerDatabaseError extends TaggedError("ServerDatabaseError")<{
   message: string;
   operation: string;
-}>() {
+}> {
   constructor(args: { operation: string; cause: unknown }) {
     super({
       operation: args.operation,
@@ -77,7 +77,7 @@ export class ServerDatabaseError extends TaggedError("ServerDatabaseError")<{
  *  Neither (nothing to auth with) and both (ambiguous) are rejected. */
 export class ProvisionCredentialError extends TaggedError("ProvisionCredentialError")<{
   message: string;
-}>() {
+}> {
   constructor() {
     super({
       message: "provide exactly one SSH credential: a managed key or a one-time password",
@@ -89,7 +89,7 @@ export class ProvisionCredentialError extends TaggedError("ProvisionCredentialEr
 export class ProvisionNotFailedError extends TaggedError("ProvisionNotFailedError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId; status: string }) {
     super({
       serverId: args.serverId,
@@ -118,7 +118,7 @@ export class ProvisionMissingCredentialError extends TaggedError(
  *  no node to drain/pause, so the mutation is refused instead of faked. */
 export class SwarmUnavailableError extends TaggedError("SwarmUnavailableError")<{
   message: string;
-}>() {
+}> {
   constructor() {
     super({
       message: "node availability requires the Docker Swarm runtime (DEPLOY_RUNTIME=swarm)",
@@ -131,7 +131,7 @@ export class SwarmUnavailableError extends TaggedError("SwarmUnavailableError")<
 export class SwarmNodeNotFoundError extends TaggedError("SwarmNodeNotFoundError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId }) {
     super({
       serverId: args.serverId,
@@ -145,7 +145,7 @@ export class SwarmNodeNotFoundError extends TaggedError("SwarmNodeNotFoundError"
 export class SwarmNodeUpdateError extends TaggedError("SwarmNodeUpdateError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId; cause: string }) {
     super({
       serverId: args.serverId,
@@ -158,7 +158,7 @@ export class SwarmNodeUpdateError extends TaggedError("SwarmNodeUpdateError")<{
  *  sibling of SwarmNodeUpdateError for the swarmNodes procedure. */
 export class SwarmNodeListError extends TaggedError("SwarmNodeListError")<{
   message: string;
-}>() {
+}> {
   constructor(args: { cause: string }) {
     super({ message: `couldn't list swarm nodes: ${args.cause}` });
   }
@@ -169,7 +169,7 @@ export class SwarmNodeListError extends TaggedError("SwarmNodeListError")<{
 export class SwarmLastManagerError extends TaggedError("SwarmLastManagerError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId }) {
     super({
       serverId: args.serverId,
@@ -183,7 +183,7 @@ export class SwarmLastManagerError extends TaggedError("SwarmLastManagerError")<
 export class SwarmLeaderDemoteError extends TaggedError("SwarmLeaderDemoteError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId }) {
     super({
       serverId: args.serverId,
@@ -198,7 +198,7 @@ export class SwarmNodeNotDownError extends TaggedError("SwarmNodeNotDownError")<
   message: string;
   serverId: ServerId;
   state: string;
-}>() {
+}> {
   constructor(args: { serverId: ServerId; state: string }) {
     super({
       serverId: args.serverId,
@@ -212,7 +212,7 @@ export class SwarmNodeNotDownError extends TaggedError("SwarmNodeNotDownError")<
 export class SwarmNodeRemoveError extends TaggedError("SwarmNodeRemoveError")<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId; cause: string }) {
     super({
       serverId: args.serverId,

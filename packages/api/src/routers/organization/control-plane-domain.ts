@@ -58,7 +58,7 @@ async function readRow(): Promise<PlatformRow | undefined> {
 class ControlPlaneDomainError extends TaggedError("ControlPlaneDomainError")<{
   reason: "domain" | "cloudflare" | "server-ip" | "api";
   message: string;
-}>() {
+}> {
   constructor(reason: "domain" | "cloudflare" | "server-ip" | "api", message: string) {
     super({ reason, message });
   }

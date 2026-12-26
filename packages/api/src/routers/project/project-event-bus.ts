@@ -256,7 +256,7 @@ export class EventBusSubscribeError extends TaggedError("EventBusSubscribeError"
   channel: string;
   message: string;
   cause: unknown;
-}>() {}
+}> {}
 
 export interface EventBusSubscription {
   /** Tear down the dedicated connection. Idempotent and never throws, even

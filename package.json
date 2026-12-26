@@ -13,8 +13,8 @@
       "typescript": "^7.1.2",
       "@types/bun": "~1.4.5",
       "@types/react": "^19.3.4",
-      "better-result": "^2.9.2",
-      "hono": "^4.12.25",
+      "better-result": "^3.0.1",
+      "hono": "^5.0.3",
       "@orpc/server": "1.17.4",
       "@orpc/openapi": "1.17.4",
       "@orpc/zod": "1.17.4",
@@ -28,7 +28,7 @@
       "@orpc/contract": "1.17.4",
       "@orpc/tanstack-query": "1.17.4",
       "evlog": "^2.41.0",
-      "drizzle-orm": "^1.0.0-rc.3",
+      "drizzle-orm": "1.0.0-rc.6",
       "drizzle-zod": "^1.0.0-beta.14",
       "@tanstack/db": "^0.6.14",
       "@tanstack/browser-db-sqlite-persistence": "~0.2.6",
@@ -103,7 +103,7 @@
     "@vitest/ui": "5.1.2",
     "@vitest/utils": "5.1.2",
     "better-auth": "1.6.35",
-    "hono": "^4.12.25",
+    "hono": "^5.0.3",
     "vitest": "5.1.2"
   },
   "packageManager": "bun@1.4.2"

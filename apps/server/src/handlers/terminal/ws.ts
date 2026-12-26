@@ -7,7 +7,7 @@ import { recordTerminalShellAudit } from "@otterdeploy/api/audit/terminal";
 import { consumeTerminalTicket, ticketBindingIp } from "@otterdeploy/api/routers/terminal/tickets";
 import { env } from "@otterdeploy/env/server";
 import { log } from "evlog";
-import { upgradeWebSocket } from "hono/bun";
+import { upgradeWebSocket } from "@hono/bun";
 
 import { watchTerminalMembership } from "./membership";
 import { isTrustedOrigin } from "./origin";

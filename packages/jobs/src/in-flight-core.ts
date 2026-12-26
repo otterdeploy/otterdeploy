@@ -6,7 +6,7 @@
 
 // Queued, running, delayed for retry, or on a paused queue: anything short of
 // completed/failed. Mirrors the interrupted-deploy reconciler's state set.
-export const IN_FLIGHT_STATES = ["waiting", "active", "delayed", "paused"] as const;
+export const IN_FLIGHT_STATES = ["waiting", "active", "delayed"] as const;
 
 type InFlightState = (typeof IN_FLIGHT_STATES)[number];
 
