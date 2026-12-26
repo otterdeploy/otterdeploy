@@ -18,6 +18,7 @@ import type { OrganizationId, ServerId, SshKeyId } from "@otterdeploy/shared/id"
 
 import { triggerProvisionServer } from "@otterdeploy/jobs";
 import { idSchema } from "@otterdeploy/shared/id";
+import { PROVISION_READY_LINE } from "@otterdeploy/shared/provision-lines";
 import { Result } from "better-result";
 
 import { decryptForDomain, encryptForDomain } from "../../lib/crypto";
@@ -275,7 +276,7 @@ async function completeJoin(input: {
     daemonVersion: probe.docker === "none" ? null : probe.docker,
     meshAddress,
   });
-  emit(ready ? "✓ server ready" : SUPERSEDED_LINE);
+  emit(ready ? PROVISION_READY_LINE : SUPERSEDED_LINE);
 }
 
 function decryptOptional(blob: string | null | undefined): Promise<string | null> {

@@ -1,3 +1,5 @@
+import { isProvisionReadyLine } from "@otterdeploy/shared/provision-lines";
+
 import { epochMsFromIso } from "@/shared/lib/clock";
 
 import { clockSpan, type InstallStep, type InstallStepState } from "../add-server/install-step";
@@ -116,7 +118,7 @@ interface StageView {
 export function computeStages(lines: string[], row: ProvisionStageRow | undefined): StageView[] {
   const markers = lines.filter((l) => l.startsWith("──"));
   const streamFailed = lines.some((l) => l.startsWith("✗"));
-  const streamReady = lines.some((l) => l.startsWith("✓"));
+  const streamReady = lines.some(isProvisionReadyLine);
   const failed = streamFailed || row?.provisionStatus === "failed";
   const ready = streamReady || row?.provisionStatus === "ready";
   const inFlight = row?.provisionStatus === "provisioning" || row?.provisionStatus === "joining";
@@ -187,7 +189,7 @@ function phaseEnds(lines: readonly ProvisionLine[]): (number | null)[] {
   return PHASES.map((_, i) => {
     const next = lines.find((l) =>
       i === PHASES.length - 1
-        ? l.line.startsWith("✓")
+        ? isProvisionReadyLine(l.line)
         : l.line.startsWith("──") && phaseIndexOfMarker(l.line) > i,
     );
     return next ? epochMsFromIso(next.ts) : null;
