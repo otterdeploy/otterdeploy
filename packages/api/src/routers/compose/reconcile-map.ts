@@ -14,7 +14,7 @@ import type { StackReconcileContext } from "./reconcile";
 
 import { PLATFORM } from "../../constants";
 import { resolveBindSource } from "../../lib/compose-materialize";
-import { allowedHostBind } from "../../lib/host-binds";
+import { allowedHostBind, isGrantableHostBind } from "../../lib/host-binds";
 import {
   composeSwarmServiceName,
   createComposeHostLabel,
@@ -24,7 +24,7 @@ import {
 import { projectNetworkName } from "../../swarm/network-name";
 import { type CreateServiceInput } from "../service/queries";
 import { sanitizeSlug } from "../service/views";
-import { interpolate, passthroughEnvValues, substituteComposeEnv } from "./env";
+import { interpolate, interpolateKnown, passthroughEnvValues, substituteComposeEnv } from "./env";
 
 /** Compose `restart:` → the service resource's restart condition enum. */
 function toRestartCondition(r: ParsedComposeService["restart"]): "none" | "on-failure" | "any" {
@@ -36,7 +36,10 @@ function toRestartCondition(r: ParsedComposeService["restart"]): "none" | "on-fa
 /** Compose healthcheck → the service resource's healthcheck columns. Mirrors
  *  `to-spec.ts#toHealthcheck`: strip compose's CMD/CMD-SHELL directive (the
  *  swarm provisioner re-adds CMD), shell form → `/bin/sh -c <cmd>`. */
-function toHealthcheck(svc: ParsedComposeService): {
+function toHealthcheck(
+  svc: ParsedComposeService,
+  vars: Record<string, string>,
+): {
   healthcheckCmd: string[] | null;
   healthcheckIntervalMs: number | null;
   healthcheckTimeoutMs: number | null;
@@ -60,7 +63,7 @@ function toHealthcheck(svc: ParsedComposeService): {
   else cmd = hc.test;
   if (cmd.length === 0) return none;
   return {
-    healthcheckCmd: cmd,
+    healthcheckCmd: cmd.map((part) => interpolateKnown(part, vars)),
     healthcheckIntervalMs: durationMs(hc.interval) ?? 30_000,
     healthcheckTimeoutMs: durationMs(hc.timeout) ?? 5_000,
     healthcheckRetries: hc.retries ?? 3,
@@ -142,6 +145,9 @@ function toMounts(svc: ParsedComposeService, ctx: StackReconcileContext): Mapped
       });
       continue;
     }
+    // Listed but not granted: never a path inside the stack's own files, which
+    // is where the fallback below would look for it (see ungrantedHostBinds).
+    if (isGrantableHostBind(v.source)) continue;
     if (!ctx.stackDir) continue;
     if (ctx.repoBindSources && !ctx.repoBindSources.has(v.source)) continue;
     const abs = resolveBindSource(v.source, ctx.stackDir);
@@ -268,7 +274,7 @@ export function toServiceFields(
       restartCondition: toRestartCondition(svc.restart),
       stopGracePeriodMs: durationMs(svc.stopGracePeriod ?? undefined) ?? null,
       stopSignal: svc.stopSignal,
-      ...toHealthcheck(svc),
+      ...toHealthcheck(svc, ctx.projectVars),
       cpuLimit: svc.resources.cpus ? String(svc.resources.cpus) : null,
       memoryLimitMb: svc.resources.memoryMb ?? null,
     },

@@ -35,6 +35,19 @@ export function interpolate(
   );
 }
 
+/**
+ * {@link interpolate} for a string the container's own shell also expands (a
+ * healthcheck): a ref the bag cannot answer is left as written, because the
+ * container's environment may well answer it.
+ */
+export function interpolateKnown(value: string, vars: Record<string, string>): string {
+  const missing = new Set<string>();
+  const resolved = interpolate(value, vars, missing);
+  if (missing.size === 0) return resolved;
+  const asWritten = Object.fromEntries([...missing].map((name) => [name, `\${${name}}`]));
+  return interpolate(value, { ...vars, ...asWritten });
+}
+
 export function substituteComposeEnv(
   env: Record<string, string>,
   projectVars: Record<string, string>,

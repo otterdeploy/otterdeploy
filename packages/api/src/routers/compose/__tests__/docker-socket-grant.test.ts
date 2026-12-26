@@ -22,6 +22,7 @@ import { allowedHostBind, withoutUngrantedHostBinds } from "../../../lib/host-bi
 import { parseCompose } from "../../../stack/compose";
 import { composeServiceToSpec } from "../../../stack/compose/to-spec";
 import { toServiceFields } from "../reconcile-map";
+import { ungrantedHostBinds } from "../ungranted-binds";
 
 function service(yaml: string, name: string) {
   const r = parseCompose(yaml);
@@ -69,6 +70,17 @@ describe("the docker socket is not granted to tenant compose stacks", () => {
   it("the reconcile path drops a tenant stack's /var/run/docker.sock bind", () => {
     const { mounts } = toServiceFields(service(TENANT_STACK, "shell"), ctx, "docker:cli");
     expect(mounts.some((m) => m.source === "/var/run/docker.sock")).toBe(false);
+  });
+
+  // A stack with files on disk used to look for the socket among them, and the
+  // deploy failed on a path nobody wrote instead of on the missing grant.
+  it("a stack with its own files drops the bind too, and names it", () => {
+    const withFiles = { ...ctx, stackDir: "/data/resources/shell" };
+    const svc = service(TENANT_STACK, "shell");
+    const { mounts } = toServiceFields(svc, withFiles, "docker:cli");
+    expect(mounts.some((m) => m.source?.includes("docker.sock"))).toBe(false);
+    expect(ungrantedHostBinds(svc, withFiles)).toEqual(["/var/run/docker.sock"]);
+    expect(ungrantedHostBinds(svc, { hostBindGrants: { dockerSocket: true } })).toEqual([]);
   });
 
   it("the swarm spec path drops a tenant stack's /var/run/docker.sock bind", () => {

@@ -21,6 +21,7 @@ import { log } from "evlog";
 import { createRequestDockerClient } from "../../lib/docker-client";
 import { pullImage } from "../../runtime/docker-driver-helpers";
 import { ensureDiskHeadroom } from "../../system-health/disk-guard";
+import { RELEASE_IMAGES } from "../../system-health/own-images";
 import { reclaimSpace } from "../../system-health/reclaim";
 import { checkForUpdate, currentVersion, resolveDryRun } from "./check";
 import { isNewer } from "./compare";
@@ -37,7 +38,6 @@ const errText = (e: unknown): string => (e instanceof Error ? e.message : String
 
 /** The three otterdeploy images the version tag controls (postgres/redis/crowdsec
  *  are independently pinned and not touched by a version bump). */
-const IMAGES = ["server", "builder", "caddy"] as const;
 
 /** Label that marks the detached updater helper container, so the watchdog and
  *  the boot-time sweep can find it. */
@@ -77,12 +77,13 @@ export async function finalizeUpdateRunOnBoot(): Promise<void> {
  * control plane coming back for no benefit: the space is not needed yet.
  * Failures are logged and dropped; the disk guard remains the backstop.
  *
- * NOTE: `reclaimSpace(["images"])` prunes every image unused by any container,
- * so the version you just upgraded FROM is removed too. Rollback re-pulls it
- * from the registry rather than finding it locally.
+ * NOTE: only otterdeploy's own images go (system-health/own-images.ts). An
+ * image built on this host by somebody else may have no registry to come back
+ * from. The version you just upgraded FROM is one of ours, so it goes too:
+ * rollback re-pulls it rather than finding it locally.
  */
 function reclaimAfterUpdate(version: string): void {
-  void reclaimSpace(["images"])
+  void reclaimSpace(["own-images"])
     .then(({ reclaimedBytes }) => {
       log.info({ update: { event: "post-update-reclaim", version, reclaimedBytes } });
     })
@@ -186,7 +187,7 @@ async function simulate(target: string): Promise<void> {
     `Dry run. Simulating update from ${from} to ${target}. No containers will be touched.`,
   );
   await sleep(400);
-  for (const image of IMAGES) {
+  for (const image of RELEASE_IMAGES) {
     state.emit("pull", `Pulling ${env.OTTERDEPLOY_REGISTRY}/${image}:${target}…`);
     await sleep(450);
     state.emit("pull", `Pulled ${image}.`, "success");

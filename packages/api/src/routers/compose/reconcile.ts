@@ -47,6 +47,7 @@ import {
   type MaterializedService,
 } from "./reconcile-rollout";
 import { rewriteSeededSiblingHosts } from "./reconcile-sibling-env";
+import { ungrantedHostBinds } from "./ungranted-binds";
 
 export interface StackReconcileContext {
   projectId: ProjectId;
@@ -197,6 +198,12 @@ export async function reconcileStackServices(
         progress(`Service ${svc.name}: no image resolved (build not finished?). Skipped.`);
         failed.push(svc.name);
         continue;
+      }
+      for (const path of ungrantedHostBinds(svc, ctx)) {
+        progress(
+          `Service ${svc.name}: ${path} is not mounted. An installation administrator must ` +
+            `grant this stack access to it first; then redeploy.`,
+        );
       }
       const mapped = toServiceFields(svc, ctx, image);
       desired.add(mapped.serviceName);

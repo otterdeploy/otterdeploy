@@ -186,7 +186,7 @@ async function autoReclaim(health: HostHealth): Promise<void> {
   if (now - lastAutoReclaimAt < AUTO_RECLAIM_COOLDOWN_MS) return;
   lastAutoReclaimAt = now;
 
-  const { reclaimedBytes } = await reclaimSpace(["images", "build-cache"]);
+  const { reclaimedBytes } = await reclaimSpace(["own-images", "build-cache"]);
   log.info({ health: { step: "auto-reclaim", diskUsedPct: disk.usedPct, reclaimedBytes } });
   if (reclaimedBytes <= 0) return;
 
@@ -197,7 +197,7 @@ async function autoReclaim(health: HostHealth): Promise<void> {
       organizationId,
       eventId: "host.pressure",
       title: `Auto-reclaimed ${gb(reclaimedBytes)} of disk`,
-      message: `The data root was at ${disk.usedPct}%. Otterdeploy pruned unused images and idle build cache so builds don't stall.`,
+      message: `The data root was at ${disk.usedPct}%. Otterdeploy pruned its own unused images and idle build cache so builds don't stall.`,
       subject: hostSubject(),
       data: { recommendation: "auto-reclaim", severity: "info", action: "images" },
     });
