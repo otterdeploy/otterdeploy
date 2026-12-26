@@ -38,13 +38,13 @@ export function DeploymentLogsBody({
   /** Deployment status: decides whether this tail is replayable. */
   deploymentStatus?: string | null;
 }) {
-  const { lines, status } = useLogStream({
+  const { lines, status } = useLogStream<Omit<LogLine, "id">, LogLine>({
     // useLogStream owns reconnects, not the client retry plugin: the plugin's
     // transparent re-invoke asked for the 500-line backfill again and appended
     // it as duplicates, every reconnect (and, since a hidden tab releases its
     // live socket, every return to a tab left in the background). A reopen
     // keeps the buffer and asks for no backfill.
-    open: (signal, initial) =>
+    open: (signal: AbortSignal, initial: boolean) =>
       orpc.project.resource.deployments.logs.tail.call(
         {
           projectId,
@@ -118,8 +118,8 @@ export function BuildLogsBody({
   // (project.resource.deployments.buildLogs.stream). `context.retry` opts
   // this call into the client retry plugin's auto-reconnect; on reconnect
   // the server resumes from the last seen seq via lastEventId.
-  const { lines, status } = useLogStream({
-    open: (signal) =>
+  const { lines, status } = useLogStream<Omit<LogLine, "id">, LogLine>({
+    open: (signal: AbortSignal) =>
       orpc.project.resource.deployments.buildLogs.stream.call(
         { deploymentId },
         { signal, context: { retry: Number.POSITIVE_INFINITY } },

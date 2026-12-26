@@ -47,13 +47,11 @@ export async function resolveServiceBuildEnv(opts: {
     opts.previewId,
   );
   return resolved
-    .map(
-      ({ env, secretKeys }): ServiceBuildEnv => ({
-        env,
-        secretValues: [...secretKeys]
-          .map((key) => env[key] ?? "")
-          .filter((value) => value.length >= MIN_MASKED_LENGTH),
-      }),
-    )
+    .map(({ env, secretKeys }): ServiceBuildEnv => ({
+      env,
+      secretValues: [...secretKeys]
+        .map((key) => env[key] ?? "")
+        .filter((value) => value.length >= MIN_MASKED_LENGTH),
+    }))
     .mapError((cause) => new BuildStepError({ step: "build-env", cause }));
 }

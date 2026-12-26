@@ -6,11 +6,12 @@
  * (both derive from the stack name). It now lands where it was asked to, with
  * that environment's suffix, the same rule the manifest apply follows.
  */
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { Result } from "better-result";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { silentLog as log } from "../../../__tests__/silent-log";
 
 const MAIN = "env_main";
 const STAGING = "env_staging";
@@ -40,15 +41,6 @@ vi.mock("../../../lib/environment/runtime-scope", () => ({
 }));
 
 const { createComposeResource } = await import("../create");
-
-const log: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 const create = (environmentId?: string) =>
   createComposeResource({

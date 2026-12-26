@@ -4,7 +4,6 @@
  * started the engine where it already was. The pin is now refused, and
  * nothing is written.
  */
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -31,18 +30,10 @@ vi.mock("../queries/postgres-resource", () => ({
 vi.mock("../../service/queries", () => ({ setResourcePlacement }));
 vi.mock("../postgres", () => ({ restartDatabaseResource }));
 
+import { silentLog as log } from "../../../__tests__/silent-log";
 import { PlacementNeedsSwarmError } from "../../../lib/placement-seed";
 import { isSwarmRuntime } from "../../../runtime";
 import { setDatabasePlacement } from "../database-placement";
-
-const log: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 const input = (serverId: string) => ({
   projectId: idSchema.project.parse("prj_1"),

@@ -13,7 +13,7 @@ import { createSourceTarball, tarEnv } from "./tar-source";
 function entryNames(archive: string): string[] {
   const tar = gunzipSync(readFileSync(archive));
   const names: string[] = [];
-  for (let at = 0; at + 512 <= tar.length; ) {
+  for (let at = 0; at + 512 <= tar.length;) {
     const header = tar.subarray(at, at + 512);
     const field = header.subarray(0, 100);
     const nul = field.indexOf(0);

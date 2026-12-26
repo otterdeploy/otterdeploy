@@ -8,7 +8,6 @@
  * git service it has no change for when that service has never recorded a
  * deployment. One whose build started (and maybe failed) is left alone.
  */
-import type { RequestLogger } from "evlog";
 
 import { db } from "@otterdeploy/db";
 import { deployment } from "@otterdeploy/db/schema/project";
@@ -17,18 +16,10 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ApplyContext } from "../manifest-apply-phases";
 
 import { seedGitRepo, seedOrganization, seedProject, uniq } from "../../../__tests__/postgres-seed";
+import { silentLog as log } from "../../../__tests__/silent-log";
 import { manifestSchema } from "../../../stack/manifest/schema";
 import { createServiceRecord } from "../../service/queries/service";
 import { unbuiltGitServices } from "../manifest-apply-phases-services";
-
-const log: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 async function seed() {
   const organizationId = await seedOrganization("unbuilt");

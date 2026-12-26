@@ -8,13 +8,14 @@
  * never even reached once the tenant guard rejects the id.
  */
 import type { OrganizationId } from "@otterdeploy/shared/id";
-import type { RequestLogger } from "evlog";
 
 import { createProcedureClient, ORPCError } from "@orpc/server";
 import { idSchema } from "@otterdeploy/shared/id";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 import type { Context } from "../../../context";
+
+import { silentLog } from "../../../__tests__/silent-log";
 
 // oxlint-disable-next-line node/no-process-env -- test env setup boundary: satisfy required vars so the module graph (db/auth/env) loads.
 process.env.DATABASE_URL ??= "postgres://test/test";
@@ -51,19 +52,6 @@ vi.mock("../inspect", () => ({ inspectRepoTree, listRepoBranches, inspectEnvFile
 
 const { gitRouter } = await import("../index");
 
-// Full RequestLogger surface as inert spies: these tests only exercise the
-// tenant-scope guard, which at most calls `log.set`.
-function stubLogger(): RequestLogger {
-  return {
-    set: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    emit: vi.fn(() => null),
-    getContext: vi.fn(() => ({})),
-  };
-}
-
 function sessionContext(activeOrganizationId: OrganizationId): Context {
   return {
     actor: {
@@ -82,7 +70,7 @@ function sessionContext(activeOrganizationId: OrganizationId): Context {
     apiKeyRateLimited: null,
     activeOrganizationId,
     headers: new Headers(),
-    log: stubLogger(),
+    log: silentLog,
     broadcast: vi.fn(),
   };
 }

@@ -17,10 +17,11 @@
  * The phases, state reads and database are stood in for; the planner
  * (`diffManifest` + `groupChanges`) is real.
  */
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { silentLog as log } from "../../../__tests__/silent-log";
 
 /** What `snapshotAfterApply` is handed, narrowed to the part under test. */
 interface SnapshotArgs {
@@ -86,15 +87,6 @@ vi.mock("../manifest-apply-phases-services", () => ({
 
 const { applyManifest } = await import("../manifest-apply");
 const { manifestSchema } = await import("../../../stack/manifest");
-
-const log: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 /** One database (phase 1, lands) and one service (never reached: the read
  *  between them throws). */

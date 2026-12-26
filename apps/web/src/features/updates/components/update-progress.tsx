@@ -78,12 +78,12 @@ export function UpdateProgress({
   const cancel = useCancelUpdate();
   const lastSeqRef = useRef(0);
 
-  const { lines } = useLogStream({
+  const { lines } = useLogStream<ProgressEvent, LogLine>({
     // The hook owns reconnection (NOT the oRPC retry plugin: a plugin retry
     // transparently re-invokes the call with the same input, replaying the
     // full history as duplicate lines). `initial` restarts the resume point;
     // reconnects pass the last seq so the server resumes after it.
-    open: async (signal, initial) => {
+    open: async (signal: AbortSignal, initial: boolean) => {
       if (initial) lastSeqRef.current = 0;
       const stream = await orpc.system.progress.call(
         { afterSeq: lastSeqRef.current || undefined },

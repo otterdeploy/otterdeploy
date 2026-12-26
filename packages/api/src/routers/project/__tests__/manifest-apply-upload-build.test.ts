@@ -4,13 +4,13 @@
  * on `source === "git"`: the diff never compared an upload's build config and
  * apply never wrote it, so the edit silently did nothing.
  */
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CurrentService, CurrentState } from "../../../stack/manifest/diff";
 
+import { silentLog as noopLog } from "../../../__tests__/silent-log";
 import { diffManifest } from "../../../stack/manifest/diff";
 import { manifestSchema } from "../../../stack/manifest/schema";
 import { buildUpdateServiceInput } from "../manifest-apply-services";
@@ -65,14 +65,6 @@ function uploadManifest(build?: unknown) {
 }
 
 // Complete no-op logger: the builder under test threads `log` but never calls it.
-const noopLog: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 describe("upload service build config", () => {
   it("stages a changed build block", () => {

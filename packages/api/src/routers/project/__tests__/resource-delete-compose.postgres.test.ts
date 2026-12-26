@@ -15,6 +15,7 @@ import { rm } from "node:fs/promises";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { seedOrganization, seedProject, seedService, uniq } from "../../../__tests__/postgres-seed";
+import { silentLog as log } from "../../../__tests__/silent-log";
 import { createComposeRecord, getComposeRecord } from "../../compose/queries";
 import { deleteProjectResource } from "../resources";
 
@@ -38,15 +39,6 @@ vi.mock("../../../swarm", async (importOriginal) => ({
 afterAll(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
-
-const log = {
-  set: () => {},
-  error: () => {},
-  info: () => {},
-  warn: () => {},
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 describe("resource.delete on a compose stack", () => {
   it("deletes the stack and every child it owns", async () => {

@@ -14,7 +14,7 @@
 
 import type { FilterSpec } from "@otterdeploy/shared/table-filters";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import type { FilterStore, FilterValues } from "./store";
 
@@ -79,11 +79,13 @@ export function useSearchFilterStore(options: SearchStoreOptions): FilterStore {
     for (const listener of listeners.current) listener();
   }, []);
 
-  // Reads the latest `onChange` without making it a dependency — the callers
-  // pass an inline arrow, so a dependency here would rebuild the store (and
-  // re-render every row) on every render of the page.
-  const push = useEffectEvent((patch: FilterValues) => {
-    options.onChange(patch);
+  // The latest `onChange`, without making it a dependency — the callers pass an
+  // inline arrow, so a dependency here would rebuild the store (and re-render
+  // every row) on every render of the page. A ref rather than an effect event:
+  // the store's writes run in event handlers.
+  const onChangeRef = useRef(options.onChange);
+  useLayoutEffect(() => {
+    onChangeRef.current = options.onChange;
   });
 
   // The URL is the source of truth: an external navigation (back button, a
@@ -104,7 +106,7 @@ export function useSearchFilterStore(options: SearchStoreOptions): FilterStore {
       }
       valuesRef.current = applyPatch(valuesRef.current, patch);
       notify();
-      push(patch);
+      onChangeRef.current(patch);
     };
 
     return {
@@ -138,11 +140,7 @@ export function useSearchFilterStore(options: SearchStoreOptions): FilterStore {
       specs,
       tableId,
     };
-    // `push` is an effect event: stable by construction, and the two hook rules
-    // disagree about it — the compiler cannot prove this memo without seeing it,
-    // and exhaustive-deps forbids listing it. The memo is kept explicit rather
-    // than left to the compiler because THIS object's identity is what every
-    // memoized row in the table compares against.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specs, tableId, notify, push]);
+    // Memoized by hand rather than left to the compiler because THIS object's
+    // identity is what every memoized row in the table compares against.
+  }, [specs, tableId, notify]);
 }
