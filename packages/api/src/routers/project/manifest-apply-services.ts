@@ -217,9 +217,7 @@ export function buildUpdateServiceInput(
   const patch =
     args.spec.source === "image"
       ? { image: args.spec.image }
-      : {
-          /* git: image is builder-managed */
-        };
+      : {/* git: image is builder-managed */};
   return {
     projectId: args.projectId,
     organizationId: args.organizationId,

@@ -615,8 +615,7 @@ resource
     preview_id      text  null  → preview.id        (exists)
 
 preview
-  + base_environment_id  text  → environment.id</pre
-      >
+  + base_environment_id  text  → environment.id</pre>
 
       <p>
         <code>preview.base_environment_id</code> is what makes the intended mental model true: a
@@ -1020,8 +1019,7 @@ Pending → Provisioning → Branching → Building → Running
                               → Closing          (give up / PR closed)
           Running   → Building                   (new push)
           Running   → Paused → Building          (idle pause / resume)
-          any       → Closing → destroyed</pre
-      >
+          any       → Closing → destroyed</pre>
 
       <h2 id="failures">What goes wrong</h2>
 
@@ -1582,8 +1580,7 @@ export function scopeSuffix(scope: Scope): string {
     case "environment": return `-${scope.slug}`;
     case "preview":     return `-pr-${scope.prNumber}`;
   }
-}</pre
-      >
+}</pre>
 
       <ul>
         <li>

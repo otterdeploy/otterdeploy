@@ -53,6 +53,15 @@ export const LEVEL_STRIPE: Record<LogLevel, string> = {
   error: "bg-destructive",
 };
 
+/** One event of a project's live tail; control lines carry no resource. */
+interface ProjectLogEvent {
+  ts: string | null;
+  stream: LogLine["stream"];
+  line: string;
+  resourceId: LogLine["resourceId"];
+  serviceName: string;
+}
+
 export interface LogLine {
   id: string;
   ts: string;
@@ -155,11 +164,11 @@ export function useProjectLogStream({
     lines: rawLines,
     status,
     clear,
-  } = useLogStream({
+  } = useLogStream<ProjectLogEvent, LogLine>({
     // No client retry plugin here. useLogStream owns reconnects so a reopen
     // keeps the buffer intact and requests NO backfill (tail: 0), instead of
     // the plugin's transparent re-invoke duplicating 50 lines per service.
-    open: (signal, initial) =>
+    open: (signal: AbortSignal, initial: boolean) =>
       orpc.project.logs.tail.call(
         {
           projectId,

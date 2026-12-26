@@ -43,7 +43,7 @@ type ProvisionOutcome = "running" | "ready" | "failed";
 
 export function useProvisionRun(serverId: ServerId) {
   const { lines } = useLogStream<ProvisionLine, ProvisionLine & { seq: number }>({
-    open: async (signal) =>
+    open: async (signal: AbortSignal) =>
       onlyUnseen(
         await orpc.server.provisionLogs.call(
           { id: serverId },

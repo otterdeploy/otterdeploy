@@ -184,13 +184,11 @@ async function rebuildMetricParents(
       if (max !== null) a.top[i] = Math.max(a.top[i] ?? max, max);
     }
   }
-  const out = [...acc.values()].map(
-    (a): MetricOut => ({
-      ...a,
-      mean: a.sum.map((x, i) => ((a.cnt[i] ?? 0) === 0 ? null : x / (a.cnt[i] ?? 1))),
-      max: a.top.map((m) => (Number.isFinite(m) ? m : null)),
-    }),
-  );
+  const out = [...acc.values()].map((a): MetricOut => ({
+    ...a,
+    mean: a.sum.map((x, i) => ((a.cnt[i] ?? 0) === 0 ? null : x / (a.cnt[i] ?? 1))),
+    max: a.top.map((m) => (Number.isFinite(m) ? m : null)),
+  }));
   await upsertMetric(tx, healthMetricR1h, out, asOf, HOUR);
 }
 
