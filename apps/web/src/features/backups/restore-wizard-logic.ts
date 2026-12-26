@@ -4,7 +4,7 @@
  * within the file-size budget.
  */
 
-import type { TranslationKey } from "@otterdeploy/i18n";
+import type { TFunction } from "i18next";
 
 import { toast } from "sonner";
 
@@ -34,7 +34,7 @@ export function performRestore({
   targetResourceId?: string;
   targetName?: string;
   onClose: () => void;
-  t: (key: TranslationKey, options?: Record<string, string>) => string;
+  t: TFunction;
 }): Promise<void> {
   // `into` is `in-place` plus a target: the server has one destructive mode,
   // and `targetResourceId` is what redirects it.
