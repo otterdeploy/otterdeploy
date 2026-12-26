@@ -18,7 +18,9 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      ...(match.globalNotFound || match.status === "notFound" ? notFoundSeo() : []),
+      // `_notFound` is how the router marks an unmatched URL on the root match,
+      // whose own status stays "success".
+      ...(match._notFound || match.status === "notFound" ? notFoundSeo() : []),
     ],
     links: [
       { rel: "stylesheet", href: appCss },

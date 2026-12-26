@@ -826,7 +826,7 @@ export interface FileRoutesByFullPath {
   "/device": typeof DeviceRoute
   "/sign-in": typeof SignInRoute
   "/terminal": typeof TerminalRoute
-  "/$orgSlug": typeof AppOrgSlugLayoutRouteWithChildren
+  "/$orgSlug": typeof AppOrgSlugShellLayoutRouteWithChildren
   "/accept-invite/$invitationId": typeof AcceptInviteInvitationIdRoute
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
   "/onboarding/": typeof OnboardingIndexRoute
@@ -837,7 +837,7 @@ export interface FileRoutesByFullPath {
   "/$orgSlug/": typeof AppOrgSlugShellIndexRoute
   "/$orgSlug/workspace/webhooks": typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteWithChildren
   "/$orgSlug/monitoring/analytics": typeof AppOrgSlugShellMonitoringAnalyticsLayoutRouteWithChildren
-  "/$orgSlug/projects/$projectSlug": typeof AppOrgSlugShellProjectsProjectSlugLayoutRouteWithChildren
+  "/$orgSlug/projects/$projectSlug": typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteWithChildren
   "/$orgSlug/servers/$serverId": typeof AppOrgSlugShellServersServerIdLayoutRouteWithChildren
   "/$orgSlug/servers": typeof AppOrgSlugShellServersFleetLayoutRouteWithChildren
   "/$orgSlug/account/security": typeof AppOrgSlugSettingsAccountSecurityRoute

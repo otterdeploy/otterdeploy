@@ -20,7 +20,7 @@
     "@otterdeploy/env": "workspace:*",
     "@otterdeploy/shared": "workspace:*",
     "better-result": "catalog:",
-    "bullmq": "^5.65.0",
+    "bullmq": "^5.81.6",
     "drizzle-orm": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"

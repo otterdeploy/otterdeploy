@@ -14,9 +14,10 @@ export function ServerError({ reset, error }: ErrorComponentProps) {
   // Runtime errors can contain upstream URLs, identifiers, or implementation
   // details. Keep them visible during local development without reflecting
   // them into a public 500 response.
-  const message = import.meta.env.DEV
-    ? (error?.message ?? "Something failed on our side while building this page.")
-    : "Something failed on our side while building this page.";
+  const message =
+    import.meta.env.DEV && error instanceof Error
+      ? error.message
+      : "Something failed on our side while building this page.";
 
   return (
     <ErrorScreen
