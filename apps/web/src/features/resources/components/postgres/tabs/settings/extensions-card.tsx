@@ -123,7 +123,7 @@ export function ExtensionsCard({
   return (
     <SettingsCard
       title="Extensions"
-      description="Contrib extensions enable live with ~0 downtime. pgvector / PostGIS / TimescaleDB swap the database image and redeploy (~5–10s) before enabling."
+      description="Contrib extensions enable live with ~0 downtime. pgvector / PostGIS / TimescaleDB swap the database image and redeploy (~5–10s) before enabling. pg_stat_statements is preloaded on every managed Postgres; a database started before that needs one restart, which the Queries tab offers."
     >
       {POSTGRES_EXTENSIONS.map((ext) => {
         const isOn = enabled.includes(ext.name);

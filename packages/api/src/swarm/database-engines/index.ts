@@ -63,8 +63,11 @@ export interface DatabaseEngineAdapter {
   buildEnv(input: { username: string; password: string; databaseName: string }): string[];
   /** Optional ContainerSpec.Command override. Used by engines that pass
    *  auth via command-line flags rather than env (e.g. redis-server
-   *  --requirepass). Undefined means "use the image's CMD". */
-  buildCommand?(input: { password: string }): string[] | undefined;
+   *  --requirepass), or server settings that only exist at start
+   *  (postgres `-c shared_preload_libraries`). `image` is the resolved
+   *  `<repo>:<tag>` the container will run, for engines whose flags depend
+   *  on the bundled image. Undefined means "use the image's CMD". */
+  buildCommand?(input: { password: string; image: string }): string[] | undefined;
   /** Docker healthcheck command: exec'd as a single shell string via
    *  CMD-SHELL. Must exit 0 when the engine is ready to serve queries. */
   buildHealthcheck(input: { username: string; password: string; databaseName: string }): string;

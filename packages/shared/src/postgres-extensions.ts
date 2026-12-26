@@ -53,7 +53,13 @@ export const POSTGRES_EXTENSIONS = [
   {
     name: "pg_stat_statements",
     label: "pg_stat_statements",
-    description: "query statistics",
+    description: "query statistics (the Queries tab; preloaded on every managed Postgres)",
+    contrib: true,
+  },
+  {
+    name: "pgstattuple",
+    label: "pgstattuple",
+    description: "exact table and index bloat (the Queries tab's Health view)",
     contrib: true,
   },
   {

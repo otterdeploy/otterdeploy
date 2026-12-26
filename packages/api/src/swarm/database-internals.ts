@@ -34,7 +34,7 @@ export function buildDatabaseSpec(input: ProvisionSwarmDatabaseInput, networkNam
     password: input.password,
     databaseName: input.databaseName,
   });
-  const command = adapter.buildCommand?.({ password: input.password });
+  const command = adapter.buildCommand?.({ password: input.password, image });
 
   // Identity labels mirror onto BOTH the service spec (so `docker service
   // ls` filters work) AND the container spec (so `docker container ls
