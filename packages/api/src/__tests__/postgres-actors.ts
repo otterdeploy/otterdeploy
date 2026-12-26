@@ -10,6 +10,7 @@ import { db } from "@otterdeploy/db";
 import { member, user } from "@otterdeploy/db/schema/auth";
 import { PLATFORM_SETTINGS_ID, platformSettings } from "@otterdeploy/db/schema/platform";
 import { eq, sql } from "drizzle-orm";
+import { createRequestLogger } from "evlog";
 import { evlog, type EvlogVariables } from "evlog/hono";
 import { Hono } from "hono";
 import { vi } from "vite-plus/test";

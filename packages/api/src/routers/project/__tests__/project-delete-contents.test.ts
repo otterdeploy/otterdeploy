@@ -38,19 +38,12 @@ vi.mock("@otterdeploy/db", () => ({
   },
 }));
 vi.mock("../resource-delete", () => ({ deleteProjectResource: state.delete }));
+import { silentLog as log } from "../../../__tests__/silent-log";
 import { deleteProjectContents } from "../project-delete-contents";
 
 const scope = {
   projectId: idSchema.project.parse("prj_delete"),
   organizationId: idSchema.organization.parse("org_delete"),
-};
-const log: RequestLogger = {
-  set: vi.fn(),
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  emit: () => null,
-  getContext: () => ({}),
 };
 function row(
   name: string,
