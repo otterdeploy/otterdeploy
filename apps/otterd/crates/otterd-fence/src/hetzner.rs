@@ -81,7 +81,10 @@ impl HetznerFence {
     }
 
     pub fn with_base(base: String, token: String) -> Result<Self, FenceError> {
+        let tls = otterd_tls::https_client_config()
+            .map_err(|e| FenceError::Unavailable(e.to_string()))?;
         let http = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
             .timeout(Duration::from_secs(20))
             .https_only(base.starts_with("https://"))
             .build()

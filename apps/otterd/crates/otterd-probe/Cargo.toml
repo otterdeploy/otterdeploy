@@ -10,6 +10,7 @@ repository.workspace = true
 
 [dependencies]
 otterd-proto.workspace = true
+otterd-tls.workspace = true
 bytes.workspace = true
 hickory-proto.workspace = true
 http.workspace = true

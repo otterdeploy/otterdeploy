@@ -320,13 +320,11 @@ mod tests {
         let cfg = TransportConfig::new(
             "wss://x",
             Arc::new(
-                rustls::ClientConfig::builder_with_provider(Arc::new(
-                    rustls::crypto::ring::default_provider(),
-                ))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_root_certificates(rustls::RootCertStore::empty())
-                .with_no_client_auth(),
+                rustls::ClientConfig::builder_with_provider(Arc::new(otterd_tls::provider()))
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_root_certificates(rustls::RootCertStore::empty())
+                    .with_no_client_auth(),
             ),
         );
         assert_eq!(backoff(&cfg, 0), Duration::from_millis(500));

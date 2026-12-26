@@ -18,7 +18,7 @@ use tokio_rustls::client::TlsStream;
 fn provider() -> Arc<CryptoProvider> {
     static PROVIDER: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
     PROVIDER
-        .get_or_init(|| Arc::new(rustls::crypto::ring::default_provider()))
+        .get_or_init(|| Arc::new(otterd_tls::provider()))
         .clone()
 }
 

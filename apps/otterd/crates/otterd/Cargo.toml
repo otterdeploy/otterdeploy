@@ -30,6 +30,7 @@ otterd-net.workspace = true
 otterd-probe.workspace = true
 otterd-proto.workspace = true
 otterd-sys.workspace = true
+otterd-tls.workspace = true
 otterd-transport.workspace = true
 otterd-update.workspace = true
 reqwest.workspace = true
