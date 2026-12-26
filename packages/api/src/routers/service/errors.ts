@@ -137,7 +137,7 @@ export class MissingServiceBuildBindingError extends TaggedError(
 )<{
   message: string;
   missing: ReadonlyArray<"gitRepoId">;
-}>() {
+}> {
   constructor(args: { missing: ReadonlyArray<"gitRepoId"> }) {
     super({
       missing: args.missing,

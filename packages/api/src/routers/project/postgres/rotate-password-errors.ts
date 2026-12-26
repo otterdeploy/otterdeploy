@@ -19,7 +19,7 @@ export class PasswordRotationUnsupportedError extends TaggedError(
 )<{
   message: string;
   resourceId: ResourceId;
-}>() {
+}> {
   constructor(args: { resourceId: ResourceId; reason: string }) {
     super({ resourceId: args.resourceId, message: args.reason });
   }

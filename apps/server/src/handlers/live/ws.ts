@@ -36,13 +36,13 @@ import type { EvlogVariables } from "evlog/hono";
 import type { Context as HonoContext, MiddlewareHandler } from "hono";
 import type { WSContext, WSEvents, WSMessageReceive } from "hono/ws";
 
+import { upgradeWebSocket } from "@hono/bun";
 import { isOrgMember } from "@otterdeploy/api/authz/org-member";
 import { STREAM_MEMBERSHIP_RECHECK_MS } from "@otterdeploy/api/authz/stream-membership";
 import { REQUEST_QUERY_TIMEOUT_MS, runWithQueryDeadline } from "@otterdeploy/db/query-deadline";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
 import { Result } from "better-result";
 import { log } from "evlog";
-import { upgradeWebSocket } from "@hono/bun";
 
 import { watchMembership } from "../../lib/membership-watch";
 import { isTrustedOrigin } from "../terminal/origin";

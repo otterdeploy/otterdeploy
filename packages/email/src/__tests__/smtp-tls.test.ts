@@ -126,6 +126,7 @@ describe("SMTP TLS mode", () => {
     const authed = await send({ secure: false, user: "relay", pass: "pw" });
     expect(authed.sent.isErr()).toBe(true);
     expect(authed.session?.commands).toContain("STARTTLS");
+    expect(authed.session?.commands).not.toContain("AUTH");
   });
 
   test("option mapping", () => {
@@ -136,6 +137,12 @@ describe("SMTP TLS mode", () => {
     });
     expect(smtpTlsOptions({ tlsMode: "starttls", secure: true }).secure).toBe(false);
     expect(smtpTlsOptions({ tlsMode: null, secure: true }).secure).toBe(true);
+    // Certificates go unchecked only where plain text was already allowed.
+    expect(smtpTlsOptions({ tlsMode: "none", user: "relay" }).tls).toEqual({
+      rejectUnauthorized: false,
+    });
+    expect(smtpTlsOptions({ tlsMode: "starttls" }).tls).toBeUndefined();
+    expect(smtpTlsOptions({ secure: false, user: "relay" }).tls).toBeUndefined();
     expect(parseSmtpTlsMode("starttls")).toBe("starttls");
     expect(parseSmtpTlsMode("tls")).toBeNull();
     expect(parseSmtpTlsMode(undefined)).toBeNull();

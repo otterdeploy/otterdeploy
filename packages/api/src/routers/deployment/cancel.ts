@@ -94,9 +94,7 @@ async function dequeue(deploymentId: DeploymentId): Promise<boolean> {
     // Fail-fast request queue: with Redis down this lane is skipped within
     // QUEUE_READY_TIMEOUT_MS; the `cancelled` row already stops the builder.
     const listed = await Result.tryPromise(() =>
-      runOnRequestQueue(deployQueueName(lane), (queue) =>
-        queue.getJobs(["waiting", "delayed"]),
-      ),
+      runOnRequestQueue(deployQueueName(lane), (queue) => queue.getJobs(["waiting", "delayed"])),
     );
     if (listed.isErr()) continue;
     for (const job of listed.value) {

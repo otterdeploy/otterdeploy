@@ -105,7 +105,7 @@ export class ProvisionMissingCredentialError extends TaggedError(
 )<{
   message: string;
   serverId: ServerId;
-}>() {
+}> {
   constructor(args: { serverId: ServerId }) {
     super({
       serverId: args.serverId,

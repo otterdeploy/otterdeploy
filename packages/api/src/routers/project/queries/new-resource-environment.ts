@@ -50,7 +50,7 @@ export class ResourceEnvironmentNotFoundError extends TaggedError(
 )<{
   message: string;
   environmentId: EnvironmentId;
-}>() {
+}> {
   constructor(args: { environmentId: EnvironmentId }) {
     super({
       environmentId: args.environmentId,

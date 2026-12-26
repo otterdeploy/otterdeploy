@@ -89,7 +89,7 @@ export class ProjectEnvironmentUnavailableError extends TaggedError(
 )<{
   message: string;
   environmentId: EnvironmentId;
-}>() {
+}> {
   constructor(args: { environmentId: EnvironmentId }) {
     super({
       environmentId: args.environmentId,
@@ -182,7 +182,7 @@ export class HostedDatabaseNotPublishableError extends TaggedError(
 )<{
   message: string;
   resourceId: string;
-}>() {
+}> {
   constructor(args: { resourceId: string; name: string }) {
     super({
       resourceId: args.resourceId,
