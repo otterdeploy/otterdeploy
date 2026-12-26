@@ -283,6 +283,13 @@
       }
     },
     {
+      // Served to browsers as one self-contained file; it cannot import.
+      "files": ["packages/api/src/analytics/tracker/otter.js"],
+      "rules": {
+        "max-lines": "off"
+      }
+    },
+    {
       "files": ["**/src/routes/**"],
       "rules": {
         "unicorn/filename-case": "off"
