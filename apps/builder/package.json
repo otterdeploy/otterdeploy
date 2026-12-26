@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun run --env-file ../../.env --hot src/index.ts",
     "start": "bun run src/index.ts",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "typecheck": "tsc -b --checkers 4"
   },
   "dependencies": {
@@ -15,7 +15,7 @@
     "@otterdeploy/jobs": "workspace:*",
     "@otterdeploy/shared": "workspace:*",
     "better-result": "catalog:",
-    "bullmq": "^5.65.0",
+    "bullmq": "^5.81.6",
     "drizzle-orm": "catalog:",
     "evlog": "catalog:",
     "tar-stream": "^3.2.0",

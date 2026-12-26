@@ -1,5 +1,5 @@
 import { Result, TaggedError } from "better-result";
-import cronParser from "cron-parser";
+import { CronExpressionParser } from "cron-parser";
 
 class InvalidCronError extends TaggedError("InvalidCronError")<{
   message: string;
@@ -29,8 +29,7 @@ export function nextCronFire(
   return Result.try({
     try: () => {
       assertFiveFieldCron(expression);
-      return cronParser
-        .parseExpression(expression, { currentDate: from, tz: "UTC" })
+      return CronExpressionParser.parse(expression, { currentDate: from, tz: "UTC" })
         .next()
         .toDate();
     },

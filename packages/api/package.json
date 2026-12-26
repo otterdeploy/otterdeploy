@@ -68,7 +68,7 @@
     "@otterdeploy/otterd-proto": "workspace:*",
     "@otterdeploy/shared": "workspace:*",
     "better-result": "^2.9.2",
-    "cron-parser": "^4.9.0",
+    "cron-parser": "^5.10.1",
     "drizzle-orm": "catalog:",
     "drizzle-zod": "catalog:",
     "evlog": "catalog:",

@@ -38,7 +38,7 @@ export function ServerError({ reset, error }: ErrorComponentProps) {
       eyebrow={t("errors.serverError.eyebrow")}
       title={t("errors.serverError.title")}
       statusTag={t("errors.serverError.statusTag")}
-      message={error?.message ?? t("errors.serverError.messageDefault")}
+      message={error instanceof Error ? error.message : t("errors.serverError.messageDefault")}
       actions={
         <>
           <button type="button" className={errorBtnClass} onClick={() => reset()}>
