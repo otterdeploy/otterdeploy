@@ -14,7 +14,7 @@ import { useGuide } from "../use-guide";
 const ENGINE_LABEL = { postgres: "PostgreSQL", redis: "Redis" } as const;
 
 /** Secret rows keep their value in this tab only (never in the saved state). */
-export const isSecretRow = (row: EnvRow) =>
+const isSecretRow = (row: EnvRow) =>
   row.proposal.kind === "secret" || row.proposal.kind === "generate";
 
 function FixedValue({ row }: { row: EnvRow }) {

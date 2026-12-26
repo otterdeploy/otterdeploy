@@ -22,7 +22,7 @@ export function defaultProjectName(state: GuideState): string {
 }
 
 /** A random value for a generated secret: 64 url-safe characters. */
-export function generateSecret(random: (bytes: Uint8Array) => Uint8Array): string {
+function generateSecret(random: (bytes: Uint8Array) => Uint8Array): string {
   const bytes = random(new Uint8Array(48));
   let out = "";
   for (const b of bytes)

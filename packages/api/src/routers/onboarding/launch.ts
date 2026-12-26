@@ -31,17 +31,17 @@ import { createProject } from "../project/projects";
 import { buildLaunchManifest, toProjectSlug } from "./plan";
 import { markLaunched } from "./queries";
 
-export class LaunchPlanInvalidError extends TaggedError("LaunchPlanInvalidError")<{
+class LaunchPlanInvalidError extends TaggedError("LaunchPlanInvalidError")<{
   message: string;
 }>() {}
-export class LaunchRepoNotFoundError extends TaggedError("LaunchRepoNotFoundError")<{
+class LaunchRepoNotFoundError extends TaggedError("LaunchRepoNotFoundError")<{
   message: string;
   repo: string;
 }>() {}
-export class LaunchSlugConflictError extends TaggedError("LaunchSlugConflictError")<{
+class LaunchSlugConflictError extends TaggedError("LaunchSlugConflictError")<{
   message: string;
 }>() {}
-export class LaunchApplyFailedError extends TaggedError("LaunchApplyFailedError")<{
+class LaunchApplyFailedError extends TaggedError("LaunchApplyFailedError")<{
   message: string;
 }>() {}
 

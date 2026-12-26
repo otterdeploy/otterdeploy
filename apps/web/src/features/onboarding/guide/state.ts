@@ -31,9 +31,9 @@ const serviceFix = z.object({
   port: z.number().int().nullable().optional(),
   branch: z.string().optional(),
 });
-export type ServiceFix = z.infer<typeof serviceFix>;
+type ServiceFix = z.infer<typeof serviceFix>;
 
-export const guideStateSchema = z.object({
+const guideStateSchema = z.object({
   repoIds: z.array(z.string()).catch([]),
   domainSkipped: z.boolean().catch(false),
   findings: z.record(z.string(), repoFinding).catch({}),

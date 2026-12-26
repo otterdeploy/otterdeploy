@@ -33,7 +33,7 @@ const resourceName = z
 
 const envKey = z.string().regex(/^[A-Z_][A-Z0-9_]*$/, "UPPER_SNAKE_CASE");
 
-export const launchServiceSchema = z.object({
+const launchServiceSchema = z.object({
   name: resourceName,
   /** owner/name, resolved against the workspace's GitHub installations. */
   repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "owner/name"),
@@ -50,12 +50,12 @@ export const launchServiceSchema = z.object({
   secrets: z.array(envKey),
 });
 
-export const launchDatabaseSchema = z.object({
+const launchDatabaseSchema = z.object({
   name: resourceName,
   engine: z.enum(["postgres", "redis"]),
 });
 
-export const launchInput = z.object({
+const launchInput = z.object({
   projectName: z.string().trim().min(1).max(64),
   services: z.array(launchServiceSchema).min(1).max(16),
   databases: z.array(launchDatabaseSchema).max(8),

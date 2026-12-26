@@ -21,7 +21,7 @@ const MONOREPO_LABEL: Record<string, string> = {
 };
 
 /** The stored framework as a known kind, or null for an unknown string. */
-export const asFramework = (framework: string | null) =>
+const asFramework = (framework: string | null) =>
   FRAMEWORK_KINDS.find((kind) => kind === framework) ?? null;
 
 const repoShort = (state: GuideState, repoId: string) => {
