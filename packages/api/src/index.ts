@@ -34,6 +34,7 @@ import { meshContract } from "./routers/mesh/contract";
 import { metricsContract } from "./routers/metrics/contract";
 import { migrateContract } from "./routers/migrate/contract";
 import { notificationsContract } from "./routers/notifications/contract";
+import { onboardingContract } from "./routers/onboarding/contract";
 import { organizationContract } from "./routers/organization/contract";
 import { projectContract } from "./routers/project/contract";
 import { registryContract } from "./routers/registry/contract";
@@ -70,6 +71,7 @@ export const publicProcedure = implement({
   metrics: metricsContract,
   migrate: migrateContract,
   notifications: notificationsContract,
+  onboarding: onboardingContract,
   organization: organizationContract,
   project: projectContract,
   registry: registryContract,

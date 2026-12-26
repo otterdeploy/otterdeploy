@@ -13,6 +13,7 @@ import { Route as TerminalRouteImport } from "./routes/terminal"
 import { Route as SignInRouteImport } from "./routes/sign-in"
 import { Route as DeviceRouteImport } from "./routes/device"
 import { Route as AppLayoutRouteImport } from "./routes/_app/layout"
+import { Route as OnboardingIndexRouteImport } from "./routes/onboarding/index"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
 import { Route as OnboardingCreateOrganizationRouteImport } from "./routes/onboarding/create-organization"
 import { Route as AcceptInviteInvitationIdRouteImport } from "./routes/accept-invite.$invitationId"
@@ -136,6 +137,11 @@ const DeviceRoute = DeviceRouteImport.update({
 } as any)
 const AppLayoutRoute = AppLayoutRouteImport.update({
   id: "/_app",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
+  id: "/onboarding/",
+  path: "/onboarding/",
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -823,6 +829,7 @@ export interface FileRoutesByFullPath {
   "/$orgSlug": typeof AppOrgSlugLayoutRouteWithChildren
   "/accept-invite/$invitationId": typeof AcceptInviteInvitationIdRoute
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
+  "/onboarding/": typeof OnboardingIndexRoute
   "/$orgSlug/instance": typeof AppOrgSlugSettingsInstanceLayoutRouteWithChildren
   "/$orgSlug/edge": typeof AppOrgSlugShellEdgeLayoutRouteWithChildren
   "/$orgSlug/templates": typeof AppOrgSlugShellTemplatesRoute
@@ -930,6 +937,7 @@ export interface FileRoutesByTo {
   "/accept-invite/$invitationId": typeof AcceptInviteInvitationIdRoute
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
   "/": typeof AppIndexRoute
+  "/onboarding": typeof OnboardingIndexRoute
   "/$orgSlug/templates": typeof AppOrgSlugShellTemplatesRoute
   "/$orgSlug/terminal": typeof AppOrgSlugShellTerminalRoute
   "/$orgSlug/projects/$projectSlug": typeof AppOrgSlugShellProjectsProjectSlugCanvasIndexRoute
@@ -1026,6 +1034,7 @@ export interface FileRoutesById {
   "/accept-invite/$invitationId": typeof AcceptInviteInvitationIdRoute
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
   "/_app/": typeof AppIndexRoute
+  "/onboarding/": typeof OnboardingIndexRoute
   "/_app/$orgSlug/_settings": typeof AppOrgSlugSettingsLayoutRouteWithChildren
   "/_app/$orgSlug/_shell": typeof AppOrgSlugShellLayoutRouteWithChildren
   "/_app/$orgSlug/_settings/instance": typeof AppOrgSlugSettingsInstanceLayoutRouteWithChildren
@@ -1138,6 +1147,7 @@ export interface FileRouteTypes {
     | "/$orgSlug"
     | "/accept-invite/$invitationId"
     | "/onboarding/create-organization"
+    | "/onboarding/"
     | "/$orgSlug/instance"
     | "/$orgSlug/edge"
     | "/$orgSlug/templates"
@@ -1245,6 +1255,7 @@ export interface FileRouteTypes {
     | "/accept-invite/$invitationId"
     | "/onboarding/create-organization"
     | "/"
+    | "/onboarding"
     | "/$orgSlug/templates"
     | "/$orgSlug/terminal"
     | "/$orgSlug/projects/$projectSlug"
@@ -1340,6 +1351,7 @@ export interface FileRouteTypes {
     | "/accept-invite/$invitationId"
     | "/onboarding/create-organization"
     | "/_app/"
+    | "/onboarding/"
     | "/_app/$orgSlug/_settings"
     | "/_app/$orgSlug/_shell"
     | "/_app/$orgSlug/_settings/instance"
@@ -1450,6 +1462,7 @@ export interface RootRouteChildren {
   TerminalRoute: typeof TerminalRoute
   AcceptInviteInvitationIdRoute: typeof AcceptInviteInvitationIdRoute
   OnboardingCreateOrganizationRoute: typeof OnboardingCreateOrganizationRoute
+  OnboardingIndexRoute: typeof OnboardingIndexRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -1480,6 +1493,13 @@ declare module "@tanstack/react-router" {
       path: ""
       fullPath: "/"
       preLoaderRoute: typeof AppLayoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/onboarding/": {
+      id: "/onboarding/"
+      path: "/onboarding"
+      fullPath: "/onboarding/"
+      preLoaderRoute: typeof OnboardingIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/_app/": {
@@ -2712,6 +2732,7 @@ const rootRouteChildren: RootRouteChildren = {
   TerminalRoute: TerminalRoute,
   AcceptInviteInvitationIdRoute: AcceptInviteInvitationIdRoute,
   OnboardingCreateOrganizationRoute: OnboardingCreateOrganizationRoute,
+  OnboardingIndexRoute: OnboardingIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

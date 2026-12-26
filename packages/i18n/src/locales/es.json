@@ -441,26 +441,74 @@
   },
   "onboarding": {
     "progress": "Progreso de la configuración",
-    "shellTitle": "Configuración de Otterdeploy",
-    "secureChannel": "canal seguro",
-    "fields": {
-      "name": "Nombre",
-      "slug": "Slug de URL"
+    "phases": {
+      "workspace": "Espacio",
+      "sources": "Fuentes",
+      "review": "Revisar",
+      "launch": "Lanzar"
     },
-    "organization": {
-      "title": "Crea tu organización",
-      "description": "Una organización es tu espacio de trabajo principal: es la dueña de tus proyectos, servidores, dominios y equipo. Puedes crear más adelante o invitar a otras personas.",
-      "namePlaceholder": "Acme"
+    "sections": {
+      "sources": "Fuentes",
+      "read": "Leído",
+      "proposal": "Propuesta",
+      "finish": "Final"
     },
-    "domain": {
-      "title": "Define un dominio base",
-      "description": "Donde tus aplicaciones y bases de datos desplegadas obtienen sus URL públicas, no el panel de control en sí.",
-      "label": "Dominio base"
+    "items": {
+      "server": "Servidor",
+      "repos": "Repositorios",
+      "domain": "Dominio",
+      "services": "Servicios",
+      "env": "Entorno",
+      "project": "Proyecto",
+      "team": "Equipo",
+      "launch": "Lanzar"
     },
-    "project": {
-      "title": "Crea tu primer proyecto",
-      "description": "Un proyecto agrupa los servicios, bases de datos y rutas que se despliegan juntos, como una aplicación y sus dependencias. Te llevaremos directamente a él.",
-      "namePlaceholder": "Tienda"
+    "pages": {
+      "workspace": {
+        "eyebrow": "Espacio de trabajo",
+        "question": "Tu espacio de trabajo",
+        "tip": "El espacio de trabajo contiene proyectos, servidores, dominios y personas."
+      },
+      "repos": {
+        "eyebrow": "Fuentes 1 de 2 · Repositorios",
+        "question": "¿Qué repositorios leemos?",
+        "tip": "Solo lectura. Miramos package.json, Dockerfiles, archivos del workspace y .env.example."
+      },
+      "domain": {
+        "eyebrow": "Fuentes 2 de 2 · Dominio",
+        "question": "¿Dónde vivirán las apps?",
+        "tip": "No es la dirección del panel. Cada servicio recibe <servicio>-<proyecto>.<dominio>."
+      },
+      "reading": {
+        "eyebrow": "Fuentes listas",
+        "question": "Gracias. Estamos leyendo tu código.",
+        "tip": "Cada repositorio se lee una vez; no se escribe nada en él."
+      },
+      "services": {
+        "eyebrow": "Leído 1 de 2 · Servicios",
+        "question": "¿Son estos tus servicios?",
+        "tip": "Leído de tus repositorios. Acepta cada fila o corrige lo que no esté bien."
+      },
+      "env": {
+        "eyebrow": "Leído 2 de 2 · Entorno",
+        "question": "¿Son estas tus variables?",
+        "tip": "Las claves vienen de .env.example. Los valores son propuestas; nada se guarda hasta el lanzamiento."
+      },
+      "project": {
+        "eyebrow": "Propuesta · Proyecto",
+        "question": "Esto es lo que crearíamos",
+        "tip": "Todo sigue siendo un borrador hasta que lances."
+      },
+      "team": {
+        "eyebrow": "Final · Equipo",
+        "question": "¿Quién más trabaja aquí?",
+        "tip": "Se guarda ahora y se envía al lanzar."
+      },
+      "summary": {
+        "eyebrow": "Resultado · Resumen",
+        "question": "Todo está listo como borrador",
+        "tip": "Nada se ejecuta hasta que lances. Los puntos abiertos no bloquean el resto."
+      }
     }
   },
   "activity": {
