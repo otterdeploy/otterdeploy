@@ -5,7 +5,7 @@
  * (a `..` path segment, a symlink pointing outside the root, a device node,
  * a highly-compressible multi-megabyte entry, …) are visible right here.
  */
-import type { Headers as TarHeaders } from "tar-stream";
+import type { Header } from "tar-stream";
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -32,6 +32,9 @@ function tmpDir(prefix: string): string {
   return dir;
 }
 
+/** An entry header; `pack` fills in whatever is left out. */
+type TarHeaders = Partial<Header> & Pick<Header, "name">;
+
 /** Build a `.tar.gz` in memory from raw headers. Bypasses any path/type
  *  sanitization a higher-level tool might apply, mirroring exactly what an
  *  attacker controls when they hand-craft a hostile tarball. */
@@ -41,8 +44,8 @@ async function buildTarGz(entries: Array<{ header: TarHeaders; content?: string 
     pack.entry(e.header, e.content ?? "");
   }
   pack.finalize();
-  const chunks: Buffer[] = [];
-  for await (const chunk of pack) chunks.push(chunk);
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of pack) if (chunk instanceof Uint8Array) chunks.push(chunk);
   return gzipSync(Buffer.concat(chunks));
 }
 

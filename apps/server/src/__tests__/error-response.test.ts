@@ -3,8 +3,8 @@
  * typed body: the driver's own text stays in the request log.
  */
 import { describe, expect, spyOn, test } from "bun:test";
-import { createError, createRequestLogger } from "evlog";
-import { type EvlogVariables } from "evlog/hono";
+import { createError } from "evlog";
+import { evlog, type EvlogVariables } from "evlog/hono";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 
@@ -13,10 +13,9 @@ import { appErrorHandler } from "../error-response";
 function appThrowing(error: unknown) {
   const logged: ReturnType<typeof spyOn>[] = [];
   const app = new Hono<EvlogVariables>();
+  app.use(evlog());
   app.use(async (c, next) => {
-    const log = createRequestLogger({ method: "TEST", path: "/" });
-    logged.push(spyOn(log, "error"));
-    c.set("log", log);
+    logged.push(spyOn(c.get("log"), "error"));
     await next();
   });
   app.get("/", () => {

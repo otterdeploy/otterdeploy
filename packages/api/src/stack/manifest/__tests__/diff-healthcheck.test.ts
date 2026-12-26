@@ -4,13 +4,13 @@
  * even though its manifest declared one. Declared-only, like every other
  * service field.
  */
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CurrentHealthcheck, CurrentService, CurrentState } from "../diff";
 
+import { silentLog as noopLog } from "../../../__tests__/silent-log";
 import { buildUpdateServiceInput } from "../../../routers/project/manifest-apply-services";
 import { diffManifest } from "../diff";
 import { manifestSchema } from "../schema";
@@ -123,16 +123,6 @@ describe("healthcheck diff", () => {
     expect(diffManifest(desired(null), current(null))[0]?.kind).toBe("no-op");
   });
 });
-
-// The builder under test threads `log` but never calls it.
-const noopLog: RequestLogger = {
-  set: () => undefined,
-  error: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  emit: () => null,
-  getContext: () => ({}),
-};
 
 describe("healthcheck apply patch", () => {
   const args = (healthcheck: unknown) => {

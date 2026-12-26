@@ -9,125 +9,119 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from "./routes/__root"
-import { Route as TerminalRouteImport } from "./routes/terminal"
-import { Route as SignInRouteImport } from "./routes/sign-in"
-import { Route as DeviceRouteImport } from "./routes/device"
 import { Route as AppLayoutRouteImport } from "./routes/_app/layout"
-import { Route as OnboardingIndexRouteImport } from "./routes/onboarding/index"
+import { Route as DeviceRouteImport } from "./routes/device"
+import { Route as SignInRouteImport } from "./routes/sign-in"
+import { Route as TerminalRouteImport } from "./routes/terminal"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
-import { Route as OnboardingCreateOrganizationRouteImport } from "./routes/onboarding/create-organization"
-import { Route as AcceptInviteInvitationIdRouteImport } from "./routes/accept-invite.$invitationId"
 import { Route as AppOrgSlugLayoutRouteImport } from "./routes/_app/$orgSlug/layout"
-import { Route as AppOrgSlugShellLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/layout"
+import { Route as AcceptInviteInvitationIdRouteImport } from "./routes/accept-invite.$invitationId"
+import { Route as OnboardingIndexRouteImport } from "./routes/onboarding/index"
+import { Route as OnboardingCreateOrganizationRouteImport } from "./routes/onboarding/create-organization"
 import { Route as AppOrgSlugSettingsLayoutRouteImport } from "./routes/_app/$orgSlug/_settings/layout"
-import { Route as AppOrgSlugShellIndexRouteImport } from "./routes/_app/$orgSlug/_shell/index"
-import { Route as AppOrgSlugShellTerminalRouteImport } from "./routes/_app/$orgSlug/_shell/terminal"
-import { Route as AppOrgSlugShellTemplatesRouteImport } from "./routes/_app/$orgSlug/_shell/templates"
-import { Route as AppOrgSlugShellEdgeLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/edge/layout"
+import { Route as AppOrgSlugShellLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/layout"
 import { Route as AppOrgSlugSettingsInstanceLayoutRouteImport } from "./routes/_app/$orgSlug/_settings/instance/layout"
-import { Route as AppOrgSlugShellProjectsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/index"
-import { Route as AppOrgSlugShellEdgeIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/index"
-import { Route as AppOrgSlugShellDataIndexRouteImport } from "./routes/_app/$orgSlug/_shell/data/index"
-import { Route as AppOrgSlugSettingsWorkspaceIndexRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/index"
-import { Route as AppOrgSlugSettingsInstanceIndexRouteImport } from "./routes/_app/$orgSlug/_settings/instance/index"
+import { Route as AppOrgSlugShellIndexRouteImport } from "./routes/_app/$orgSlug/_shell/index"
+import { Route as AppOrgSlugShellEdgeLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/edge/layout"
+import { Route as AppOrgSlugShellTemplatesRouteImport } from "./routes/_app/$orgSlug/_shell/templates"
+import { Route as AppOrgSlugShellTerminalRouteImport } from "./routes/_app/$orgSlug/_shell/terminal"
 import { Route as AppOrgSlugSettingsAccountIndexRouteImport } from "./routes/_app/$orgSlug/_settings/account/index"
-import { Route as AppOrgSlugShellWorkspaceSshKeysRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/ssh-keys"
-import { Route as AppOrgSlugShellWorkspaceSecretProvidersRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/secret-providers"
-import { Route as AppOrgSlugShellWorkspaceRegistriesRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/registries"
-import { Route as AppOrgSlugShellWorkspaceNotificationsRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/notifications"
-import { Route as AppOrgSlugShellWorkspaceAuditRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/audit"
-import { Route as AppOrgSlugShellEdgeEventsRouteImport } from "./routes/_app/$orgSlug/_shell/edge/events"
-import { Route as AppOrgSlugShellEdgeConfigRouteImport } from "./routes/_app/$orgSlug/_shell/edge/config"
-import { Route as AppOrgSlugShellDataQueryRouteImport } from "./routes/_app/$orgSlug/_shell/data/query"
-import { Route as AppOrgSlugShellDataBucketsRouteImport } from "./routes/_app/$orgSlug/_shell/data/buckets"
-import { Route as AppOrgSlugSettingsWorkspaceSsoRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/sso"
-import { Route as AppOrgSlugSettingsWorkspaceDomainsRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/domains"
-import { Route as AppOrgSlugSettingsWorkspaceApiKeysRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/api-keys"
-import { Route as AppOrgSlugSettingsInstanceMigrationRouteImport } from "./routes/_app/$orgSlug/_settings/instance/migration"
-import { Route as AppOrgSlugSettingsInstanceAccessRouteImport } from "./routes/_app/$orgSlug/_settings/instance/access"
-import { Route as AppOrgSlugSettingsAccountSessionsRouteImport } from "./routes/_app/$orgSlug/_settings/account/sessions"
 import { Route as AppOrgSlugSettingsAccountSecurityRouteImport } from "./routes/_app/$orgSlug/_settings/account/security"
-import { Route as AppOrgSlugShellServersFleetLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/layout"
-import { Route as AppOrgSlugShellServersServerIdLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/layout"
-import { Route as AppOrgSlugShellProjectsProjectSlugLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/layout"
-import { Route as AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/layout"
+import { Route as AppOrgSlugSettingsAccountSessionsRouteImport } from "./routes/_app/$orgSlug/_settings/account/sessions"
+import { Route as AppOrgSlugSettingsInstanceIndexRouteImport } from "./routes/_app/$orgSlug/_settings/instance/index"
+import { Route as AppOrgSlugSettingsInstanceAccessRouteImport } from "./routes/_app/$orgSlug/_settings/instance/access"
+import { Route as AppOrgSlugSettingsInstanceMigrationRouteImport } from "./routes/_app/$orgSlug/_settings/instance/migration"
+import { Route as AppOrgSlugSettingsWorkspaceIndexRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/index"
+import { Route as AppOrgSlugSettingsWorkspaceApiKeysRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/api-keys"
+import { Route as AppOrgSlugSettingsWorkspaceDomainsRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/domains"
+import { Route as AppOrgSlugSettingsWorkspaceSsoRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/sso"
 import { Route as AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/webhooks/layout"
-import { Route as AppOrgSlugShellWorkspaceGitIndexRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/git/index"
-import { Route as AppOrgSlugShellServersFleetIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/index"
-import { Route as AppOrgSlugShellServersServerIdIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/index"
-import { Route as AppOrgSlugShellMonitoringAnalyticsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/index"
-import { Route as AppOrgSlugShellEdgeFirewallIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/firewall/index"
-import { Route as AppOrgSlugShellEdgeCertificatesIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/certificates/index"
-import { Route as AppOrgSlugShellDataBackupsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/data/backups/index"
+import { Route as AppOrgSlugShellDataIndexRouteImport } from "./routes/_app/$orgSlug/_shell/data/index"
+import { Route as AppOrgSlugShellDataBucketsRouteImport } from "./routes/_app/$orgSlug/_shell/data/buckets"
+import { Route as AppOrgSlugShellDataQueryRouteImport } from "./routes/_app/$orgSlug/_shell/data/query"
+import { Route as AppOrgSlugShellEdgeIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/index"
+import { Route as AppOrgSlugShellEdgeConfigRouteImport } from "./routes/_app/$orgSlug/_shell/edge/config"
+import { Route as AppOrgSlugShellEdgeEventsRouteImport } from "./routes/_app/$orgSlug/_shell/edge/events"
+import { Route as AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/layout"
+import { Route as AppOrgSlugShellProjectsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/index"
+import { Route as AppOrgSlugShellProjectsProjectSlugLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/layout"
+import { Route as AppOrgSlugShellServersServerIdLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/layout"
+import { Route as AppOrgSlugShellServersFleetLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/layout"
+import { Route as AppOrgSlugShellWorkspaceAuditRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/audit"
+import { Route as AppOrgSlugShellWorkspaceNotificationsRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/notifications"
+import { Route as AppOrgSlugShellWorkspaceRegistriesRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/registries"
+import { Route as AppOrgSlugShellWorkspaceSecretProvidersRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/secret-providers"
+import { Route as AppOrgSlugShellWorkspaceSshKeysRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/ssh-keys"
 import { Route as AppOrgSlugSettingsWorkspaceWebhooksIndexRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/webhooks/index"
-import { Route as AppOrgSlugShellWorkspaceGitProviderIdRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/git/$providerId"
-import { Route as AppOrgSlugShellServersServerIdTerminalRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/terminal"
-import { Route as AppOrgSlugShellServersServerIdStorageRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/storage"
-import { Route as AppOrgSlugShellServersServerIdSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/settings"
-import { Route as AppOrgSlugShellServersServerIdPlatformRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/platform"
-import { Route as AppOrgSlugShellServersServerIdMetricsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/metrics"
-import { Route as AppOrgSlugShellServersServerIdLogsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/logs"
-import { Route as AppOrgSlugShellProjectsProjectSlugVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/variables"
-import { Route as AppOrgSlugShellProjectsProjectSlugSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/settings"
-import { Route as AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/traffic"
-import { Route as AppOrgSlugShellMonitoringAnalyticsSetupRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/setup"
-import { Route as AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/realtime"
-import { Route as AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/funnels"
-import { Route as AppOrgSlugShellMonitoringAnalyticsEventsRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/events"
-import { Route as AppOrgSlugShellEdgeFirewallSourcesRouteImport } from "./routes/_app/$orgSlug/_shell/edge/firewall/sources"
-import { Route as AppOrgSlugShellEdgeFirewallFlaggedRouteImport } from "./routes/_app/$orgSlug/_shell/edge/firewall/flagged"
-import { Route as AppOrgSlugShellEdgeCertificatesCustomRouteImport } from "./routes/_app/$orgSlug/_shell/edge/certificates/custom"
-import { Route as AppOrgSlugShellEdgeCertificatesCasRouteImport } from "./routes/_app/$orgSlug/_shell/edge/certificates/cas"
-import { Route as AppOrgSlugShellDataBackupsSchedulesRouteImport } from "./routes/_app/$orgSlug/_shell/data/backups/schedules"
-import { Route as AppOrgSlugShellDataBackupsDestinationsRouteImport } from "./routes/_app/$orgSlug/_shell/data/backups/destinations"
 import { Route as AppOrgSlugSettingsWorkspaceWebhooksInboundRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/webhooks/inbound"
-import { Route as AppOrgSlugShellServersFleetNewLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/layout"
-import { Route as AppOrgSlugShellServersServerIdContainersLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/layout"
+import { Route as AppOrgSlugShellDataBackupsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/data/backups/index"
+import { Route as AppOrgSlugShellDataBackupsDestinationsRouteImport } from "./routes/_app/$orgSlug/_shell/data/backups/destinations"
+import { Route as AppOrgSlugShellDataBackupsSchedulesRouteImport } from "./routes/_app/$orgSlug/_shell/data/backups/schedules"
+import { Route as AppOrgSlugShellEdgeCertificatesIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/certificates/index"
+import { Route as AppOrgSlugShellEdgeCertificatesCasRouteImport } from "./routes/_app/$orgSlug/_shell/edge/certificates/cas"
+import { Route as AppOrgSlugShellEdgeCertificatesCustomRouteImport } from "./routes/_app/$orgSlug/_shell/edge/certificates/custom"
+import { Route as AppOrgSlugShellEdgeFirewallIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/firewall/index"
+import { Route as AppOrgSlugShellEdgeFirewallFlaggedRouteImport } from "./routes/_app/$orgSlug/_shell/edge/firewall/flagged"
+import { Route as AppOrgSlugShellEdgeFirewallSourcesRouteImport } from "./routes/_app/$orgSlug/_shell/edge/firewall/sources"
+import { Route as AppOrgSlugShellMonitoringAnalyticsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/index"
+import { Route as AppOrgSlugShellMonitoringAnalyticsEventsRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/events"
+import { Route as AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/funnels"
+import { Route as AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/realtime"
+import { Route as AppOrgSlugShellMonitoringAnalyticsSetupRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/setup"
+import { Route as AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/traffic"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/layout"
-import { Route as AppOrgSlugShellServersFleetNewIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/index"
-import { Route as AppOrgSlugShellServersServerIdContainersIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/index"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/index"
-import { Route as AppOrgSlugShellServersFleetNewSshRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/ssh"
-import { Route as AppOrgSlugShellServersFleetNewCommandRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/command"
-import { Route as AppOrgSlugShellServersServerIdContainersTasksRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/tasks"
-import { Route as AppOrgSlugShellServersServerIdContainersNetworksRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/networks"
-import { Route as AppOrgSlugShellServersServerIdContainersImagesRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/images"
-import { Route as AppOrgSlugShellServersServerIdContainersEventsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/events"
-import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/variables"
-import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/networking"
-import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/metrics"
+import { Route as AppOrgSlugShellProjectsProjectSlugSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/settings"
+import { Route as AppOrgSlugShellProjectsProjectSlugVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/variables"
+import { Route as AppOrgSlugShellServersServerIdIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/index"
+import { Route as AppOrgSlugShellServersServerIdContainersLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/layout"
+import { Route as AppOrgSlugShellServersServerIdLogsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/logs"
+import { Route as AppOrgSlugShellServersServerIdMetricsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/metrics"
+import { Route as AppOrgSlugShellServersServerIdPlatformRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/platform"
+import { Route as AppOrgSlugShellServersServerIdSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/settings"
+import { Route as AppOrgSlugShellServersServerIdStorageRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/storage"
+import { Route as AppOrgSlugShellServersServerIdTerminalRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/terminal"
+import { Route as AppOrgSlugShellServersFleetIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/index"
+import { Route as AppOrgSlugShellServersFleetNewLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/layout"
+import { Route as AppOrgSlugShellWorkspaceGitIndexRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/git/index"
+import { Route as AppOrgSlugShellWorkspaceGitProviderIdRouteImport } from "./routes/_app/$orgSlug/_shell/workspace/git/$providerId"
 import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugDeploymentsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/deployments"
 import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugLogsLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/logs/layout"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/index"
+import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/metrics"
+import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/networking"
+import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/variables"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/index"
+import { Route as AppOrgSlugShellServersServerIdContainersIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/index"
+import { Route as AppOrgSlugShellServersServerIdContainersEventsRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/events"
+import { Route as AppOrgSlugShellServersServerIdContainersImagesRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/images"
+import { Route as AppOrgSlugShellServersServerIdContainersNetworksRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/networks"
+import { Route as AppOrgSlugShellServersServerIdContainersTasksRouteImport } from "./routes/_app/$orgSlug/_shell/servers/$serverId/containers/tasks"
+import { Route as AppOrgSlugShellServersFleetNewIndexRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/index"
+import { Route as AppOrgSlugShellServersFleetNewCommandRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/command"
+import { Route as AppOrgSlugShellServersFleetNewSshRouteImport } from "./routes/_app/$orgSlug/_shell/servers/_fleet/new/ssh"
 import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugLogsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/logs/index"
 import { Route as AppOrgSlugShellProjectsProjectSlugEnvSlugLogsEdgeRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/logs/edge"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/index"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/layout"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/index"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/variables"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/settings"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdDeploymentsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/deployments"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/layout"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/index"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdDeploymentsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/deployments"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/settings"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/variables"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/index"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/variables"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/terminal"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/settings"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/metrics"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/data"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdComposeRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/compose"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/index"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/data"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/metrics"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/settings"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/terminal"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/variables"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/index"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/deploy"
-import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsBuildRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/build"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/$deploymentId"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/index"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsBuildRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/build"
+import { Route as AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/deploy"
 
-const TerminalRoute = TerminalRouteImport.update({
-  id: "/terminal",
-  path: "/terminal",
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignInRoute = SignInRouteImport.update({
-  id: "/sign-in",
-  path: "/sign-in",
+const AppLayoutRoute = AppLayoutRouteImport.update({
+  id: "/_app",
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeviceRoute = DeviceRouteImport.update({
@@ -135,13 +129,14 @@ const DeviceRoute = DeviceRouteImport.update({
   path: "/device",
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppLayoutRoute = AppLayoutRouteImport.update({
-  id: "/_app",
+const SignInRoute = SignInRouteImport.update({
+  id: "/sign-in",
+  path: "/sign-in",
   getParentRoute: () => rootRouteImport,
 } as any)
-const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
-  id: "/onboarding/",
-  path: "/onboarding/",
+const TerminalRoute = TerminalRouteImport.update({
+  id: "/terminal",
+  path: "/terminal",
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -149,184 +144,69 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: "/",
   getParentRoute: () => AppLayoutRoute,
 } as any)
-const OnboardingCreateOrganizationRoute =
-  OnboardingCreateOrganizationRouteImport.update({
-    id: "/onboarding/create-organization",
-    path: "/onboarding/create-organization",
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const AppOrgSlugLayoutRoute = AppOrgSlugLayoutRouteImport.update({
+  id: "/$orgSlug",
+  path: "/$orgSlug",
+  getParentRoute: () => AppLayoutRoute,
+} as any)
 const AcceptInviteInvitationIdRoute =
   AcceptInviteInvitationIdRouteImport.update({
     id: "/accept-invite/$invitationId",
     path: "/accept-invite/$invitationId",
     getParentRoute: () => rootRouteImport,
   } as any)
-const AppOrgSlugLayoutRoute = AppOrgSlugLayoutRouteImport.update({
-  id: "/$orgSlug",
-  path: "/$orgSlug",
-  getParentRoute: () => AppLayoutRoute,
+const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
+  id: "/onboarding/",
+  path: "/onboarding/",
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AppOrgSlugShellLayoutRoute = AppOrgSlugShellLayoutRouteImport.update({
-  id: "/_shell",
-  getParentRoute: () => AppOrgSlugLayoutRoute,
-} as any)
+const OnboardingCreateOrganizationRoute =
+  OnboardingCreateOrganizationRouteImport.update({
+    id: "/onboarding/create-organization",
+    path: "/onboarding/create-organization",
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppOrgSlugSettingsLayoutRoute =
   AppOrgSlugSettingsLayoutRouteImport.update({
     id: "/_settings",
     getParentRoute: () => AppOrgSlugLayoutRoute,
   } as any)
-const AppOrgSlugShellIndexRoute = AppOrgSlugShellIndexRouteImport.update({
-  id: "/",
-  path: "/",
-  getParentRoute: () => AppOrgSlugShellLayoutRoute,
+const AppOrgSlugShellLayoutRoute = AppOrgSlugShellLayoutRouteImport.update({
+  id: "/_shell",
+  getParentRoute: () => AppOrgSlugLayoutRoute,
 } as any)
-const AppOrgSlugShellTerminalRoute = AppOrgSlugShellTerminalRouteImport.update({
-  id: "/terminal",
-  path: "/terminal",
-  getParentRoute: () => AppOrgSlugShellLayoutRoute,
-} as any)
-const AppOrgSlugShellTemplatesRoute =
-  AppOrgSlugShellTemplatesRouteImport.update({
-    id: "/templates",
-    path: "/templates",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeLayoutRoute =
-  AppOrgSlugShellEdgeLayoutRouteImport.update({
-    id: "/edge",
-    path: "/edge",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
 const AppOrgSlugSettingsInstanceLayoutRoute =
   AppOrgSlugSettingsInstanceLayoutRouteImport.update({
     id: "/instance",
     path: "/instance",
     getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
   } as any)
-const AppOrgSlugShellProjectsIndexRoute =
-  AppOrgSlugShellProjectsIndexRouteImport.update({
-    id: "/projects/",
-    path: "/projects/",
+const AppOrgSlugShellIndexRoute = AppOrgSlugShellIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => AppOrgSlugShellLayoutRoute,
+} as any)
+const AppOrgSlugShellEdgeLayoutRoute =
+  AppOrgSlugShellEdgeLayoutRouteImport.update({
+    id: "/edge",
+    path: "/edge",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellEdgeIndexRoute =
-  AppOrgSlugShellEdgeIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellDataIndexRoute =
-  AppOrgSlugShellDataIndexRouteImport.update({
-    id: "/data/",
-    path: "/data/",
+const AppOrgSlugShellTemplatesRoute =
+  AppOrgSlugShellTemplatesRouteImport.update({
+    id: "/templates",
+    path: "/templates",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugSettingsWorkspaceIndexRoute =
-  AppOrgSlugSettingsWorkspaceIndexRouteImport.update({
-    id: "/workspace/",
-    path: "/workspace/",
-    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsInstanceIndexRoute =
-  AppOrgSlugSettingsInstanceIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugSettingsInstanceLayoutRoute,
-  } as any)
+const AppOrgSlugShellTerminalRoute = AppOrgSlugShellTerminalRouteImport.update({
+  id: "/terminal",
+  path: "/terminal",
+  getParentRoute: () => AppOrgSlugShellLayoutRoute,
+} as any)
 const AppOrgSlugSettingsAccountIndexRoute =
   AppOrgSlugSettingsAccountIndexRouteImport.update({
     id: "/account/",
     path: "/account/",
-    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
-  } as any)
-const AppOrgSlugShellWorkspaceSshKeysRoute =
-  AppOrgSlugShellWorkspaceSshKeysRouteImport.update({
-    id: "/workspace/ssh-keys",
-    path: "/workspace/ssh-keys",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellWorkspaceSecretProvidersRoute =
-  AppOrgSlugShellWorkspaceSecretProvidersRouteImport.update({
-    id: "/workspace/secret-providers",
-    path: "/workspace/secret-providers",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellWorkspaceRegistriesRoute =
-  AppOrgSlugShellWorkspaceRegistriesRouteImport.update({
-    id: "/workspace/registries",
-    path: "/workspace/registries",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellWorkspaceNotificationsRoute =
-  AppOrgSlugShellWorkspaceNotificationsRouteImport.update({
-    id: "/workspace/notifications",
-    path: "/workspace/notifications",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellWorkspaceAuditRoute =
-  AppOrgSlugShellWorkspaceAuditRouteImport.update({
-    id: "/workspace/audit",
-    path: "/workspace/audit",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeEventsRoute =
-  AppOrgSlugShellEdgeEventsRouteImport.update({
-    id: "/events",
-    path: "/events",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeConfigRoute =
-  AppOrgSlugShellEdgeConfigRouteImport.update({
-    id: "/config",
-    path: "/config",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellDataQueryRoute =
-  AppOrgSlugShellDataQueryRouteImport.update({
-    id: "/data/query",
-    path: "/data/query",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugShellDataBucketsRoute =
-  AppOrgSlugShellDataBucketsRouteImport.update({
-    id: "/data/buckets",
-    path: "/data/buckets",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsWorkspaceSsoRoute =
-  AppOrgSlugSettingsWorkspaceSsoRouteImport.update({
-    id: "/workspace/sso",
-    path: "/workspace/sso",
-    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsWorkspaceDomainsRoute =
-  AppOrgSlugSettingsWorkspaceDomainsRouteImport.update({
-    id: "/workspace/domains",
-    path: "/workspace/domains",
-    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsWorkspaceApiKeysRoute =
-  AppOrgSlugSettingsWorkspaceApiKeysRouteImport.update({
-    id: "/workspace/api-keys",
-    path: "/workspace/api-keys",
-    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsInstanceMigrationRoute =
-  AppOrgSlugSettingsInstanceMigrationRouteImport.update({
-    id: "/migration",
-    path: "/migration",
-    getParentRoute: () => AppOrgSlugSettingsInstanceLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsInstanceAccessRoute =
-  AppOrgSlugSettingsInstanceAccessRouteImport.update({
-    id: "/access",
-    path: "/access",
-    getParentRoute: () => AppOrgSlugSettingsInstanceLayoutRoute,
-  } as any)
-const AppOrgSlugSettingsAccountSessionsRoute =
-  AppOrgSlugSettingsAccountSessionsRouteImport.update({
-    id: "/account/sessions",
-    path: "/account/sessions",
     getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
   } as any)
 const AppOrgSlugSettingsAccountSecurityRoute =
@@ -335,16 +215,106 @@ const AppOrgSlugSettingsAccountSecurityRoute =
     path: "/account/security",
     getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
   } as any)
-const AppOrgSlugShellServersFleetLayoutRoute =
-  AppOrgSlugShellServersFleetLayoutRouteImport.update({
-    id: "/servers/_fleet",
-    path: "/servers",
+const AppOrgSlugSettingsAccountSessionsRoute =
+  AppOrgSlugSettingsAccountSessionsRouteImport.update({
+    id: "/account/sessions",
+    path: "/account/sessions",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsInstanceIndexRoute =
+  AppOrgSlugSettingsInstanceIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppOrgSlugSettingsInstanceLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsInstanceAccessRoute =
+  AppOrgSlugSettingsInstanceAccessRouteImport.update({
+    id: "/access",
+    path: "/access",
+    getParentRoute: () => AppOrgSlugSettingsInstanceLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsInstanceMigrationRoute =
+  AppOrgSlugSettingsInstanceMigrationRouteImport.update({
+    id: "/migration",
+    path: "/migration",
+    getParentRoute: () => AppOrgSlugSettingsInstanceLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsWorkspaceIndexRoute =
+  AppOrgSlugSettingsWorkspaceIndexRouteImport.update({
+    id: "/workspace/",
+    path: "/workspace/",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsWorkspaceApiKeysRoute =
+  AppOrgSlugSettingsWorkspaceApiKeysRouteImport.update({
+    id: "/workspace/api-keys",
+    path: "/workspace/api-keys",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsWorkspaceDomainsRoute =
+  AppOrgSlugSettingsWorkspaceDomainsRouteImport.update({
+    id: "/workspace/domains",
+    path: "/workspace/domains",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsWorkspaceSsoRoute =
+  AppOrgSlugSettingsWorkspaceSsoRouteImport.update({
+    id: "/workspace/sso",
+    path: "/workspace/sso",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute =
+  AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteImport.update({
+    id: "/workspace/webhooks",
+    path: "/workspace/webhooks",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugShellDataIndexRoute =
+  AppOrgSlugShellDataIndexRouteImport.update({
+    id: "/data/",
+    path: "/data/",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellServersServerIdLayoutRoute =
-  AppOrgSlugShellServersServerIdLayoutRouteImport.update({
-    id: "/servers/$serverId",
-    path: "/servers/$serverId",
+const AppOrgSlugShellDataBucketsRoute =
+  AppOrgSlugShellDataBucketsRouteImport.update({
+    id: "/data/buckets",
+    path: "/data/buckets",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
+  } as any)
+const AppOrgSlugShellDataQueryRoute =
+  AppOrgSlugShellDataQueryRouteImport.update({
+    id: "/data/query",
+    path: "/data/query",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeIndexRoute =
+  AppOrgSlugShellEdgeIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeConfigRoute =
+  AppOrgSlugShellEdgeConfigRouteImport.update({
+    id: "/config",
+    path: "/config",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeEventsRoute =
+  AppOrgSlugShellEdgeEventsRouteImport.update({
+    id: "/events",
+    path: "/events",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsLayoutRoute =
+  AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport.update({
+    id: "/monitoring/analytics",
+    path: "/monitoring/analytics",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsIndexRoute =
+  AppOrgSlugShellProjectsIndexRouteImport.update({
+    id: "/projects/",
+    path: "/projects/",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
 const AppOrgSlugShellProjectsProjectSlugLayoutRoute =
@@ -353,58 +323,46 @@ const AppOrgSlugShellProjectsProjectSlugLayoutRoute =
     path: "/projects/$projectSlug",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellMonitoringAnalyticsLayoutRoute =
-  AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport.update({
-    id: "/monitoring/analytics",
-    path: "/monitoring/analytics",
+const AppOrgSlugShellServersServerIdLayoutRoute =
+  AppOrgSlugShellServersServerIdLayoutRouteImport.update({
+    id: "/servers/$serverId",
+    path: "/servers/$serverId",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute =
-  AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteImport.update({
-    id: "/workspace/webhooks",
-    path: "/workspace/webhooks",
-    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
-  } as any)
-const AppOrgSlugShellWorkspaceGitIndexRoute =
-  AppOrgSlugShellWorkspaceGitIndexRouteImport.update({
-    id: "/workspace/git/",
-    path: "/workspace/git/",
+const AppOrgSlugShellServersFleetLayoutRoute =
+  AppOrgSlugShellServersFleetLayoutRouteImport.update({
+    id: "/servers/_fleet",
+    path: "/servers",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellServersFleetIndexRoute =
-  AppOrgSlugShellServersFleetIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugShellServersFleetLayoutRoute,
+const AppOrgSlugShellWorkspaceAuditRoute =
+  AppOrgSlugShellWorkspaceAuditRouteImport.update({
+    id: "/workspace/audit",
+    path: "/workspace/audit",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellServersServerIdIndexRoute =
-  AppOrgSlugShellServersServerIdIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
+const AppOrgSlugShellWorkspaceNotificationsRoute =
+  AppOrgSlugShellWorkspaceNotificationsRouteImport.update({
+    id: "/workspace/notifications",
+    path: "/workspace/notifications",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellMonitoringAnalyticsIndexRoute =
-  AppOrgSlugShellMonitoringAnalyticsIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+const AppOrgSlugShellWorkspaceRegistriesRoute =
+  AppOrgSlugShellWorkspaceRegistriesRouteImport.update({
+    id: "/workspace/registries",
+    path: "/workspace/registries",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellEdgeFirewallIndexRoute =
-  AppOrgSlugShellEdgeFirewallIndexRouteImport.update({
-    id: "/firewall/",
-    path: "/firewall/",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+const AppOrgSlugShellWorkspaceSecretProvidersRoute =
+  AppOrgSlugShellWorkspaceSecretProvidersRouteImport.update({
+    id: "/workspace/secret-providers",
+    path: "/workspace/secret-providers",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellEdgeCertificatesIndexRoute =
-  AppOrgSlugShellEdgeCertificatesIndexRouteImport.update({
-    id: "/certificates/",
-    path: "/certificates/",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellDataBackupsIndexRoute =
-  AppOrgSlugShellDataBackupsIndexRouteImport.update({
-    id: "/data/backups/",
-    path: "/data/backups/",
+const AppOrgSlugShellWorkspaceSshKeysRoute =
+  AppOrgSlugShellWorkspaceSshKeysRouteImport.update({
+    id: "/workspace/ssh-keys",
+    path: "/workspace/ssh-keys",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
 const AppOrgSlugSettingsWorkspaceWebhooksIndexRoute =
@@ -413,118 +371,16 @@ const AppOrgSlugSettingsWorkspaceWebhooksIndexRoute =
     path: "/",
     getParentRoute: () => AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute,
   } as any)
-const AppOrgSlugShellWorkspaceGitProviderIdRoute =
-  AppOrgSlugShellWorkspaceGitProviderIdRouteImport.update({
-    id: "/workspace/git/$providerId",
-    path: "/workspace/git/$providerId",
-    getParentRoute: () => AppOrgSlugShellLayoutRoute,
+const AppOrgSlugSettingsWorkspaceWebhooksInboundRoute =
+  AppOrgSlugSettingsWorkspaceWebhooksInboundRouteImport.update({
+    id: "/inbound",
+    path: "/inbound",
+    getParentRoute: () => AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute,
   } as any)
-const AppOrgSlugShellServersServerIdTerminalRoute =
-  AppOrgSlugShellServersServerIdTerminalRouteImport.update({
-    id: "/terminal",
-    path: "/terminal",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdStorageRoute =
-  AppOrgSlugShellServersServerIdStorageRouteImport.update({
-    id: "/storage",
-    path: "/storage",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdSettingsRoute =
-  AppOrgSlugShellServersServerIdSettingsRouteImport.update({
-    id: "/settings",
-    path: "/settings",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdPlatformRoute =
-  AppOrgSlugShellServersServerIdPlatformRouteImport.update({
-    id: "/platform",
-    path: "/platform",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdMetricsRoute =
-  AppOrgSlugShellServersServerIdMetricsRouteImport.update({
-    id: "/metrics",
-    path: "/metrics",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdLogsRoute =
-  AppOrgSlugShellServersServerIdLogsRouteImport.update({
-    id: "/logs",
-    path: "/logs",
-    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
-  } as any)
-const AppOrgSlugShellProjectsProjectSlugVariablesRoute =
-  AppOrgSlugShellProjectsProjectSlugVariablesRouteImport.update({
-    id: "/variables",
-    path: "/variables",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
-  } as any)
-const AppOrgSlugShellProjectsProjectSlugSettingsRoute =
-  AppOrgSlugShellProjectsProjectSlugSettingsRouteImport.update({
-    id: "/settings",
-    path: "/settings",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
-  } as any)
-const AppOrgSlugShellMonitoringAnalyticsTrafficRoute =
-  AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport.update({
-    id: "/traffic",
-    path: "/traffic",
-    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
-  } as any)
-const AppOrgSlugShellMonitoringAnalyticsSetupRoute =
-  AppOrgSlugShellMonitoringAnalyticsSetupRouteImport.update({
-    id: "/setup",
-    path: "/setup",
-    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
-  } as any)
-const AppOrgSlugShellMonitoringAnalyticsRealtimeRoute =
-  AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport.update({
-    id: "/realtime",
-    path: "/realtime",
-    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
-  } as any)
-const AppOrgSlugShellMonitoringAnalyticsFunnelsRoute =
-  AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport.update({
-    id: "/funnels",
-    path: "/funnels",
-    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
-  } as any)
-const AppOrgSlugShellMonitoringAnalyticsEventsRoute =
-  AppOrgSlugShellMonitoringAnalyticsEventsRouteImport.update({
-    id: "/events",
-    path: "/events",
-    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeFirewallSourcesRoute =
-  AppOrgSlugShellEdgeFirewallSourcesRouteImport.update({
-    id: "/firewall/sources",
-    path: "/firewall/sources",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeFirewallFlaggedRoute =
-  AppOrgSlugShellEdgeFirewallFlaggedRouteImport.update({
-    id: "/firewall/flagged",
-    path: "/firewall/flagged",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeCertificatesCustomRoute =
-  AppOrgSlugShellEdgeCertificatesCustomRouteImport.update({
-    id: "/certificates/custom",
-    path: "/certificates/custom",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellEdgeCertificatesCasRoute =
-  AppOrgSlugShellEdgeCertificatesCasRouteImport.update({
-    id: "/certificates/cas",
-    path: "/certificates/cas",
-    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
-  } as any)
-const AppOrgSlugShellDataBackupsSchedulesRoute =
-  AppOrgSlugShellDataBackupsSchedulesRouteImport.update({
-    id: "/data/backups/schedules",
-    path: "/data/backups/schedules",
+const AppOrgSlugShellDataBackupsIndexRoute =
+  AppOrgSlugShellDataBackupsIndexRouteImport.update({
+    id: "/data/backups/",
+    path: "/data/backups/",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
 const AppOrgSlugShellDataBackupsDestinationsRoute =
@@ -533,17 +389,106 @@ const AppOrgSlugShellDataBackupsDestinationsRoute =
     path: "/data/backups/destinations",
     getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugSettingsWorkspaceWebhooksInboundRoute =
-  AppOrgSlugSettingsWorkspaceWebhooksInboundRouteImport.update({
-    id: "/inbound",
-    path: "/inbound",
-    getParentRoute: () => AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute,
+const AppOrgSlugShellDataBackupsSchedulesRoute =
+  AppOrgSlugShellDataBackupsSchedulesRouteImport.update({
+    id: "/data/backups/schedules",
+    path: "/data/backups/schedules",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellServersFleetNewLayoutRoute =
-  AppOrgSlugShellServersFleetNewLayoutRouteImport.update({
-    id: "/new",
-    path: "/new",
-    getParentRoute: () => AppOrgSlugShellServersFleetLayoutRoute,
+const AppOrgSlugShellEdgeCertificatesIndexRoute =
+  AppOrgSlugShellEdgeCertificatesIndexRouteImport.update({
+    id: "/certificates/",
+    path: "/certificates/",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeCertificatesCasRoute =
+  AppOrgSlugShellEdgeCertificatesCasRouteImport.update({
+    id: "/certificates/cas",
+    path: "/certificates/cas",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeCertificatesCustomRoute =
+  AppOrgSlugShellEdgeCertificatesCustomRouteImport.update({
+    id: "/certificates/custom",
+    path: "/certificates/custom",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeFirewallIndexRoute =
+  AppOrgSlugShellEdgeFirewallIndexRouteImport.update({
+    id: "/firewall/",
+    path: "/firewall/",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeFirewallFlaggedRoute =
+  AppOrgSlugShellEdgeFirewallFlaggedRouteImport.update({
+    id: "/firewall/flagged",
+    path: "/firewall/flagged",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellEdgeFirewallSourcesRoute =
+  AppOrgSlugShellEdgeFirewallSourcesRouteImport.update({
+    id: "/firewall/sources",
+    path: "/firewall/sources",
+    getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsIndexRoute =
+  AppOrgSlugShellMonitoringAnalyticsIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsEventsRoute =
+  AppOrgSlugShellMonitoringAnalyticsEventsRouteImport.update({
+    id: "/events",
+    path: "/events",
+    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsFunnelsRoute =
+  AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport.update({
+    id: "/funnels",
+    path: "/funnels",
+    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsRealtimeRoute =
+  AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport.update({
+    id: "/realtime",
+    path: "/realtime",
+    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsSetupRoute =
+  AppOrgSlugShellMonitoringAnalyticsSetupRouteImport.update({
+    id: "/setup",
+    path: "/setup",
+    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringAnalyticsTrafficRoute =
+  AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport.update({
+    id: "/traffic",
+    path: "/traffic",
+    getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteImport.update({
+    id: "/_canvas",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsProjectSlugSettingsRoute =
+  AppOrgSlugShellProjectsProjectSlugSettingsRouteImport.update({
+    id: "/settings",
+    path: "/settings",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsProjectSlugVariablesRoute =
+  AppOrgSlugShellProjectsProjectSlugVariablesRouteImport.update({
+    id: "/variables",
+    path: "/variables",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdIndexRoute =
+  AppOrgSlugShellServersServerIdIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
   } as any)
 const AppOrgSlugShellServersServerIdContainersLayoutRoute =
   AppOrgSlugShellServersServerIdContainersLayoutRouteImport.update({
@@ -551,82 +496,65 @@ const AppOrgSlugShellServersServerIdContainersLayoutRoute =
     path: "/containers",
     getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
   } as any)
-const AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteImport.update({
-    id: "/_canvas",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+const AppOrgSlugShellServersServerIdLogsRoute =
+  AppOrgSlugShellServersServerIdLogsRouteImport.update({
+    id: "/logs",
+    path: "/logs",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
   } as any)
-const AppOrgSlugShellServersFleetNewIndexRoute =
-  AppOrgSlugShellServersFleetNewIndexRouteImport.update({
+const AppOrgSlugShellServersServerIdMetricsRoute =
+  AppOrgSlugShellServersServerIdMetricsRouteImport.update({
+    id: "/metrics",
+    path: "/metrics",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdPlatformRoute =
+  AppOrgSlugShellServersServerIdPlatformRouteImport.update({
+    id: "/platform",
+    path: "/platform",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdSettingsRoute =
+  AppOrgSlugShellServersServerIdSettingsRouteImport.update({
+    id: "/settings",
+    path: "/settings",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdStorageRoute =
+  AppOrgSlugShellServersServerIdStorageRouteImport.update({
+    id: "/storage",
+    path: "/storage",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdTerminalRoute =
+  AppOrgSlugShellServersServerIdTerminalRouteImport.update({
+    id: "/terminal",
+    path: "/terminal",
+    getParentRoute: () => AppOrgSlugShellServersServerIdLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersFleetIndexRoute =
+  AppOrgSlugShellServersFleetIndexRouteImport.update({
     id: "/",
     path: "/",
-    getParentRoute: () => AppOrgSlugShellServersFleetNewLayoutRoute,
+    getParentRoute: () => AppOrgSlugShellServersFleetLayoutRoute,
   } as any)
-const AppOrgSlugShellServersServerIdContainersIndexRoute =
-  AppOrgSlugShellServersServerIdContainersIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
+const AppOrgSlugShellServersFleetNewLayoutRoute =
+  AppOrgSlugShellServersFleetNewLayoutRouteImport.update({
+    id: "/new",
+    path: "/new",
+    getParentRoute: () => AppOrgSlugShellServersFleetLayoutRoute,
   } as any)
-const AppOrgSlugShellProjectsProjectSlugCanvasIndexRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasIndexRouteImport.update({
-    id: "/",
-    path: "/",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute,
+const AppOrgSlugShellWorkspaceGitIndexRoute =
+  AppOrgSlugShellWorkspaceGitIndexRouteImport.update({
+    id: "/workspace/git/",
+    path: "/workspace/git/",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
-const AppOrgSlugShellServersFleetNewSshRoute =
-  AppOrgSlugShellServersFleetNewSshRouteImport.update({
-    id: "/ssh",
-    path: "/ssh",
-    getParentRoute: () => AppOrgSlugShellServersFleetNewLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersFleetNewCommandRoute =
-  AppOrgSlugShellServersFleetNewCommandRouteImport.update({
-    id: "/command",
-    path: "/command",
-    getParentRoute: () => AppOrgSlugShellServersFleetNewLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdContainersTasksRoute =
-  AppOrgSlugShellServersServerIdContainersTasksRouteImport.update({
-    id: "/tasks",
-    path: "/tasks",
-    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdContainersNetworksRoute =
-  AppOrgSlugShellServersServerIdContainersNetworksRouteImport.update({
-    id: "/networks",
-    path: "/networks",
-    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdContainersImagesRoute =
-  AppOrgSlugShellServersServerIdContainersImagesRouteImport.update({
-    id: "/images",
-    path: "/images",
-    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
-  } as any)
-const AppOrgSlugShellServersServerIdContainersEventsRoute =
-  AppOrgSlugShellServersServerIdContainersEventsRouteImport.update({
-    id: "/events",
-    path: "/events",
-    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
-  } as any)
-const AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRoute =
-  AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRouteImport.update({
-    id: "/$envSlug/variables",
-    path: "/$envSlug/variables",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
-  } as any)
-const AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRoute =
-  AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRouteImport.update({
-    id: "/$envSlug/networking",
-    path: "/$envSlug/networking",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
-  } as any)
-const AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRoute =
-  AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRouteImport.update({
-    id: "/$envSlug/metrics",
-    path: "/$envSlug/metrics",
-    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+const AppOrgSlugShellWorkspaceGitProviderIdRoute =
+  AppOrgSlugShellWorkspaceGitProviderIdRouteImport.update({
+    id: "/workspace/git/$providerId",
+    path: "/workspace/git/$providerId",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
 const AppOrgSlugShellProjectsProjectSlugEnvSlugDeploymentsRoute =
   AppOrgSlugShellProjectsProjectSlugEnvSlugDeploymentsRouteImport.update({
@@ -640,11 +568,77 @@ const AppOrgSlugShellProjectsProjectSlugEnvSlugLogsLayoutRoute =
     path: "/$envSlug/logs",
     getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
   } as any)
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRouteImport.update({
-    id: "/$envSlug/",
-    path: "/$envSlug/",
+const AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRoute =
+  AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRouteImport.update({
+    id: "/$envSlug/metrics",
+    path: "/$envSlug/metrics",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRoute =
+  AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRouteImport.update({
+    id: "/$envSlug/networking",
+    path: "/$envSlug/networking",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRoute =
+  AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRouteImport.update({
+    id: "/$envSlug/variables",
+    path: "/$envSlug/variables",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugLayoutRoute,
+  } as any)
+const AppOrgSlugShellProjectsProjectSlugCanvasIndexRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasIndexRouteImport.update({
+    id: "/",
+    path: "/",
     getParentRoute: () => AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdContainersIndexRoute =
+  AppOrgSlugShellServersServerIdContainersIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdContainersEventsRoute =
+  AppOrgSlugShellServersServerIdContainersEventsRouteImport.update({
+    id: "/events",
+    path: "/events",
+    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdContainersImagesRoute =
+  AppOrgSlugShellServersServerIdContainersImagesRouteImport.update({
+    id: "/images",
+    path: "/images",
+    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdContainersNetworksRoute =
+  AppOrgSlugShellServersServerIdContainersNetworksRouteImport.update({
+    id: "/networks",
+    path: "/networks",
+    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersServerIdContainersTasksRoute =
+  AppOrgSlugShellServersServerIdContainersTasksRouteImport.update({
+    id: "/tasks",
+    path: "/tasks",
+    getParentRoute: () => AppOrgSlugShellServersServerIdContainersLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersFleetNewIndexRoute =
+  AppOrgSlugShellServersFleetNewIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => AppOrgSlugShellServersFleetNewLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersFleetNewCommandRoute =
+  AppOrgSlugShellServersFleetNewCommandRouteImport.update({
+    id: "/command",
+    path: "/command",
+    getParentRoute: () => AppOrgSlugShellServersFleetNewLayoutRoute,
+  } as any)
+const AppOrgSlugShellServersFleetNewSshRoute =
+  AppOrgSlugShellServersFleetNewSshRouteImport.update({
+    id: "/ssh",
+    path: "/ssh",
+    getParentRoute: () => AppOrgSlugShellServersFleetNewLayoutRoute,
   } as any)
 const AppOrgSlugShellProjectsProjectSlugEnvSlugLogsIndexRoute =
   AppOrgSlugShellProjectsProjectSlugEnvSlugLogsIndexRouteImport.update({
@@ -660,6 +654,12 @@ const AppOrgSlugShellProjectsProjectSlugEnvSlugLogsEdgeRoute =
     getParentRoute: () =>
       AppOrgSlugShellProjectsProjectSlugEnvSlugLogsLayoutRoute,
   } as any)
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRouteImport.update({
+    id: "/$envSlug/",
+    path: "/$envSlug/",
+    getParentRoute: () => AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute,
+  } as any)
 const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute =
   AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRouteImport.update(
     {
@@ -668,29 +668,19 @@ const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute =
       getParentRoute: () => AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute,
     } as any,
   )
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRouteImport.update(
+    {
+      id: "/$envSlug/r/$resourceId",
+      path: "/$envSlug/r/$resourceId",
+      getParentRoute: () => AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute,
+    } as any,
+  )
 const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdIndexRoute =
   AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdIndexRouteImport.update(
     {
       id: "/",
       path: "/",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRouteImport.update(
-    {
-      id: "/variables",
-      path: "/variables",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRouteImport.update(
-    {
-      id: "/settings",
-      path: "/settings",
       getParentRoute: () =>
         AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute,
     } as any,
@@ -704,12 +694,22 @@ const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdDeploymentsRoute 
         AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute,
     } as any,
   )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRouteImport.update(
+const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRouteImport.update(
     {
-      id: "/$envSlug/r/$resourceId",
-      path: "/$envSlug/r/$resourceId",
-      getParentRoute: () => AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute,
+      id: "/settings",
+      path: "/settings",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute,
+    } as any,
+  )
+const AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRouteImport.update(
+    {
+      id: "/variables",
+      path: "/variables",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute,
     } as any,
   )
 const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdIndexRoute =
@@ -717,51 +717,6 @@ const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdIndexRoute =
     {
       id: "/",
       path: "/",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRouteImport.update(
-    {
-      id: "/variables",
-      path: "/variables",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRouteImport.update(
-    {
-      id: "/terminal",
-      path: "/terminal",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRouteImport.update(
-    {
-      id: "/settings",
-      path: "/settings",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRouteImport.update(
-    {
-      id: "/metrics",
-      path: "/metrics",
-      getParentRoute: () =>
-        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
-    } as any,
-  )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRouteImport.update(
-    {
-      id: "/data",
-      path: "/data",
       getParentRoute: () =>
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
@@ -775,11 +730,47 @@ const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdComposeRoute =
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
   )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRouteImport.update(
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRouteImport.update(
     {
-      id: "/logs/",
-      path: "/logs/",
+      id: "/data",
+      path: "/data",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
+    } as any,
+  )
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRouteImport.update(
+    {
+      id: "/metrics",
+      path: "/metrics",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
+    } as any,
+  )
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRouteImport.update(
+    {
+      id: "/settings",
+      path: "/settings",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
+    } as any,
+  )
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRouteImport.update(
+    {
+      id: "/terminal",
+      path: "/terminal",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
+    } as any,
+  )
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRouteImport.update(
+    {
+      id: "/variables",
+      path: "/variables",
       getParentRoute: () =>
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
@@ -793,11 +784,20 @@ const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsIndex
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
   )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRouteImport.update(
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRouteImport.update(
     {
-      id: "/logs/deploy",
-      path: "/logs/deploy",
+      id: "/deployments/$deploymentId",
+      path: "/deployments/$deploymentId",
+      getParentRoute: () =>
+        AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
+    } as any,
+  )
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRouteImport.update(
+    {
+      id: "/logs/",
+      path: "/logs/",
       getParentRoute: () =>
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
@@ -811,11 +811,11 @@ const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsBuildRoute =
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
   )
-const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRoute =
-  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRouteImport.update(
+const AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRoute =
+  AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRouteImport.update(
     {
-      id: "/deployments/$deploymentId",
-      path: "/deployments/$deploymentId",
+      id: "/logs/deploy",
+      path: "/logs/deploy",
       getParentRoute: () =>
         AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute,
     } as any,
@@ -826,7 +826,7 @@ export interface FileRoutesByFullPath {
   "/device": typeof DeviceRoute
   "/sign-in": typeof SignInRoute
   "/terminal": typeof TerminalRoute
-  "/$orgSlug": typeof AppOrgSlugShellLayoutRouteWithChildren
+  "/$orgSlug": typeof AppOrgSlugLayoutRouteWithChildren
   "/accept-invite/$invitationId": typeof AcceptInviteInvitationIdRoute
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
   "/onboarding/": typeof OnboardingIndexRoute
@@ -837,7 +837,7 @@ export interface FileRoutesByFullPath {
   "/$orgSlug/": typeof AppOrgSlugShellIndexRoute
   "/$orgSlug/workspace/webhooks": typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteWithChildren
   "/$orgSlug/monitoring/analytics": typeof AppOrgSlugShellMonitoringAnalyticsLayoutRouteWithChildren
-  "/$orgSlug/projects/$projectSlug": typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteWithChildren
+  "/$orgSlug/projects/$projectSlug": typeof AppOrgSlugShellProjectsProjectSlugLayoutRouteWithChildren
   "/$orgSlug/servers/$serverId": typeof AppOrgSlugShellServersServerIdLayoutRouteWithChildren
   "/$orgSlug/servers": typeof AppOrgSlugShellServersFleetLayoutRouteWithChildren
   "/$orgSlug/account/security": typeof AppOrgSlugSettingsAccountSecurityRoute
@@ -1467,18 +1467,11 @@ export interface RootRouteChildren {
 
 declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    "/terminal": {
-      id: "/terminal"
-      path: "/terminal"
-      fullPath: "/terminal"
-      preLoaderRoute: typeof TerminalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    "/sign-in": {
-      id: "/sign-in"
-      path: "/sign-in"
-      fullPath: "/sign-in"
-      preLoaderRoute: typeof SignInRouteImport
+    "/_app": {
+      id: "/_app"
+      path: ""
+      fullPath: "/"
+      preLoaderRoute: typeof AppLayoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/device": {
@@ -1488,18 +1481,18 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/_app": {
-      id: "/_app"
-      path: ""
-      fullPath: "/"
-      preLoaderRoute: typeof AppLayoutRouteImport
+    "/sign-in": {
+      id: "/sign-in"
+      path: "/sign-in"
+      fullPath: "/sign-in"
+      preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/onboarding/": {
-      id: "/onboarding/"
-      path: "/onboarding"
-      fullPath: "/onboarding/"
-      preLoaderRoute: typeof OnboardingIndexRouteImport
+    "/terminal": {
+      id: "/terminal"
+      path: "/terminal"
+      fullPath: "/terminal"
+      preLoaderRoute: typeof TerminalRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/_app/": {
@@ -1509,12 +1502,12 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppLayoutRoute
     }
-    "/onboarding/create-organization": {
-      id: "/onboarding/create-organization"
-      path: "/onboarding/create-organization"
-      fullPath: "/onboarding/create-organization"
-      preLoaderRoute: typeof OnboardingCreateOrganizationRouteImport
-      parentRoute: typeof rootRouteImport
+    "/_app/$orgSlug": {
+      id: "/_app/$orgSlug"
+      path: "/$orgSlug"
+      fullPath: "/$orgSlug"
+      preLoaderRoute: typeof AppOrgSlugLayoutRouteImport
+      parentRoute: typeof AppLayoutRoute
     }
     "/accept-invite/$invitationId": {
       id: "/accept-invite/$invitationId"
@@ -1523,19 +1516,19 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AcceptInviteInvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/_app/$orgSlug": {
-      id: "/_app/$orgSlug"
-      path: "/$orgSlug"
-      fullPath: "/$orgSlug"
-      preLoaderRoute: typeof AppOrgSlugLayoutRouteImport
-      parentRoute: typeof AppLayoutRoute
+    "/onboarding/": {
+      id: "/onboarding/"
+      path: "/onboarding"
+      fullPath: "/onboarding/"
+      preLoaderRoute: typeof OnboardingIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    "/_app/$orgSlug/_shell": {
-      id: "/_app/$orgSlug/_shell"
-      path: ""
-      fullPath: "/$orgSlug"
-      preLoaderRoute: typeof AppOrgSlugShellLayoutRouteImport
-      parentRoute: typeof AppOrgSlugLayoutRoute
+    "/onboarding/create-organization": {
+      id: "/onboarding/create-organization"
+      path: "/onboarding/create-organization"
+      fullPath: "/onboarding/create-organization"
+      preLoaderRoute: typeof OnboardingCreateOrganizationRouteImport
+      parentRoute: typeof rootRouteImport
     }
     "/_app/$orgSlug/_settings": {
       id: "/_app/$orgSlug/_settings"
@@ -1544,25 +1537,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugSettingsLayoutRouteImport
       parentRoute: typeof AppOrgSlugLayoutRoute
     }
+    "/_app/$orgSlug/_shell": {
+      id: "/_app/$orgSlug/_shell"
+      path: ""
+      fullPath: "/$orgSlug"
+      preLoaderRoute: typeof AppOrgSlugShellLayoutRouteImport
+      parentRoute: typeof AppOrgSlugLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/instance": {
+      id: "/_app/$orgSlug/_settings/instance"
+      path: "/instance"
+      fullPath: "/$orgSlug/instance"
+      preLoaderRoute: typeof AppOrgSlugSettingsInstanceLayoutRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
     "/_app/$orgSlug/_shell/": {
       id: "/_app/$orgSlug/_shell/"
       path: "/"
       fullPath: "/$orgSlug/"
       preLoaderRoute: typeof AppOrgSlugShellIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/terminal": {
-      id: "/_app/$orgSlug/_shell/terminal"
-      path: "/terminal"
-      fullPath: "/$orgSlug/terminal"
-      preLoaderRoute: typeof AppOrgSlugShellTerminalRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/templates": {
-      id: "/_app/$orgSlug/_shell/templates"
-      path: "/templates"
-      fullPath: "/$orgSlug/templates"
-      preLoaderRoute: typeof AppOrgSlugShellTemplatesRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_shell/edge": {
@@ -1572,158 +1565,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellEdgeLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_settings/instance": {
-      id: "/_app/$orgSlug/_settings/instance"
-      path: "/instance"
-      fullPath: "/$orgSlug/instance"
-      preLoaderRoute: typeof AppOrgSlugSettingsInstanceLayoutRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/": {
-      id: "/_app/$orgSlug/_shell/projects/"
-      path: "/projects"
-      fullPath: "/$orgSlug/projects/"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsIndexRouteImport
+    "/_app/$orgSlug/_shell/templates": {
+      id: "/_app/$orgSlug/_shell/templates"
+      path: "/templates"
+      fullPath: "/$orgSlug/templates"
+      preLoaderRoute: typeof AppOrgSlugShellTemplatesRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/edge/": {
-      id: "/_app/$orgSlug/_shell/edge/"
-      path: "/"
-      fullPath: "/$orgSlug/edge/"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/data/": {
-      id: "/_app/$orgSlug/_shell/data/"
-      path: "/data"
-      fullPath: "/$orgSlug/data/"
-      preLoaderRoute: typeof AppOrgSlugShellDataIndexRouteImport
+    "/_app/$orgSlug/_shell/terminal": {
+      id: "/_app/$orgSlug/_shell/terminal"
+      path: "/terminal"
+      fullPath: "/$orgSlug/terminal"
+      preLoaderRoute: typeof AppOrgSlugShellTerminalRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/workspace/": {
-      id: "/_app/$orgSlug/_settings/workspace/"
-      path: "/workspace"
-      fullPath: "/$orgSlug/workspace/"
-      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceIndexRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/instance/": {
-      id: "/_app/$orgSlug/_settings/instance/"
-      path: "/"
-      fullPath: "/$orgSlug/instance/"
-      preLoaderRoute: typeof AppOrgSlugSettingsInstanceIndexRouteImport
-      parentRoute: typeof AppOrgSlugSettingsInstanceLayoutRoute
     }
     "/_app/$orgSlug/_settings/account/": {
       id: "/_app/$orgSlug/_settings/account/"
       path: "/account"
       fullPath: "/$orgSlug/account/"
       preLoaderRoute: typeof AppOrgSlugSettingsAccountIndexRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/workspace/ssh-keys": {
-      id: "/_app/$orgSlug/_shell/workspace/ssh-keys"
-      path: "/workspace/ssh-keys"
-      fullPath: "/$orgSlug/workspace/ssh-keys"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceSshKeysRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/workspace/secret-providers": {
-      id: "/_app/$orgSlug/_shell/workspace/secret-providers"
-      path: "/workspace/secret-providers"
-      fullPath: "/$orgSlug/workspace/secret-providers"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceSecretProvidersRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/workspace/registries": {
-      id: "/_app/$orgSlug/_shell/workspace/registries"
-      path: "/workspace/registries"
-      fullPath: "/$orgSlug/workspace/registries"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceRegistriesRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/workspace/notifications": {
-      id: "/_app/$orgSlug/_shell/workspace/notifications"
-      path: "/workspace/notifications"
-      fullPath: "/$orgSlug/workspace/notifications"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceNotificationsRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/workspace/audit": {
-      id: "/_app/$orgSlug/_shell/workspace/audit"
-      path: "/workspace/audit"
-      fullPath: "/$orgSlug/workspace/audit"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceAuditRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/edge/events": {
-      id: "/_app/$orgSlug/_shell/edge/events"
-      path: "/events"
-      fullPath: "/$orgSlug/edge/events"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeEventsRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/edge/config": {
-      id: "/_app/$orgSlug/_shell/edge/config"
-      path: "/config"
-      fullPath: "/$orgSlug/edge/config"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeConfigRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/data/query": {
-      id: "/_app/$orgSlug/_shell/data/query"
-      path: "/data/query"
-      fullPath: "/$orgSlug/data/query"
-      preLoaderRoute: typeof AppOrgSlugShellDataQueryRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/data/buckets": {
-      id: "/_app/$orgSlug/_shell/data/buckets"
-      path: "/data/buckets"
-      fullPath: "/$orgSlug/data/buckets"
-      preLoaderRoute: typeof AppOrgSlugShellDataBucketsRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/workspace/sso": {
-      id: "/_app/$orgSlug/_settings/workspace/sso"
-      path: "/workspace/sso"
-      fullPath: "/$orgSlug/workspace/sso"
-      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceSsoRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/workspace/domains": {
-      id: "/_app/$orgSlug/_settings/workspace/domains"
-      path: "/workspace/domains"
-      fullPath: "/$orgSlug/workspace/domains"
-      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceDomainsRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/workspace/api-keys": {
-      id: "/_app/$orgSlug/_settings/workspace/api-keys"
-      path: "/workspace/api-keys"
-      fullPath: "/$orgSlug/workspace/api-keys"
-      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceApiKeysRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/instance/migration": {
-      id: "/_app/$orgSlug/_settings/instance/migration"
-      path: "/migration"
-      fullPath: "/$orgSlug/instance/migration"
-      preLoaderRoute: typeof AppOrgSlugSettingsInstanceMigrationRouteImport
-      parentRoute: typeof AppOrgSlugSettingsInstanceLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/instance/access": {
-      id: "/_app/$orgSlug/_settings/instance/access"
-      path: "/access"
-      fullPath: "/$orgSlug/instance/access"
-      preLoaderRoute: typeof AppOrgSlugSettingsInstanceAccessRouteImport
-      parentRoute: typeof AppOrgSlugSettingsInstanceLayoutRoute
-    }
-    "/_app/$orgSlug/_settings/account/sessions": {
-      id: "/_app/$orgSlug/_settings/account/sessions"
-      path: "/account/sessions"
-      fullPath: "/$orgSlug/account/sessions"
-      preLoaderRoute: typeof AppOrgSlugSettingsAccountSessionsRouteImport
       parentRoute: typeof AppOrgSlugSettingsLayoutRoute
     }
     "/_app/$orgSlug/_settings/account/security": {
@@ -1733,18 +1593,123 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugSettingsAccountSecurityRouteImport
       parentRoute: typeof AppOrgSlugSettingsLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/_fleet": {
-      id: "/_app/$orgSlug/_shell/servers/_fleet"
-      path: "/servers"
-      fullPath: "/$orgSlug/servers"
-      preLoaderRoute: typeof AppOrgSlugShellServersFleetLayoutRouteImport
+    "/_app/$orgSlug/_settings/account/sessions": {
+      id: "/_app/$orgSlug/_settings/account/sessions"
+      path: "/account/sessions"
+      fullPath: "/$orgSlug/account/sessions"
+      preLoaderRoute: typeof AppOrgSlugSettingsAccountSessionsRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/instance/": {
+      id: "/_app/$orgSlug/_settings/instance/"
+      path: "/"
+      fullPath: "/$orgSlug/instance/"
+      preLoaderRoute: typeof AppOrgSlugSettingsInstanceIndexRouteImport
+      parentRoute: typeof AppOrgSlugSettingsInstanceLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/instance/access": {
+      id: "/_app/$orgSlug/_settings/instance/access"
+      path: "/access"
+      fullPath: "/$orgSlug/instance/access"
+      preLoaderRoute: typeof AppOrgSlugSettingsInstanceAccessRouteImport
+      parentRoute: typeof AppOrgSlugSettingsInstanceLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/instance/migration": {
+      id: "/_app/$orgSlug/_settings/instance/migration"
+      path: "/migration"
+      fullPath: "/$orgSlug/instance/migration"
+      preLoaderRoute: typeof AppOrgSlugSettingsInstanceMigrationRouteImport
+      parentRoute: typeof AppOrgSlugSettingsInstanceLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/workspace/": {
+      id: "/_app/$orgSlug/_settings/workspace/"
+      path: "/workspace"
+      fullPath: "/$orgSlug/workspace/"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceIndexRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/workspace/api-keys": {
+      id: "/_app/$orgSlug/_settings/workspace/api-keys"
+      path: "/workspace/api-keys"
+      fullPath: "/$orgSlug/workspace/api-keys"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceApiKeysRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/workspace/domains": {
+      id: "/_app/$orgSlug/_settings/workspace/domains"
+      path: "/workspace/domains"
+      fullPath: "/$orgSlug/workspace/domains"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceDomainsRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/workspace/sso": {
+      id: "/_app/$orgSlug/_settings/workspace/sso"
+      path: "/workspace/sso"
+      fullPath: "/$orgSlug/workspace/sso"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceSsoRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/workspace/webhooks": {
+      id: "/_app/$orgSlug/_settings/workspace/webhooks"
+      path: "/workspace/webhooks"
+      fullPath: "/$orgSlug/workspace/webhooks"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/data/": {
+      id: "/_app/$orgSlug/_shell/data/"
+      path: "/data"
+      fullPath: "/$orgSlug/data/"
+      preLoaderRoute: typeof AppOrgSlugShellDataIndexRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/$serverId": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId"
-      path: "/servers/$serverId"
-      fullPath: "/$orgSlug/servers/$serverId"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdLayoutRouteImport
+    "/_app/$orgSlug/_shell/data/buckets": {
+      id: "/_app/$orgSlug/_shell/data/buckets"
+      path: "/data/buckets"
+      fullPath: "/$orgSlug/data/buckets"
+      preLoaderRoute: typeof AppOrgSlugShellDataBucketsRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/data/query": {
+      id: "/_app/$orgSlug/_shell/data/query"
+      path: "/data/query"
+      fullPath: "/$orgSlug/data/query"
+      preLoaderRoute: typeof AppOrgSlugShellDataQueryRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/": {
+      id: "/_app/$orgSlug/_shell/edge/"
+      path: "/"
+      fullPath: "/$orgSlug/edge/"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/config": {
+      id: "/_app/$orgSlug/_shell/edge/config"
+      path: "/config"
+      fullPath: "/$orgSlug/edge/config"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeConfigRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/events": {
+      id: "/_app/$orgSlug/_shell/edge/events"
+      path: "/events"
+      fullPath: "/$orgSlug/edge/events"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeEventsRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics"
+      path: "/monitoring/analytics"
+      fullPath: "/$orgSlug/monitoring/analytics"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/": {
+      id: "/_app/$orgSlug/_shell/projects/"
+      path: "/projects"
+      fullPath: "/$orgSlug/projects/"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsIndexRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug": {
@@ -1754,67 +1719,53 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/monitoring/analytics": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics"
-      path: "/monitoring/analytics"
-      fullPath: "/$orgSlug/monitoring/analytics"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport
+    "/_app/$orgSlug/_shell/servers/$serverId": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId"
+      path: "/servers/$serverId"
+      fullPath: "/$orgSlug/servers/$serverId"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_settings/workspace/webhooks": {
-      id: "/_app/$orgSlug/_settings/workspace/webhooks"
-      path: "/workspace/webhooks"
-      fullPath: "/$orgSlug/workspace/webhooks"
-      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteImport
-      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/workspace/git/": {
-      id: "/_app/$orgSlug/_shell/workspace/git/"
-      path: "/workspace/git"
-      fullPath: "/$orgSlug/workspace/git/"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceGitIndexRouteImport
+    "/_app/$orgSlug/_shell/servers/_fleet": {
+      id: "/_app/$orgSlug/_shell/servers/_fleet"
+      path: "/servers"
+      fullPath: "/$orgSlug/servers"
+      preLoaderRoute: typeof AppOrgSlugShellServersFleetLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/_fleet/": {
-      id: "/_app/$orgSlug/_shell/servers/_fleet/"
-      path: "/"
-      fullPath: "/$orgSlug/servers/"
-      preLoaderRoute: typeof AppOrgSlugShellServersFleetIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellServersFleetLayoutRoute
+    "/_app/$orgSlug/_shell/workspace/audit": {
+      id: "/_app/$orgSlug/_shell/workspace/audit"
+      path: "/workspace/audit"
+      fullPath: "/$orgSlug/workspace/audit"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceAuditRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/$serverId/": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/"
-      path: "/"
-      fullPath: "/$orgSlug/servers/$serverId/"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    "/_app/$orgSlug/_shell/workspace/notifications": {
+      id: "/_app/$orgSlug/_shell/workspace/notifications"
+      path: "/workspace/notifications"
+      fullPath: "/$orgSlug/workspace/notifications"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceNotificationsRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/monitoring/analytics/": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics/"
-      path: "/"
-      fullPath: "/$orgSlug/monitoring/analytics/"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    "/_app/$orgSlug/_shell/workspace/registries": {
+      id: "/_app/$orgSlug/_shell/workspace/registries"
+      path: "/workspace/registries"
+      fullPath: "/$orgSlug/workspace/registries"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceRegistriesRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/edge/firewall/": {
-      id: "/_app/$orgSlug/_shell/edge/firewall/"
-      path: "/firewall"
-      fullPath: "/$orgSlug/edge/firewall/"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeFirewallIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    "/_app/$orgSlug/_shell/workspace/secret-providers": {
+      id: "/_app/$orgSlug/_shell/workspace/secret-providers"
+      path: "/workspace/secret-providers"
+      fullPath: "/$orgSlug/workspace/secret-providers"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceSecretProvidersRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/edge/certificates/": {
-      id: "/_app/$orgSlug/_shell/edge/certificates/"
-      path: "/certificates"
-      fullPath: "/$orgSlug/edge/certificates/"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeCertificatesIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/data/backups/": {
-      id: "/_app/$orgSlug/_shell/data/backups/"
-      path: "/data/backups"
-      fullPath: "/$orgSlug/data/backups/"
-      preLoaderRoute: typeof AppOrgSlugShellDataBackupsIndexRouteImport
+    "/_app/$orgSlug/_shell/workspace/ssh-keys": {
+      id: "/_app/$orgSlug/_shell/workspace/ssh-keys"
+      path: "/workspace/ssh-keys"
+      fullPath: "/$orgSlug/workspace/ssh-keys"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceSshKeysRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_settings/workspace/webhooks/": {
@@ -1824,137 +1775,18 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksIndexRouteImport
       parentRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute
     }
-    "/_app/$orgSlug/_shell/workspace/git/$providerId": {
-      id: "/_app/$orgSlug/_shell/workspace/git/$providerId"
-      path: "/workspace/git/$providerId"
-      fullPath: "/$orgSlug/workspace/git/$providerId"
-      preLoaderRoute: typeof AppOrgSlugShellWorkspaceGitProviderIdRouteImport
-      parentRoute: typeof AppOrgSlugShellLayoutRoute
+    "/_app/$orgSlug/_settings/workspace/webhooks/inbound": {
+      id: "/_app/$orgSlug/_settings/workspace/webhooks/inbound"
+      path: "/inbound"
+      fullPath: "/$orgSlug/workspace/webhooks/inbound"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksInboundRouteImport
+      parentRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/$serverId/terminal": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/terminal"
-      path: "/terminal"
-      fullPath: "/$orgSlug/servers/$serverId/terminal"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdTerminalRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/storage": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/storage"
-      path: "/storage"
-      fullPath: "/$orgSlug/servers/$serverId/storage"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdStorageRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/settings": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/settings"
-      path: "/settings"
-      fullPath: "/$orgSlug/servers/$serverId/settings"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdSettingsRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/platform": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/platform"
-      path: "/platform"
-      fullPath: "/$orgSlug/servers/$serverId/platform"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdPlatformRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/metrics": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/metrics"
-      path: "/metrics"
-      fullPath: "/$orgSlug/servers/$serverId/metrics"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdMetricsRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/logs": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/logs"
-      path: "/logs"
-      fullPath: "/$orgSlug/servers/$serverId/logs"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdLogsRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/variables": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/variables"
-      path: "/variables"
-      fullPath: "/$orgSlug/projects/$projectSlug/variables"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugVariablesRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/settings": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/settings"
-      path: "/settings"
-      fullPath: "/$orgSlug/projects/$projectSlug/settings"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugSettingsRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/monitoring/analytics/traffic": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics/traffic"
-      path: "/traffic"
-      fullPath: "/$orgSlug/monitoring/analytics/traffic"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport
-      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/monitoring/analytics/setup": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics/setup"
-      path: "/setup"
-      fullPath: "/$orgSlug/monitoring/analytics/setup"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsSetupRouteImport
-      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/monitoring/analytics/realtime": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics/realtime"
-      path: "/realtime"
-      fullPath: "/$orgSlug/monitoring/analytics/realtime"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport
-      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/monitoring/analytics/funnels": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics/funnels"
-      path: "/funnels"
-      fullPath: "/$orgSlug/monitoring/analytics/funnels"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport
-      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/monitoring/analytics/events": {
-      id: "/_app/$orgSlug/_shell/monitoring/analytics/events"
-      path: "/events"
-      fullPath: "/$orgSlug/monitoring/analytics/events"
-      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsEventsRouteImport
-      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/edge/firewall/sources": {
-      id: "/_app/$orgSlug/_shell/edge/firewall/sources"
-      path: "/firewall/sources"
-      fullPath: "/$orgSlug/edge/firewall/sources"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeFirewallSourcesRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/edge/firewall/flagged": {
-      id: "/_app/$orgSlug/_shell/edge/firewall/flagged"
-      path: "/firewall/flagged"
-      fullPath: "/$orgSlug/edge/firewall/flagged"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeFirewallFlaggedRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/edge/certificates/custom": {
-      id: "/_app/$orgSlug/_shell/edge/certificates/custom"
-      path: "/certificates/custom"
-      fullPath: "/$orgSlug/edge/certificates/custom"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeCertificatesCustomRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/edge/certificates/cas": {
-      id: "/_app/$orgSlug/_shell/edge/certificates/cas"
-      path: "/certificates/cas"
-      fullPath: "/$orgSlug/edge/certificates/cas"
-      preLoaderRoute: typeof AppOrgSlugShellEdgeCertificatesCasRouteImport
-      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/data/backups/schedules": {
-      id: "/_app/$orgSlug/_shell/data/backups/schedules"
-      path: "/data/backups/schedules"
-      fullPath: "/$orgSlug/data/backups/schedules"
-      preLoaderRoute: typeof AppOrgSlugShellDataBackupsSchedulesRouteImport
+    "/_app/$orgSlug/_shell/data/backups/": {
+      id: "/_app/$orgSlug/_shell/data/backups/"
+      path: "/data/backups"
+      fullPath: "/$orgSlug/data/backups/"
+      preLoaderRoute: typeof AppOrgSlugShellDataBackupsIndexRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_shell/data/backups/destinations": {
@@ -1964,26 +1796,96 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellDataBackupsDestinationsRouteImport
       parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_settings/workspace/webhooks/inbound": {
-      id: "/_app/$orgSlug/_settings/workspace/webhooks/inbound"
-      path: "/inbound"
-      fullPath: "/$orgSlug/workspace/webhooks/inbound"
-      preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksInboundRouteImport
-      parentRoute: typeof AppOrgSlugSettingsWorkspaceWebhooksLayoutRoute
+    "/_app/$orgSlug/_shell/data/backups/schedules": {
+      id: "/_app/$orgSlug/_shell/data/backups/schedules"
+      path: "/data/backups/schedules"
+      fullPath: "/$orgSlug/data/backups/schedules"
+      preLoaderRoute: typeof AppOrgSlugShellDataBackupsSchedulesRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/_fleet/new": {
-      id: "/_app/$orgSlug/_shell/servers/_fleet/new"
-      path: "/new"
-      fullPath: "/$orgSlug/servers/new"
-      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewLayoutRouteImport
-      parentRoute: typeof AppOrgSlugShellServersFleetLayoutRoute
+    "/_app/$orgSlug/_shell/edge/certificates/": {
+      id: "/_app/$orgSlug/_shell/edge/certificates/"
+      path: "/certificates"
+      fullPath: "/$orgSlug/edge/certificates/"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeCertificatesIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/$serverId/containers": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/containers"
-      path: "/containers"
-      fullPath: "/$orgSlug/servers/$serverId/containers"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    "/_app/$orgSlug/_shell/edge/certificates/cas": {
+      id: "/_app/$orgSlug/_shell/edge/certificates/cas"
+      path: "/certificates/cas"
+      fullPath: "/$orgSlug/edge/certificates/cas"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeCertificatesCasRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/certificates/custom": {
+      id: "/_app/$orgSlug/_shell/edge/certificates/custom"
+      path: "/certificates/custom"
+      fullPath: "/$orgSlug/edge/certificates/custom"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeCertificatesCustomRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/firewall/": {
+      id: "/_app/$orgSlug/_shell/edge/firewall/"
+      path: "/firewall"
+      fullPath: "/$orgSlug/edge/firewall/"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeFirewallIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/firewall/flagged": {
+      id: "/_app/$orgSlug/_shell/edge/firewall/flagged"
+      path: "/firewall/flagged"
+      fullPath: "/$orgSlug/edge/firewall/flagged"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeFirewallFlaggedRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/edge/firewall/sources": {
+      id: "/_app/$orgSlug/_shell/edge/firewall/sources"
+      path: "/firewall/sources"
+      fullPath: "/$orgSlug/edge/firewall/sources"
+      preLoaderRoute: typeof AppOrgSlugShellEdgeFirewallSourcesRouteImport
+      parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics/": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics/"
+      path: "/"
+      fullPath: "/$orgSlug/monitoring/analytics/"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics/events": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics/events"
+      path: "/events"
+      fullPath: "/$orgSlug/monitoring/analytics/events"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsEventsRouteImport
+      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics/funnels": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics/funnels"
+      path: "/funnels"
+      fullPath: "/$orgSlug/monitoring/analytics/funnels"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport
+      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics/realtime": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics/realtime"
+      path: "/realtime"
+      fullPath: "/$orgSlug/monitoring/analytics/realtime"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport
+      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics/setup": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics/setup"
+      path: "/setup"
+      fullPath: "/$orgSlug/monitoring/analytics/setup"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsSetupRouteImport
+      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/analytics/traffic": {
+      id: "/_app/$orgSlug/_shell/monitoring/analytics/traffic"
+      path: "/traffic"
+      fullPath: "/$orgSlug/monitoring/analytics/traffic"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport
+      parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas": {
       id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas"
@@ -1992,89 +1894,103 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
     }
-    "/_app/$orgSlug/_shell/servers/_fleet/new/": {
-      id: "/_app/$orgSlug/_shell/servers/_fleet/new/"
-      path: "/"
-      fullPath: "/$orgSlug/servers/new/"
-      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellServersFleetNewLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/containers/": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/"
-      path: "/"
-      fullPath: "/$orgSlug/servers/$serverId/containers/"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/"
-      path: "/"
-      fullPath: "/$orgSlug/projects/$projectSlug/"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/_fleet/new/ssh": {
-      id: "/_app/$orgSlug/_shell/servers/_fleet/new/ssh"
-      path: "/ssh"
-      fullPath: "/$orgSlug/servers/new/ssh"
-      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewSshRouteImport
-      parentRoute: typeof AppOrgSlugShellServersFleetNewLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/_fleet/new/command": {
-      id: "/_app/$orgSlug/_shell/servers/_fleet/new/command"
-      path: "/command"
-      fullPath: "/$orgSlug/servers/new/command"
-      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewCommandRouteImport
-      parentRoute: typeof AppOrgSlugShellServersFleetNewLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/containers/tasks": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/tasks"
-      path: "/tasks"
-      fullPath: "/$orgSlug/servers/$serverId/containers/tasks"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersTasksRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/containers/networks": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/networks"
-      path: "/networks"
-      fullPath: "/$orgSlug/servers/$serverId/containers/networks"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersNetworksRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/containers/images": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/images"
-      path: "/images"
-      fullPath: "/$orgSlug/servers/$serverId/containers/images"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersImagesRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/servers/$serverId/containers/events": {
-      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/events"
-      path: "/events"
-      fullPath: "/$orgSlug/servers/$serverId/containers/events"
-      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersEventsRouteImport
-      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/variables": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/variables"
-      path: "/$envSlug/variables"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/variables"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/settings": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/settings"
+      path: "/settings"
+      fullPath: "/$orgSlug/projects/$projectSlug/settings"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugSettingsRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/networking": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/networking"
-      path: "/$envSlug/networking"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/networking"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/variables": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/variables"
+      path: "/variables"
+      fullPath: "/$orgSlug/projects/$projectSlug/variables"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugVariablesRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/metrics": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/metrics"
-      path: "/$envSlug/metrics"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/metrics"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
+    "/_app/$orgSlug/_shell/servers/$serverId/": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/"
+      path: "/"
+      fullPath: "/$orgSlug/servers/$serverId/"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/containers": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/containers"
+      path: "/containers"
+      fullPath: "/$orgSlug/servers/$serverId/containers"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/logs": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/logs"
+      path: "/logs"
+      fullPath: "/$orgSlug/servers/$serverId/logs"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdLogsRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/metrics": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/metrics"
+      path: "/metrics"
+      fullPath: "/$orgSlug/servers/$serverId/metrics"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdMetricsRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/platform": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/platform"
+      path: "/platform"
+      fullPath: "/$orgSlug/servers/$serverId/platform"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdPlatformRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/settings": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/settings"
+      path: "/settings"
+      fullPath: "/$orgSlug/servers/$serverId/settings"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdSettingsRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/storage": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/storage"
+      path: "/storage"
+      fullPath: "/$orgSlug/servers/$serverId/storage"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdStorageRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/terminal": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/terminal"
+      path: "/terminal"
+      fullPath: "/$orgSlug/servers/$serverId/terminal"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdTerminalRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/_fleet/": {
+      id: "/_app/$orgSlug/_shell/servers/_fleet/"
+      path: "/"
+      fullPath: "/$orgSlug/servers/"
+      preLoaderRoute: typeof AppOrgSlugShellServersFleetIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellServersFleetLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/_fleet/new": {
+      id: "/_app/$orgSlug/_shell/servers/_fleet/new"
+      path: "/new"
+      fullPath: "/$orgSlug/servers/new"
+      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewLayoutRouteImport
+      parentRoute: typeof AppOrgSlugShellServersFleetLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/workspace/git/": {
+      id: "/_app/$orgSlug/_shell/workspace/git/"
+      path: "/workspace/git"
+      fullPath: "/$orgSlug/workspace/git/"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceGitIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/workspace/git/$providerId": {
+      id: "/_app/$orgSlug/_shell/workspace/git/$providerId"
+      path: "/workspace/git/$providerId"
+      fullPath: "/$orgSlug/workspace/git/$providerId"
+      preLoaderRoute: typeof AppOrgSlugShellWorkspaceGitProviderIdRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/deployments": {
       id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/deployments"
@@ -2090,12 +2006,89 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugLogsLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/"
-      path: "/$envSlug"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/metrics": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/metrics"
+      path: "/$envSlug/metrics"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/metrics"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugMetricsRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/networking": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/networking"
+      path: "/$envSlug/networking"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/networking"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugNetworkingRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/variables": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/variables"
+      path: "/$envSlug/variables"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/variables"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugVariablesRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/"
+      path: "/"
+      fullPath: "/$orgSlug/projects/$projectSlug/"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasIndexRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/containers/": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/"
+      path: "/"
+      fullPath: "/$orgSlug/servers/$serverId/containers/"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/containers/events": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/events"
+      path: "/events"
+      fullPath: "/$orgSlug/servers/$serverId/containers/events"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersEventsRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/containers/images": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/images"
+      path: "/images"
+      fullPath: "/$orgSlug/servers/$serverId/containers/images"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersImagesRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/containers/networks": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/networks"
+      path: "/networks"
+      fullPath: "/$orgSlug/servers/$serverId/containers/networks"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersNetworksRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/$serverId/containers/tasks": {
+      id: "/_app/$orgSlug/_shell/servers/$serverId/containers/tasks"
+      path: "/tasks"
+      fullPath: "/$orgSlug/servers/$serverId/containers/tasks"
+      preLoaderRoute: typeof AppOrgSlugShellServersServerIdContainersTasksRouteImport
+      parentRoute: typeof AppOrgSlugShellServersServerIdContainersLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/_fleet/new/": {
+      id: "/_app/$orgSlug/_shell/servers/_fleet/new/"
+      path: "/"
+      fullPath: "/$orgSlug/servers/new/"
+      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellServersFleetNewLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/_fleet/new/command": {
+      id: "/_app/$orgSlug/_shell/servers/_fleet/new/command"
+      path: "/command"
+      fullPath: "/$orgSlug/servers/new/command"
+      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewCommandRouteImport
+      parentRoute: typeof AppOrgSlugShellServersFleetNewLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/servers/_fleet/new/ssh": {
+      id: "/_app/$orgSlug/_shell/servers/_fleet/new/ssh"
+      path: "/ssh"
+      fullPath: "/$orgSlug/servers/new/ssh"
+      preLoaderRoute: typeof AppOrgSlugShellServersFleetNewSshRouteImport
+      parentRoute: typeof AppOrgSlugShellServersFleetNewLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/logs/": {
       id: "/_app/$orgSlug/_shell/projects/$projectSlug/$envSlug/logs/"
@@ -2111,11 +2104,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugLogsEdgeRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugEnvSlugLogsLayoutRoute
     }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/"
+      path: "/$envSlug"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute
+    }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId": {
       id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId"
       path: "/previews/$previewId"
       fullPath: "/$orgSlug/projects/$projectSlug/previews/$previewId"
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId"
+      path: "/$envSlug/r/$resourceId"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/": {
@@ -2125,11 +2132,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdIndexRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/variables": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/variables"
-      path: "/variables"
-      fullPath: "/$orgSlug/projects/$projectSlug/previews/$previewId/variables"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/deployments": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/deployments"
+      path: "/deployments"
+      fullPath: "/$orgSlug/projects/$projectSlug/previews/$previewId/deployments"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdDeploymentsRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/settings": {
@@ -2139,60 +2146,18 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdSettingsRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/deployments": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/deployments"
-      path: "/deployments"
-      fullPath: "/$orgSlug/projects/$projectSlug/previews/$previewId/deployments"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdDeploymentsRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/variables": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/previews/$previewId/variables"
+      path: "/variables"
+      fullPath: "/$orgSlug/projects/$projectSlug/previews/$previewId/variables"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdVariablesRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasPreviewsPreviewIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId"
-      path: "/$envSlug/r/$resourceId"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/": {
       id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/"
       path: "/"
       fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/"
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdIndexRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/variables": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/variables"
-      path: "/variables"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/variables"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/terminal": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/terminal"
-      path: "/terminal"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/terminal"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/settings": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/settings"
-      path: "/settings"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/settings"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/metrics": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/metrics"
-      path: "/metrics"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/metrics"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRouteImport
-      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
-    }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/data": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/data"
-      path: "/data"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/data"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/compose": {
@@ -2202,11 +2167,39 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdComposeRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/"
-      path: "/logs"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/logs/"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/data": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/data"
+      path: "/data"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/data"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDataRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/metrics": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/metrics"
+      path: "/metrics"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/metrics"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdMetricsRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/settings": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/settings"
+      path: "/settings"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/settings"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdSettingsRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/terminal": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/terminal"
+      path: "/terminal"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/terminal"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdTerminalRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/variables": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/variables"
+      path: "/variables"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/variables"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdVariablesRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/": {
@@ -2216,11 +2209,18 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsIndexRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/deploy": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/deploy"
-      path: "/logs/deploy"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/logs/deploy"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/$deploymentId": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/$deploymentId"
+      path: "/deployments/$deploymentId"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/deployments/$deploymentId"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRouteImport
+      parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/"
+      path: "/logs"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/logs/"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsIndexRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/build": {
@@ -2230,11 +2230,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsBuildRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
-    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/$deploymentId": {
-      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/deployments/$deploymentId"
-      path: "/deployments/$deploymentId"
-      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/deployments/$deploymentId"
-      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdDeploymentsDeploymentIdRouteImport
+    "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/deploy": {
+      id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/$envSlug/r/$resourceId/logs/deploy"
+      path: "/logs/deploy"
+      fullPath: "/$orgSlug/projects/$projectSlug/$envSlug/r/$resourceId/logs/deploy"
+      preLoaderRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLogsDeployRouteImport
       parentRoute: typeof AppOrgSlugShellProjectsProjectSlugCanvasEnvSlugRResourceIdLayoutRoute
     }
   }

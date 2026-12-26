@@ -26,7 +26,7 @@ jobs:
       run:
         working-directory: apps/otterd
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
       - name: Toolchain

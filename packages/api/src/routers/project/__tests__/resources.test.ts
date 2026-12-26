@@ -1,5 +1,4 @@
 import type { OrganizationId, ProjectId, ResourceId } from "@otterdeploy/shared/id";
-import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
 import { describe, expect, test, vi } from "vite-plus/test";
@@ -13,6 +12,7 @@ vi.mock("../queries", () => ({
   listProjectResources: vi.fn(),
 }));
 
+import { silentLog as log } from "../../../__tests__/silent-log";
 import * as queries from "../queries";
 // Subject-under-test imports
 import { deleteProjectResource, getProjectResource, listProjectResources } from "../resources";
@@ -80,14 +80,6 @@ describe("deleteProjectResource", () => {
     vi.mocked(queries.getProjectInOrg).mockResolvedValue(projectRow);
     vi.mocked(queries.getResourceById).mockResolvedValue(null);
     vi.mocked(queries.deleteResourceById).mockResolvedValue(undefined);
-    const log: RequestLogger = {
-      set: () => {},
-      error: () => {},
-      info: () => {},
-      warn: () => {},
-      emit: () => null,
-      getContext: () => ({}),
-    };
     const result = await deleteProjectResource({ projectId, resourceId, organizationId }, log);
     expect(result.isErr()).toBe(true);
   });
