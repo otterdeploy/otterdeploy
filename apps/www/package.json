@@ -22,7 +22,7 @@
     "@otterdeploy/api": "workspace:*",
     "@otterdeploy/ui": "workspace:*",
     "@tanstack/react-router": "1.170.15",
-    "@tanstack/react-start": "1.168.25",
+    "@tanstack/react-start": "1.168.60",
     "fumadocs-core": "^16.10.2",
     "fumadocs-mdx": "^15.0.12",
     "fumadocs-openapi": "^11.0.2",
@@ -44,6 +44,6 @@
     "tailwindcss": "^4.3.0",
     "typescript": "catalog:",
     "vite": "^8.0.16",
-    "wrangler": "^4.94.0"
+    "wrangler": "^4.173.1"
   }
 }
