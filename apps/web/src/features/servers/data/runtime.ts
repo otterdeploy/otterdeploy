@@ -28,16 +28,20 @@ export function serversDescriptionKey(runtime: DeployRuntime | null) {
   return runtime ? DESCRIPTION_KEYS[runtime] : ("servers.nodeDescriptionPending" as const);
 }
 
-/** How a new service gets started, for the wizard's apply note. Plain Docker
- *  runs exactly one container per service (the driver ignores replicas above
- *  one), so it never promises replicas. */
-export function deployPhrase(replicas: number, runtime: DeployRuntime | null): string {
-  if (runtime === "swarm")
-    return `deploy ${replicas} replica${replicas > 1 ? "s" : ""} via Docker Swarm`;
-  if (runtime === "otterd") return "start it on otterd";
-  if (runtime === "docker")
-    return replicas > 1
-      ? "run it as one Docker container (this install runs plain Docker, which runs one container per service)"
-      : "run it as a Docker container";
-  return "start it";
+/** The wizard's sentence for how a new service runs here, or null while the
+ *  runtime is unknown. Plain Docker runs exactly one container per service
+ *  (the driver ignores replicas above one), so it never promises replicas. */
+export function runtimeNoteKey(replicas: number, runtime: DeployRuntime | null) {
+  switch (runtime) {
+    case "swarm":
+      return "projects.applyNote.swarm" as const;
+    case "otterd":
+      return "projects.applyNote.otterd" as const;
+    case "docker":
+      return replicas > 1
+        ? ("projects.applyNote.dockerSingle" as const)
+        : ("projects.applyNote.docker" as const);
+    case null:
+      return null;
+  }
 }

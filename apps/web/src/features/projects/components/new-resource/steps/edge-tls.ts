@@ -9,6 +9,8 @@
  * about are decided in one place both steps read.
  */
 
+import type { TFunction } from "i18next";
+
 import type { Port } from "../form-fields/ports-field";
 import type { DomainRow } from "../stack-domains";
 import type { PublicHostPreview } from "../use-public-host-preview";
@@ -29,16 +31,19 @@ export function selfSignedGeneratedHost(
 }
 
 /** The TLS row of the Edge proxy box. */
-export function tlsEdgeRow(selfSignedHost: string | null): { label: string; sub: string } {
+export function tlsEdgeRow(
+  selfSignedHost: string | null,
+  t: TFunction,
+): { label: string; sub: string } {
   if (selfSignedHost) {
     return {
       label: "TLS certificates",
-      sub: `Self-signed for ${selfSignedHost}, so browsers will warn. A custom domain pointed at this server gets a trusted Let's Encrypt certificate automatically.`,
+      sub: t("domains.tlsRowSelfSigned", { host: selfSignedHost }),
     };
   }
   return {
     label: "TLS certificates",
-    sub: "Let's Encrypt for hostnames that point at this server · issued and renewed automatically",
+    sub: t("domains.tlsRowTrusted"),
   };
 }
 

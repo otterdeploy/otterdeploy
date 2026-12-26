@@ -4,30 +4,17 @@
  * use".
  */
 import type { ComponentProps } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 
-import { createInstance } from "i18next";
-import { I18nextProvider } from "react-i18next";
-import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { i18nOptions } from "../../../../../../../../../packages/i18n/src/config";
+import { renderEnglish } from "@/shared/test/english";
 
 vi.mock("@/shared/server/orpc", () => ({ orpc: {}, queryClient: {} }));
 
 const { Availability } = await import("./domain-add-form");
 
-const i18n = createInstance();
-
-beforeAll(async () => {
-  await i18n.init({ ...i18nOptions, lng: "en", initAsync: false });
-});
-
 function render(props: ComponentProps<typeof Availability>): string {
-  return renderToStaticMarkup(
-    <I18nextProvider i18n={i18n}>
-      <Availability {...props} />
-    </I18nextProvider>,
-  );
+  return renderEnglish(<Availability {...props} />);
 }
 
 const taken = { available: false, reason: "taken" } as const;

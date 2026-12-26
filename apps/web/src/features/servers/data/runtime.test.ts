@@ -3,20 +3,14 @@
  * against the REAL English bundle so a renamed key fails here rather than
  * rendering its own name.
  */
-import { createInstance } from "i18next";
-import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { i18nOptions } from "../../../../../../packages/i18n/src/config";
+import { english } from "@/shared/test/english";
+
 import { deployRuntime, serversDescriptionKey } from "./runtime";
 
-const i18n = createInstance();
-
-beforeAll(async () => {
-  await i18n.init({ ...i18nOptions, lng: "en", initAsync: false });
-});
-
 function subtitle(view: Parameters<typeof deployRuntime>[0], count: number): string {
-  return i18n.t(serversDescriptionKey(deployRuntime(view)), { count });
+  return english.t(serversDescriptionKey(deployRuntime(view)), { count });
 }
 
 describe("Servers subtitle", () => {

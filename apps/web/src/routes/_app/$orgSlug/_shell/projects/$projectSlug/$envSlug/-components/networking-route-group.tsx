@@ -6,6 +6,8 @@ import {
   ServerStack01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 
 import type { RouteCertificate } from "@/features/projects/components/networking/certificate-status";
 
@@ -30,12 +32,6 @@ const COLUMN_COUNT = 5;
  *  serves an expired cert. */
 type TlsMode = RouteGroup["routes"][number]["tls"];
 
-const TLS_LABEL: Record<TlsMode, string> = {
-  letsencrypt: "letsencrypt",
-  internal: "self-signed",
-  custom: "custom",
-};
-
 /** The dot before a probe lands: green only for what ACME issues, the shared
  *  self-signed tone, and neutral for an uploaded chain we have not probed. */
 const TLS_DOT: Record<TlsMode, string> = {
@@ -44,25 +40,30 @@ const TLS_DOT: Record<TlsMode, string> = {
   custom: "bg-muted-foreground/60",
 };
 
-const TLS_TITLE: Record<TlsMode, string | undefined> = {
-  letsencrypt: undefined,
-  internal:
-    "Served with a self-signed certificate: browsers warn before opening it. A custom domain pointed at this server gets a trusted Let's Encrypt certificate automatically.",
-  custom: "Served with a certificate uploaded under Edge → Certificates.",
-};
+/** What the cell says and explains per mode. "internal" is Caddy's word; a
+ *  visitor meets a self-signed certificate and a browser warning. */
+function tlsText(mode: TlsMode, t: TFunction): { label: string; title: string | undefined } {
+  if (mode === "internal") {
+    return {
+      label: t("domains.certSelfSigned").toLowerCase(),
+      title: t("domains.certSelfSignedGeneratedHint"),
+    };
+  }
+  return { label: mode, title: mode === "custom" ? t("domains.uploadedHint") : undefined };
+}
 
 function TlsCell({ mode, cert }: { mode: TlsMode; cert: RouteCertificate | undefined }) {
   const status = cert ? CERT_STATUS[cert.status] : null;
-  // "internal" is Caddy's word; a visitor meets a self-signed certificate and a
-  // browser warning, so that is what the cell says.
+  const { t } = useTranslation();
+  const text = tlsText(mode, t);
   const selfSigned = mode === "internal";
   return (
     <span
       className="inline-flex items-center gap-1.5 font-mono text-[12px]"
-      title={TLS_TITLE[mode]}
+      title={text.title}
     >
       <span className={cn("size-1.5 rounded-full", status ? status.dot : TLS_DOT[mode])} />
-      {TLS_LABEL[mode]}
+      {text.label}
       {/* The probe's own "self-signed" would only repeat the mode. */}
       {status && cert?.status !== "valid" && !(selfSigned && cert?.status === "internal") ? (
         <span className={cn("text-[11px]", status.text)}>

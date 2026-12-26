@@ -10,6 +10,10 @@
  * collection. No invented numbers.
  */
 
+import type { TFunction } from "i18next";
+
+import { useTranslation } from "react-i18next";
+
 import type { PanelFocus } from "@/features/resources/components/_shared/panel-tab";
 import type { ResourceState } from "@/features/resources/lib/resource-state";
 
@@ -78,9 +82,9 @@ function sourceTile(resource: OverviewResource, latest: DeploymentInfo | null) {
 
 /** The Public tile's second line: where traffic comes in, and whether the
  *  browser will trust the certificate it finds there. */
-function publicTileSub(exposed: boolean, selfSigned: boolean): string {
+function publicTileSub(exposed: boolean, selfSigned: boolean, t: TFunction): string {
   if (!exposed) return "project network only";
-  return selfSigned ? "self-signed certificate · browsers warn" : "via the Caddy edge";
+  return selfSigned ? t("domains.selfSignedTile") : "via the Caddy edge";
 }
 
 /** The four facts. Split out so the tab itself stays under the complexity cap. */
@@ -103,6 +107,7 @@ function OverviewTiles({
   const exposed = resource.publicEnabled && !!resource.publicDomain;
   // A generated sslip.io host is up but served self-signed: say so where the
   // tile used to imply a working URL.
+  const { t } = useTranslation();
   const selfSigned = useIsSelfSigned(exposed ? resource.publicDomain : null);
   return (
     <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
@@ -128,7 +133,7 @@ function OverviewTiles({
         label="Public"
         value={exposed && resource.publicDomain ? resource.publicDomain : "internal only"}
         mono={exposed}
-        sub={publicTileSub(exposed, selfSigned)}
+        sub={publicTileSub(exposed, selfSigned, t)}
       />
     </div>
   );

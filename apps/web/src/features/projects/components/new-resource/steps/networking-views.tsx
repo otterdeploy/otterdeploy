@@ -21,6 +21,7 @@
 import type { ProjectId } from "@otterdeploy/shared/id";
 
 import { useSelector } from "@tanstack/react-form";
+import { useTranslation } from "react-i18next";
 
 import { Card, CardContent } from "@/shared/components/ui/card";
 
@@ -73,6 +74,7 @@ const EDGE_DEFAULTS: Array<{ label: string; sub: string }> = [
 ];
 
 export function PortsAndHealth({ projectId }: { projectId: ProjectId }) {
+  const { t } = useTranslation();
   const form = useFormContext();
   const detection = useRepoDetection();
   const builderId = useSelector(form.store, (s) => s.values.builderId);
@@ -88,7 +90,7 @@ export function PortsAndHealth({ projectId }: { projectId: ProjectId }) {
   const ports = useSelector(form.store, (s) => s.values.ports);
   const preview = usePublicHostPreview(projectId, name);
   const derivedHost = preview?.fqdn ?? null;
-  const edgeRows = [tlsEdgeRow(selfSignedGeneratedHost(ports, preview)), ...EDGE_DEFAULTS];
+  const edgeRows = [tlsEdgeRow(selfSignedGeneratedHost(ports, preview), t), ...EDGE_DEFAULTS];
   const publicWithoutHost = ports.some((p) => p.public && p.host.trim() === "");
   const publicWithCustomHost = ports.some((p) => p.public && p.host.trim() !== "");
 

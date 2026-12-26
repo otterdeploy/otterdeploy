@@ -6,11 +6,10 @@
  * answer (`publicCertEligible` on publicHostPreview), not from the hostname.
  */
 
-import { renderToStaticMarkup } from "react-dom/server";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { SERVICE_KINDS } from "@/features/projects/data/service-kinds";
+import { english, renderEnglish } from "@/shared/test/english";
 
 import { resourceDefaults } from "../../schemas";
 import { selfSignedGeneratedHost, tlsEdgeRow } from "../edge-tls";
@@ -44,7 +43,7 @@ describe("selfSignedGeneratedHost", () => {
 
 describe("Edge proxy TLS row", () => {
   it("says self-signed, and how to get a trusted certificate, for an sslip host", () => {
-    const row = tlsEdgeRow(SSLIP.fqdn);
+    const row = tlsEdgeRow(SSLIP.fqdn, english.t);
     expect(row.sub).toContain(`Self-signed for ${SSLIP.fqdn}`);
     expect(row.sub).toContain("browsers will warn");
     expect(row.sub).toContain("custom domain pointed at this server");
@@ -52,7 +51,9 @@ describe("Edge proxy TLS row", () => {
   });
 
   it("keeps the Let's Encrypt promise only for names that can hold one", () => {
-    expect(tlsEdgeRow(null).sub).toContain("Let's Encrypt for hostnames that point at this server");
+    expect(tlsEdgeRow(null, english.t).sub).toContain(
+      "Let's Encrypt for hostnames that point at this server",
+    );
   });
 });
 
@@ -64,7 +65,7 @@ describe("Review step", () => {
   it("flags the self-signed host on the Access row and explains it", () => {
     const model = buildReviewModel(node, values, SSLIP);
     expect(model.selfSignedHost).toBe(SSLIP.fqdn);
-    const out = renderToStaticMarkup(
+    const out = renderEnglish(
       <>
         <ReviewSummaryCard kind={node} model={model} />
         <TlsNote model={model} />
@@ -77,7 +78,7 @@ describe("Review step", () => {
   it("does not for a host under a verified base domain", () => {
     const model = buildReviewModel(node, values, ORG);
     expect(model.selfSignedHost).toBeNull();
-    const out = renderToStaticMarkup(
+    const out = renderEnglish(
       <>
         <ReviewSummaryCard kind={node} model={model} />
         <TlsNote model={model} />
