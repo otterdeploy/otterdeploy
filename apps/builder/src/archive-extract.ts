@@ -214,7 +214,7 @@ function byteLimitViolation(args: {
  * anything we didn't just create ourselves in this same extraction.
  */
 async function writeEntryToDisk(args: {
-  entry: AsyncIterable<Buffer>;
+  entry: AsyncIterable<unknown>;
   destPath: string;
   name: string;
   limits: ArchiveExtractLimits;
@@ -226,6 +226,8 @@ async function writeEntryToDisk(args: {
   try {
     let entryBytes = 0;
     for await (const chunk of args.entry) {
+      // The extractor only ever yields bytes; its types leave the chunk open.
+      if (!(chunk instanceof Uint8Array)) throw new Error("archive entry yielded a non-byte chunk");
       entryBytes += chunk.length;
 
       const overLimit = byteLimitViolation({
