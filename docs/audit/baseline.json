@@ -4,7 +4,7 @@
   "totals": {
     "deadCodeIssues": 197,
     "circularDependencies": 16,
-    "cloneGroups": 387,
+    "cloneGroups": 386,
     "duplicationPercentage": 3.56
   }
 }

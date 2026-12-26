@@ -10,6 +10,7 @@ import type { AppRouter } from "@otterdeploy/api/routers/index";
 import { useState } from "react";
 
 import { Button } from "@/shared/components/ui/button";
+import { useToggleSet } from "@/shared/hooks/use-toggle-set";
 import { copyToClipboard } from "@/shared/lib/clipboard";
 import { cn } from "@/shared/lib/utils";
 
@@ -63,19 +64,12 @@ export function HealthView({
   onOpenStatement: (queryId: string) => void;
 }) {
   const [group, setGroup] = useState<Group>("all");
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [open, toggle] = useToggleSet();
   const { summary } = data;
   const list = data.findings
     .filter((f) => f.level !== "healthy")
     .filter((f) => group === "all" || f.group === group);
   const healthy = data.findings.filter((f) => f.level === "healthy");
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   return (
     <div className="flex flex-col gap-3">
