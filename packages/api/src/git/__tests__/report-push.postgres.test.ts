@@ -110,7 +110,6 @@ async function follow(
     projectId: w.projectId,
     environmentId: w.environmentId,
     name: service.name,
-    tag: "x",
   });
   await db
     .update(serviceResource)
