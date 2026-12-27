@@ -45,6 +45,11 @@ const PLATFORM_EVENTS: readonly PlatformEventDef[] = [
   // for two days.
   { id: "service.down", label: "Service is down", severity: "err" },
   { id: "service.up", label: "Service back up", severity: "ok" },
+  // Outside-in checks (check-runner): what a visitor would see, not what the
+  // container runtime says.
+  { id: "check.down", label: "Check is down", severity: "err" },
+  { id: "check.degraded", label: "Check needs attention", severity: "warn" },
+  { id: "check.recovered", label: "Check recovered", severity: "ok" },
   { id: "host.pressure", label: "Server resource pressure", severity: "warn" },
   // The other half of host.pressure: emitted by the monitor when a warning or
   // critical recommendation stops being true, so the inbox can close the

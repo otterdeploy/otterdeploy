@@ -1,0 +1,3365 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "627c7bf6-80e7-4689-8d97-ab7e920be3c6",
+  "prevIds": [
+    "7776f9de-0b73-4e08-bf31-c914c7394f4a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "health_check_protocol"
+      ],
+      "writes": [
+        "s|enum|public.health_check_protocol",
+        "n|enum|public.health_check_protocol",
+        "e|enum|public.health_check_protocol",
+        "n|type|public.health_check_protocol"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "health_check_status"
+      ],
+      "writes": [
+        "s|enum|public.health_check_status",
+        "n|enum|public.health_check_status",
+        "e|enum|public.health_check_status",
+        "n|type|public.health_check_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "incident_status"
+      ],
+      "writes": [
+        "s|enum|public.incident_status",
+        "n|enum|public.incident_status",
+        "e|enum|public.incident_status",
+        "n|type|public.incident_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "status_page_visibility"
+      ],
+      "writes": [
+        "s|enum|public.status_page_visibility",
+        "n|enum|public.status_page_visibility",
+        "e|enum|public.status_page_visibility",
+        "n|type|public.status_page_visibility"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "health_check"
+      ],
+      "writes": [
+        "s|tbl|public.health_check",
+        "n|tbl|public.health_check",
+        "e|tbl|public.health_check",
+        "n|rel|public.health_check",
+        "n|type|public.health_check",
+        "n|rel|public.health_check_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.health_check_protocol"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "health_check_state"
+      ],
+      "writes": [
+        "s|tbl|public.health_check_state",
+        "n|tbl|public.health_check_state",
+        "e|tbl|public.health_check_state",
+        "n|rel|public.health_check_state",
+        "n|type|public.health_check_state",
+        "n|rel|public.health_check_state_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.health_check_status",
+        "n|enum|public.health_check_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident"
+      ],
+      "writes": [
+        "s|tbl|public.incident",
+        "n|tbl|public.incident",
+        "e|tbl|public.incident",
+        "n|rel|public.incident",
+        "n|type|public.incident",
+        "n|rel|public.incident_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.incident_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident_component"
+      ],
+      "writes": [
+        "s|tbl|public.incident_component",
+        "n|tbl|public.incident_component",
+        "e|tbl|public.incident_component",
+        "n|rel|public.incident_component",
+        "n|type|public.incident_component",
+        "n|rel|public.incident_component_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident_update"
+      ],
+      "writes": [
+        "s|tbl|public.incident_update",
+        "n|tbl|public.incident_update",
+        "e|tbl|public.incident_update",
+        "n|rel|public.incident_update",
+        "n|type|public.incident_update",
+        "n|rel|public.incident_update_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.incident_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance_component"
+      ],
+      "writes": [
+        "s|tbl|public.maintenance_component",
+        "n|tbl|public.maintenance_component",
+        "e|tbl|public.maintenance_component",
+        "n|rel|public.maintenance_component",
+        "n|type|public.maintenance_component",
+        "n|rel|public.maintenance_component_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance_window"
+      ],
+      "writes": [
+        "s|tbl|public.maintenance_window",
+        "n|tbl|public.maintenance_window",
+        "e|tbl|public.maintenance_window",
+        "n|rel|public.maintenance_window",
+        "n|type|public.maintenance_window",
+        "n|rel|public.maintenance_window_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page"
+      ],
+      "writes": [
+        "s|tbl|public.status_page",
+        "n|tbl|public.status_page",
+        "e|tbl|public.status_page",
+        "n|rel|public.status_page",
+        "n|type|public.status_page",
+        "n|rel|public.status_page_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.status_page_visibility"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_component"
+      ],
+      "writes": [
+        "s|tbl|public.status_page_component",
+        "n|tbl|public.status_page_component",
+        "e|tbl|public.status_page_component",
+        "n|rel|public.status_page_component",
+        "n|type|public.status_page_component",
+        "n|rel|public.status_page_component_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_domain"
+      ],
+      "writes": [
+        "s|tbl|public.status_page_domain",
+        "n|tbl|public.status_page_domain",
+        "e|tbl|public.status_page_domain",
+        "n|rel|public.status_page_domain",
+        "n|type|public.status_page_domain",
+        "n|rel|public.status_page_domain_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_subscriber"
+      ],
+      "writes": [
+        "s|tbl|public.status_page_subscriber",
+        "n|tbl|public.status_page_subscriber",
+        "e|tbl|public.status_page_subscriber",
+        "n|rel|public.status_page_subscriber",
+        "n|type|public.status_page_subscriber",
+        "n|rel|public.status_page_subscriber_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "health_check",
+        "health_check_org_idx"
+      ],
+      "writes": [
+        "s|idx|public.health_check_org_idx",
+        "n|idx|public.health_check_org_idx",
+        "e|idx|public.health_check_org_idx",
+        "n|rel|public.health_check_org_idx"
+      ],
+      "reads": [
+        "n|tbl|public.health_check",
+        "n|sch|public",
+        "n|col|public.health_check.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "health_check_state",
+        "health_check_state_due_idx"
+      ],
+      "writes": [
+        "s|idx|public.health_check_state_due_idx",
+        "n|idx|public.health_check_state_due_idx",
+        "e|idx|public.health_check_state_due_idx",
+        "n|rel|public.health_check_state_due_idx"
+      ],
+      "reads": [
+        "n|tbl|public.health_check_state",
+        "n|sch|public",
+        "n|col|public.health_check_state.next_run_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "incident",
+        "incident_org_started_idx"
+      ],
+      "writes": [
+        "s|idx|public.incident_org_started_idx",
+        "n|idx|public.incident_org_started_idx",
+        "e|idx|public.incident_org_started_idx",
+        "n|rel|public.incident_org_started_idx"
+      ],
+      "reads": [
+        "n|tbl|public.incident",
+        "n|sch|public",
+        "n|col|public.incident.organization_id",
+        "n|col|public.incident.started_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "incident_component",
+        "incident_component_component_idx"
+      ],
+      "writes": [
+        "s|idx|public.incident_component_component_idx",
+        "n|idx|public.incident_component_component_idx",
+        "e|idx|public.incident_component_component_idx",
+        "n|rel|public.incident_component_component_idx"
+      ],
+      "reads": [
+        "n|tbl|public.incident_component",
+        "n|sch|public",
+        "n|col|public.incident_component.component_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "incident_update",
+        "incident_update_incident_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.incident_update_incident_created_idx",
+        "n|idx|public.incident_update_incident_created_idx",
+        "e|idx|public.incident_update_incident_created_idx",
+        "n|rel|public.incident_update_incident_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.incident_update",
+        "n|sch|public",
+        "n|col|public.incident_update.incident_id",
+        "n|col|public.incident_update.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "maintenance_component",
+        "maintenance_component_component_idx"
+      ],
+      "writes": [
+        "s|idx|public.maintenance_component_component_idx",
+        "n|idx|public.maintenance_component_component_idx",
+        "e|idx|public.maintenance_component_component_idx",
+        "n|rel|public.maintenance_component_component_idx"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance_component",
+        "n|sch|public",
+        "n|col|public.maintenance_component.component_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "maintenance_window",
+        "maintenance_window_org_starts_idx"
+      ],
+      "writes": [
+        "s|idx|public.maintenance_window_org_starts_idx",
+        "n|idx|public.maintenance_window_org_starts_idx",
+        "e|idx|public.maintenance_window_org_starts_idx",
+        "n|rel|public.maintenance_window_org_starts_idx"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance_window",
+        "n|sch|public",
+        "n|col|public.maintenance_window.organization_id",
+        "n|col|public.maintenance_window.starts_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page",
+        "status_page_org_idx"
+      ],
+      "writes": [
+        "s|idx|public.status_page_org_idx",
+        "n|idx|public.status_page_org_idx",
+        "e|idx|public.status_page_org_idx",
+        "n|rel|public.status_page_org_idx"
+      ],
+      "reads": [
+        "n|tbl|public.status_page",
+        "n|sch|public",
+        "n|col|public.status_page.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page",
+        "status_page_org_slug_uq"
+      ],
+      "writes": [
+        "s|idx|public.status_page_org_slug_uq",
+        "n|idx|public.status_page_org_slug_uq",
+        "e|idx|public.status_page_org_slug_uq",
+        "n|rel|public.status_page_org_slug_uq"
+      ],
+      "reads": [
+        "n|tbl|public.status_page",
+        "n|sch|public",
+        "n|col|public.status_page.organization_id",
+        "n|col|public.status_page.slug"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page_component",
+        "status_page_component_page_idx"
+      ],
+      "writes": [
+        "s|idx|public.status_page_component_page_idx",
+        "n|idx|public.status_page_component_page_idx",
+        "e|idx|public.status_page_component_page_idx",
+        "n|rel|public.status_page_component_page_idx"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|col|public.status_page_component.status_page_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page_component",
+        "status_page_component_org_idx"
+      ],
+      "writes": [
+        "s|idx|public.status_page_component_org_idx",
+        "n|idx|public.status_page_component_org_idx",
+        "e|idx|public.status_page_component_org_idx",
+        "n|rel|public.status_page_component_org_idx"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|col|public.status_page_component.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page_domain",
+        "status_page_domain_hostname_uq"
+      ],
+      "writes": [
+        "s|idx|public.status_page_domain_hostname_uq",
+        "n|idx|public.status_page_domain_hostname_uq",
+        "e|idx|public.status_page_domain_hostname_uq",
+        "n|rel|public.status_page_domain_hostname_uq"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_domain",
+        "n|sch|public",
+        "n|col|public.status_page_domain.hostname"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page_domain",
+        "status_page_domain_page_idx"
+      ],
+      "writes": [
+        "s|idx|public.status_page_domain_page_idx",
+        "n|idx|public.status_page_domain_page_idx",
+        "e|idx|public.status_page_domain_page_idx",
+        "n|rel|public.status_page_domain_page_idx"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_domain",
+        "n|sch|public",
+        "n|col|public.status_page_domain.status_page_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page_subscriber",
+        "status_page_subscriber_page_email_uq"
+      ],
+      "writes": [
+        "s|idx|public.status_page_subscriber_page_email_uq",
+        "n|idx|public.status_page_subscriber_page_email_uq",
+        "e|idx|public.status_page_subscriber_page_email_uq",
+        "n|rel|public.status_page_subscriber_page_email_uq"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_subscriber",
+        "n|sch|public",
+        "n|col|public.status_page_subscriber.status_page_id",
+        "n|col|public.status_page_subscriber.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "status_page_subscriber",
+        "status_page_subscriber_org_idx"
+      ],
+      "writes": [
+        "s|idx|public.status_page_subscriber_org_idx",
+        "n|idx|public.status_page_subscriber_org_idx",
+        "e|idx|public.status_page_subscriber_org_idx",
+        "n|rel|public.status_page_subscriber_org_idx"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_subscriber",
+        "n|sch|public",
+        "n|col|public.status_page_subscriber.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "health_check"
+      ],
+      "writes": [
+        "s|fk|public.health_check.health_check_organization_id_organization_id_fkey",
+        "n|fk|public.health_check.health_check_organization_id_organization_id_fkey",
+        "e|fk|public.health_check.health_check_organization_id_organization_id_fkey",
+        "n|con|public.health_check.health_check_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.health_check",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.health_check.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "health_check_state"
+      ],
+      "writes": [
+        "s|fk|public.health_check_state.health_check_state_check_id_health_check_id_fkey",
+        "n|fk|public.health_check_state.health_check_state_check_id_health_check_id_fkey",
+        "e|fk|public.health_check_state.health_check_state_check_id_health_check_id_fkey",
+        "n|con|public.health_check_state.health_check_state_check_id_health_check_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.health_check_state",
+        "n|sch|public",
+        "n|tbl|public.health_check",
+        "n|sch|public",
+        "n|col|public.health_check_state.check_id",
+        "n|col|public.health_check.id",
+        "e|uniqueness|public.health_check.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident"
+      ],
+      "writes": [
+        "s|fk|public.incident.incident_organization_id_organization_id_fkey",
+        "n|fk|public.incident.incident_organization_id_organization_id_fkey",
+        "e|fk|public.incident.incident_organization_id_organization_id_fkey",
+        "n|con|public.incident.incident_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.incident",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.incident.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident_component"
+      ],
+      "writes": [
+        "s|fk|public.incident_component.incident_component_incident_id_incident_id_fkey",
+        "n|fk|public.incident_component.incident_component_incident_id_incident_id_fkey",
+        "e|fk|public.incident_component.incident_component_incident_id_incident_id_fkey",
+        "n|con|public.incident_component.incident_component_incident_id_incident_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.incident_component",
+        "n|sch|public",
+        "n|tbl|public.incident",
+        "n|sch|public",
+        "n|col|public.incident_component.incident_id",
+        "n|col|public.incident.id",
+        "e|uniqueness|public.incident.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident_component"
+      ],
+      "writes": [
+        "s|fk|public.incident_component.incident_component_component_id_status_page_component_id_fkey",
+        "n|fk|public.incident_component.incident_component_component_id_status_page_component_id_fkey",
+        "e|fk|public.incident_component.incident_component_component_id_status_page_component_id_fkey",
+        "n|con|public.incident_component.incident_component_component_id_status_page_component_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.incident_component",
+        "n|sch|public",
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|col|public.incident_component.component_id",
+        "n|col|public.status_page_component.id",
+        "e|uniqueness|public.status_page_component.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident_update"
+      ],
+      "writes": [
+        "s|fk|public.incident_update.incident_update_incident_id_incident_id_fkey",
+        "n|fk|public.incident_update.incident_update_incident_id_incident_id_fkey",
+        "e|fk|public.incident_update.incident_update_incident_id_incident_id_fkey",
+        "n|con|public.incident_update.incident_update_incident_id_incident_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.incident_update",
+        "n|sch|public",
+        "n|tbl|public.incident",
+        "n|sch|public",
+        "n|col|public.incident_update.incident_id",
+        "n|col|public.incident.id",
+        "e|uniqueness|public.incident.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "incident_update"
+      ],
+      "writes": [
+        "s|fk|public.incident_update.incident_update_organization_id_organization_id_fkey",
+        "n|fk|public.incident_update.incident_update_organization_id_organization_id_fkey",
+        "e|fk|public.incident_update.incident_update_organization_id_organization_id_fkey",
+        "n|con|public.incident_update.incident_update_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.incident_update",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.incident_update.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance_component"
+      ],
+      "writes": [
+        "s|fk|public.maintenance_component.maintenance_component_3Qc6hdXOsFXr_fkey",
+        "n|fk|public.maintenance_component.maintenance_component_3Qc6hdXOsFXr_fkey",
+        "e|fk|public.maintenance_component.maintenance_component_3Qc6hdXOsFXr_fkey",
+        "n|con|public.maintenance_component.maintenance_component_3Qc6hdXOsFXr_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance_component",
+        "n|sch|public",
+        "n|tbl|public.maintenance_window",
+        "n|sch|public",
+        "n|col|public.maintenance_component.maintenance_window_id",
+        "n|col|public.maintenance_window.id",
+        "e|uniqueness|public.maintenance_window.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance_component"
+      ],
+      "writes": [
+        "s|fk|public.maintenance_component.maintenance_component_CzohQWhWFuYW_fkey",
+        "n|fk|public.maintenance_component.maintenance_component_CzohQWhWFuYW_fkey",
+        "e|fk|public.maintenance_component.maintenance_component_CzohQWhWFuYW_fkey",
+        "n|con|public.maintenance_component.maintenance_component_CzohQWhWFuYW_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance_component",
+        "n|sch|public",
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|col|public.maintenance_component.component_id",
+        "n|col|public.status_page_component.id",
+        "e|uniqueness|public.status_page_component.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance_window"
+      ],
+      "writes": [
+        "s|fk|public.maintenance_window.maintenance_window_organization_id_organization_id_fkey",
+        "n|fk|public.maintenance_window.maintenance_window_organization_id_organization_id_fkey",
+        "e|fk|public.maintenance_window.maintenance_window_organization_id_organization_id_fkey",
+        "n|con|public.maintenance_window.maintenance_window_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance_window",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.maintenance_window.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page"
+      ],
+      "writes": [
+        "s|fk|public.status_page.status_page_organization_id_organization_id_fkey",
+        "n|fk|public.status_page.status_page_organization_id_organization_id_fkey",
+        "e|fk|public.status_page.status_page_organization_id_organization_id_fkey",
+        "n|con|public.status_page.status_page_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.status_page.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_component"
+      ],
+      "writes": [
+        "s|fk|public.status_page_component.status_page_component_status_page_id_status_page_id_fkey",
+        "n|fk|public.status_page_component.status_page_component_status_page_id_status_page_id_fkey",
+        "e|fk|public.status_page_component.status_page_component_status_page_id_status_page_id_fkey",
+        "n|con|public.status_page_component.status_page_component_status_page_id_status_page_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|tbl|public.status_page",
+        "n|sch|public",
+        "n|col|public.status_page_component.status_page_id",
+        "n|col|public.status_page.id",
+        "e|uniqueness|public.status_page.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_component"
+      ],
+      "writes": [
+        "s|fk|public.status_page_component.status_page_component_organization_id_organization_id_fkey",
+        "n|fk|public.status_page_component.status_page_component_organization_id_organization_id_fkey",
+        "e|fk|public.status_page_component.status_page_component_organization_id_organization_id_fkey",
+        "n|con|public.status_page_component.status_page_component_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.status_page_component.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_component"
+      ],
+      "writes": [
+        "s|fk|public.status_page_component.status_page_component_check_id_health_check_id_fkey",
+        "n|fk|public.status_page_component.status_page_component_check_id_health_check_id_fkey",
+        "e|fk|public.status_page_component.status_page_component_check_id_health_check_id_fkey",
+        "n|con|public.status_page_component.status_page_component_check_id_health_check_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_component",
+        "n|sch|public",
+        "n|tbl|public.health_check",
+        "n|sch|public",
+        "n|col|public.status_page_component.check_id",
+        "n|col|public.health_check.id",
+        "e|uniqueness|public.health_check.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_domain"
+      ],
+      "writes": [
+        "s|fk|public.status_page_domain.status_page_domain_status_page_id_status_page_id_fkey",
+        "n|fk|public.status_page_domain.status_page_domain_status_page_id_status_page_id_fkey",
+        "e|fk|public.status_page_domain.status_page_domain_status_page_id_status_page_id_fkey",
+        "n|con|public.status_page_domain.status_page_domain_status_page_id_status_page_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_domain",
+        "n|sch|public",
+        "n|tbl|public.status_page",
+        "n|sch|public",
+        "n|col|public.status_page_domain.status_page_id",
+        "n|col|public.status_page.id",
+        "e|uniqueness|public.status_page.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_domain"
+      ],
+      "writes": [
+        "s|fk|public.status_page_domain.status_page_domain_organization_id_organization_id_fkey",
+        "n|fk|public.status_page_domain.status_page_domain_organization_id_organization_id_fkey",
+        "e|fk|public.status_page_domain.status_page_domain_organization_id_organization_id_fkey",
+        "n|con|public.status_page_domain.status_page_domain_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_domain",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.status_page_domain.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_subscriber"
+      ],
+      "writes": [
+        "s|fk|public.status_page_subscriber.status_page_subscriber_status_page_id_status_page_id_fkey",
+        "n|fk|public.status_page_subscriber.status_page_subscriber_status_page_id_status_page_id_fkey",
+        "e|fk|public.status_page_subscriber.status_page_subscriber_status_page_id_status_page_id_fkey",
+        "n|con|public.status_page_subscriber.status_page_subscriber_status_page_id_status_page_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_subscriber",
+        "n|sch|public",
+        "n|tbl|public.status_page",
+        "n|sch|public",
+        "n|col|public.status_page_subscriber.status_page_id",
+        "n|col|public.status_page.id",
+        "e|uniqueness|public.status_page.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "status_page_subscriber"
+      ],
+      "writes": [
+        "s|fk|public.status_page_subscriber.status_page_subscriber_organization_id_organization_id_fkey",
+        "n|fk|public.status_page_subscriber.status_page_subscriber_organization_id_organization_id_fkey",
+        "e|fk|public.status_page_subscriber.status_page_subscriber_organization_id_organization_id_fkey",
+        "n|con|public.status_page_subscriber.status_page_subscriber_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.status_page_subscriber",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.status_page_subscriber.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "health_check",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "health_check_state",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "incident",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "incident_component",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "incident_update",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "maintenance_component",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "maintenance_window",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_page",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_page_component",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_page_domain",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_page_subscriber",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "health_check_protocol",
+        "values": [
+          "http",
+          "tcp",
+          "dns",
+          "tls"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "health_check_status",
+        "values": [
+          "up",
+          "degraded",
+          "down",
+          "unknown"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "incident_status",
+        "values": [
+          "investigating",
+          "identified",
+          "monitoring",
+          "resolved"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_page_visibility",
+        "values": [
+          "public",
+          "private"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "protocol",
+        "type": "health_check_protocol",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "target",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "interval_seconds",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "timeout_ms",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "check_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "next_run_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "state",
+        "type": "health_check_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'unknown'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "since",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "checked_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "latency_ms",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "notified_state",
+        "type": "health_check_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'up'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "status",
+        "type": "incident_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "resolved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "postmortem",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "opened_by_observation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_component",
+        "name": "incident_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_component",
+        "name": "component_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "incident_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "status",
+        "type": "incident_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_component",
+        "name": "maintenance_window_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_component",
+        "name": "component_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "starts_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "ends_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "accent",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "visibility",
+        "type": "status_page_visibility",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'private'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "check_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "status_page_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "hostname",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "verified_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "status_page_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "organization_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "confirmed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "unsubscribed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "health_check_org_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "health_check_state_due_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "next_run_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "incident_org_started_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "started_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_component",
+        "name": "incident_component_component_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "component_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "incident_update_incident_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "incident_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_component",
+        "name": "maintenance_component_component_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "component_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "maintenance_window_org_starts_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starts_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "status_page_org_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "status_page_org_slug_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "slug",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_component_page_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status_page_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_component_org_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "status_page_domain_hostname_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "hostname",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "status_page_domain_page_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status_page_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "status_page_subscriber_page_email_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status_page_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "status_page_subscriber_org_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "health_check_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "health_check_state_check_id_health_check_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "check_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "health_check",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "incident_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_component",
+        "name": "incident_component_incident_id_incident_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "incident_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "incident",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_component",
+        "name": "incident_component_component_id_status_page_component_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "component_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "status_page_component",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "incident_update_incident_id_incident_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "incident_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "incident",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "incident_update_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_component",
+        "name": "maintenance_component_3Qc6hdXOsFXr_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "maintenance_window_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "maintenance_window",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_component",
+        "name": "maintenance_component_CzohQWhWFuYW_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "component_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "status_page_component",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "maintenance_window_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "status_page_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_component_status_page_id_status_page_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "status_page_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "status_page",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_component_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_component_check_id_health_check_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "check_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "health_check",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "status_page_domain_status_page_id_status_page_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "status_page_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "status_page",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "status_page_domain_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "status_page_subscriber_status_page_id_status_page_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "status_page_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "status_page",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "status_page_subscriber_organization_id_organization_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_component",
+        "name": "incident_component_pkey",
+        "columns": [
+          "incident_id",
+          "component_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_component",
+        "name": "maintenance_component_pkey",
+        "columns": [
+          "maintenance_window_id",
+          "component_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check",
+        "name": "health_check_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "health_check_state",
+        "name": "health_check_state_pkey",
+        "columns": [
+          "check_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident",
+        "name": "incident_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "incident_update",
+        "name": "incident_update_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance_window",
+        "name": "maintenance_window_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page",
+        "name": "status_page_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_component",
+        "name": "status_page_component_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_domain",
+        "name": "status_page_domain_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "status_page_subscriber",
+        "name": "status_page_subscriber_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

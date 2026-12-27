@@ -25,6 +25,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLoaderData, useParams } from "@tanstack/react-router";
 import { Result } from "better-result";
 
+import { refetchMonitoring } from "@/features/monitoring/data/monitoring";
 import { connectionCollectionFor } from "@/features/resources/components/postgres/tabs/data/data/connections";
 import { serverCollection } from "@/features/servers/data/server";
 import { createResyncBatcher } from "@/shared/lib/resync-batcher";
@@ -48,7 +49,7 @@ export function useOrgEvents(): void {
     const batcher = createResyncBatcher(RESYNC_BATCH_MS);
     const scheduleResync = batcher.schedule;
 
-    const resync = (collection: "activity" | "inbox" | "servers") => {
+    const resync = (collection: "activity" | "inbox" | "monitoring" | "servers") => {
       switch (collection) {
         case "activity":
           scheduleResync("activity", () => {
@@ -59,6 +60,11 @@ export function useOrgEvents(): void {
         case "inbox":
           scheduleResync("inbox", () => {
             void qc.invalidateQueries({ queryKey: orpc.notifications.inbox.list.key() });
+          });
+          break;
+        case "monitoring":
+          scheduleResync("monitoring", () => {
+            void refetchMonitoring();
           });
           break;
         case "servers":
@@ -87,6 +93,7 @@ export function useOrgEvents(): void {
                   void connections.utils.refetch();
                   resync("activity");
                   resync("inbox");
+                  resync("monitoring");
                   resync("servers");
                 },
               },

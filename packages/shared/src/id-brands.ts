@@ -87,6 +87,17 @@ export type AnalyticsSessionId = Id<typeof ID_PREFIX.analyticsSession>;
 export type AnalyticsEventDefinitionId = Id<typeof ID_PREFIX.analyticsEventDefinition>;
 export type AnalyticsFunnelId = Id<typeof ID_PREFIX.analyticsFunnel>;
 
+// Monitoring control plane: the monitoring plan
+export type HealthCheckId = Id<typeof ID_PREFIX.healthCheck>;
+export type ProbeObservationId = Id<typeof ID_PREFIX.probeObservation>;
+export type StatusPageId = Id<typeof ID_PREFIX.statusPage>;
+export type StatusPageComponentId = Id<typeof ID_PREFIX.statusPageComponent>;
+export type StatusPageDomainId = Id<typeof ID_PREFIX.statusPageDomain>;
+export type StatusPageSubscriberId = Id<typeof ID_PREFIX.statusPageSubscriber>;
+export type IncidentId = Id<typeof ID_PREFIX.incident>;
+export type IncidentUpdateId = Id<typeof ID_PREFIX.incidentUpdate>;
+export type MaintenanceWindowId = Id<typeof ID_PREFIX.maintenanceWindow>;
+
 // Notification channels
 export type NotificationChannelId = Id<typeof ID_PREFIX.notificationChannel>;
 export type NotificationSubscriptionId = Id<typeof ID_PREFIX.notificationSubscription>;

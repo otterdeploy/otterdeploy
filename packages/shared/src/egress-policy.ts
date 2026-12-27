@@ -298,7 +298,7 @@ export type PinnedRequest = (
  *  address, no matter what node's own resolver would say right now. This
  *  is the pin that makes the connection immune to the record changing
  *  between validation and connect. */
-function fixedLookup(address: LookupAddress): LookupFunction {
+export function fixedLookup(address: LookupAddress): LookupFunction {
   return (_hostname, options, callback) => {
     if (typeof options === "object" && options.all) {
       callback(null, [address]);

@@ -11,7 +11,7 @@
  * `kind` + `id` identify; `label` is for people; `project` is the slug the
  * client needs to route to a service (a resource id alone has no URL).
  */
-export type InboxSubjectKind = "server" | "service" | "backup" | "edge" | "account";
+export type InboxSubjectKind = "server" | "service" | "backup" | "edge" | "account" | "check";
 
 export interface InboxSubject {
   kind: InboxSubjectKind;
@@ -20,7 +20,14 @@ export interface InboxSubject {
   project?: string;
 }
 
-const KINDS: readonly InboxSubjectKind[] = ["server", "service", "backup", "edge", "account"];
+const KINDS: readonly InboxSubjectKind[] = [
+  "server",
+  "service",
+  "backup",
+  "edge",
+  "account",
+  "check",
+];
 
 /** The `data` keys the subject occupies. Readers hide them from detail views. */
 export const SUBJECT_DATA_KEYS = [

@@ -47,6 +47,12 @@ interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"
   readOnly: boolean;
   stretchColumns: boolean;
   adjustLayout: boolean;
+  /** Shown under the cells, inside the row; the row's height follows it. */
+  detail?: React.ReactNode;
+}
+
+function hasDetail(detail: React.ReactNode): boolean {
+  return detail !== null && detail !== undefined && detail !== false;
 }
 
 const MemoizedDataGridRow = React.memo(DataGridRowImpl, (prev, next) => {
@@ -149,6 +155,12 @@ const MemoizedDataGridRow = React.memo(DataGridRowImpl, (prev, next) => {
     return false;
   }
 
+  // Re-render when the row opens or closes its detail. The node's identity
+  // changes every render, so only its presence is compared.
+  if (hasDetail(prev.detail) !== hasDetail(next.detail)) {
+    return false;
+  }
+
   // Skip re-render - props are equal
   return true;
 });
@@ -188,6 +200,7 @@ function DataGridRowImpl<TData extends RowData>({
   readOnly,
   stretchColumns,
   adjustLayout,
+  detail,
   className,
   style,
   ref,
@@ -211,6 +224,8 @@ function DataGridRowImpl<TData extends RowData>({
   const isRowSelected = row.getIsSelected();
 
   const visibleCells = row.getVisibleCells();
+  const rowHeightPx = `${getRowHeightValue(rowHeight)}px`;
+  const showDetail = hasDetail(detail);
 
   return (
     <div
@@ -228,82 +243,91 @@ function DataGridRowImpl<TData extends RowData>({
         // rows; the browser's lazy-paint on top of it causes per-row flicker
         // while scrolling.
         "absolute flex w-full border-b",
+        showDetail && "flex-col",
         !adjustLayout && "will-change-transform",
         className,
       )}
       style={{
-        height: `${getRowHeightValue(rowHeight)}px`,
+        // An open detail makes the row as tall as its content; the virtualizer
+        // measures it, and the cells keep their own fixed-height strip.
+        height: showDetail ? undefined : rowHeightPx,
         ...(adjustLayout
           ? { top: `${virtualItem.start}px` }
           : { transform: `translateY(${virtualItem.start}px)` }),
         ...style,
       }}
     >
-      {visibleCells.map((cell, colIndex) => {
-        const columnId = cell.column.id;
+      <div
+        className={showDetail ? "flex w-full shrink-0" : "contents"}
+        style={showDetail ? { height: rowHeightPx } : undefined}
+      >
+        {visibleCells.map((cell, colIndex) => {
+          const columnId = cell.column.id;
 
-        const isCellFocused =
-          focusedCell?.rowIndex === virtualRowIndex && focusedCell?.columnId === columnId;
-        const isCellEditing =
-          editingCell?.rowIndex === virtualRowIndex && editingCell?.columnId === columnId;
-        const isCellSelected =
-          cellSelectionKeys?.has(getCellKey(virtualRowIndex, columnId)) ?? false;
+          const isCellFocused =
+            focusedCell?.rowIndex === virtualRowIndex && focusedCell?.columnId === columnId;
+          const isCellEditing =
+            editingCell?.rowIndex === virtualRowIndex && editingCell?.columnId === columnId;
+          const isCellSelected =
+            cellSelectionKeys?.has(getCellKey(virtualRowIndex, columnId)) ?? false;
 
-        const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
-        const isActiveSearchMatch = activeSearchMatch?.columnId === columnId;
+          const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
+          const isActiveSearchMatch = activeSearchMatch?.columnId === columnId;
 
-        const nextCell = visibleCells[colIndex + 1];
-        const isLastColumn = colIndex === visibleCells.length - 1;
-        const { showEndBorder, showStartBorder } = getColumnBorderVisibility({
-          column: cell.column,
-          nextColumn: nextCell?.column,
-          isLastColumn,
-        });
+          const nextCell = visibleCells[colIndex + 1];
+          const isLastColumn = colIndex === visibleCells.length - 1;
+          const { showEndBorder, showStartBorder } = getColumnBorderVisibility({
+            column: cell.column,
+            nextColumn: nextCell?.column,
+            isLastColumn,
+          });
 
-        return (
-          <div
-            key={cell.id}
-            role="gridcell"
-            aria-colindex={colIndex + 1}
-            data-highlighted={isCellFocused ? "" : undefined}
-            data-slot="grid-cell"
-            tabIndex={-1}
-            className={cn({
-              grow: stretchColumns && columnId !== "select",
-              "border-e": showEndBorder,
-              "border-s": showStartBorder && columnId !== "select",
-            })}
-            style={{
-              ...getColumnPinningStyle({ column: cell.column, dir }),
-              width: `calc(var(--col-${columnId}-size) * 1px)`,
-            }}
-          >
-            {typeof cell.column.columnDef.header === "function" ? (
-              <div
-                className={cn("size-full px-3 py-1.5", {
-                  "bg-primary/10": isRowSelected,
-                })}
-              >
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </div>
-            ) : (
-              <DataGridCell
-                cell={cell}
-                tableMeta={tableMeta}
-                rowIndex={virtualRowIndex}
-                columnId={columnId}
-                rowHeight={rowHeight}
-                isFocused={isCellFocused}
-                isEditing={isCellEditing}
-                isSelected={isCellSelected}
-                isSearchMatch={isSearchMatch}
-                isActiveSearchMatch={isActiveSearchMatch}
-                readOnly={readOnly}
-              />
-            )}
-          </div>
-        );
-      })}
+          return (
+            <div
+              key={cell.id}
+              role="gridcell"
+              aria-colindex={colIndex + 1}
+              data-highlighted={isCellFocused ? "" : undefined}
+              data-slot="grid-cell"
+              tabIndex={-1}
+              className={cn({
+                grow: stretchColumns && columnId !== "select",
+                "border-e": showEndBorder,
+                "border-s": showStartBorder && columnId !== "select",
+              })}
+              style={{
+                ...getColumnPinningStyle({ column: cell.column, dir }),
+                width: `calc(var(--col-${columnId}-size) * 1px)`,
+              }}
+            >
+              {typeof cell.column.columnDef.header === "function" ? (
+                <div
+                  className={cn("size-full px-3 py-1.5", {
+                    "bg-primary/10": isRowSelected,
+                  })}
+                >
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </div>
+              ) : (
+                <DataGridCell
+                  cell={cell}
+                  tableMeta={tableMeta}
+                  rowIndex={virtualRowIndex}
+                  columnId={columnId}
+                  rowHeight={rowHeight}
+                  isFocused={isCellFocused}
+                  isEditing={isCellEditing}
+                  isSelected={isCellSelected}
+                  isSearchMatch={isSearchMatch}
+                  isActiveSearchMatch={isActiveSearchMatch}
+                  readOnly={readOnly}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {showDetail ? detail : null}
     </div>
   );
 }

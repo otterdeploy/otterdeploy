@@ -37,6 +37,9 @@
     "./ephemeral-db": {
       "default": "./src/ephemeral-db/index.ts"
     },
+    "./check-runner": {
+      "default": "./src/check-runner/index.ts"
+    },
     "./analytics/tracker": {
       "default": "./src/analytics/tracker/index.ts"
     },

@@ -880,6 +880,7 @@
     "kindService": "service",
     "kindBackup": "backup",
     "kindEdge": "edge",
+    "kindCheck": "check",
     "otherGroup": "Everything else",
     "settingsLink": "Notification settings",
     "olderNotShown": "{{count}} older unread not shown",

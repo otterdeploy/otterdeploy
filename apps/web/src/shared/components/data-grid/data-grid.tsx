@@ -33,6 +33,12 @@ interface DataGridProps<TData extends RowData>
   dir?: Direction;
   height?: number;
   stretchColumns?: boolean;
+  /**
+   * Content shown directly under a row, inside it (an expanded row's detail).
+   * Return null/false for a collapsed row. The row grows to fit and the
+   * virtualizer re-measures it.
+   */
+  rowDetail?: (row: TData) => React.ReactNode;
 }
 
 export function DataGrid<TData extends RowData>({
@@ -60,6 +66,7 @@ export function DataGrid<TData extends RowData>({
   onRowAdd: onRowAddProp,
   height = 600,
   stretchColumns = false,
+  rowDetail,
   adjustLayout,
   className,
   ...props
@@ -228,6 +235,7 @@ export function DataGrid<TData extends RowData>({
                 adjustLayout={adjustLayout}
                 stretchColumns={stretchColumns}
                 readOnly={readOnly}
+                detail={rowDetail?.(row.original)}
               />
             );
           })}

@@ -30,6 +30,7 @@ const KIND_KEY = {
   service: "notifications.kindService",
   backup: "notifications.kindBackup",
   edge: "notifications.kindEdge",
+  check: "notifications.kindCheck",
   account: null,
 } as const;
 

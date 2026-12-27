@@ -880,6 +880,7 @@
     "kindService": "servicio",
     "kindBackup": "copia",
     "kindEdge": "edge",
+    "kindCheck": "comprobación",
     "otherGroup": "Todo lo demás",
     "settingsLink": "Ajustes de notificaciones",
     "olderNotShown": "{{count}} no leídas más antiguas sin mostrar",

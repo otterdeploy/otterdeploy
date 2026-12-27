@@ -7,8 +7,8 @@
  * neither arrives in node telemetry.
  *
  * Each call is idempotent: the marker's sequence and batch id derive from
- * what it records, so a retried call is a no-op. The check registry calls
- * this when it lands; nothing calls it yet.
+ * what it records, so a retried call is a no-op. Called by the
+ * check registry (routers/monitoring) and the check runner.
  */
 import type { OrganizationId } from "@otterdeploy/shared/id";
 

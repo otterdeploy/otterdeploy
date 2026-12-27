@@ -33,6 +33,7 @@ import { gitContract } from "./routers/git/contract";
 import { meshContract } from "./routers/mesh/contract";
 import { metricsContract } from "./routers/metrics/contract";
 import { migrateContract } from "./routers/migrate/contract";
+import { monitoringContract } from "./routers/monitoring/contract";
 import { notificationsContract } from "./routers/notifications/contract";
 import { onboardingContract } from "./routers/onboarding/contract";
 import { organizationContract } from "./routers/organization/contract";
@@ -70,6 +71,7 @@ export const publicProcedure = implement({
   mesh: meshContract,
   metrics: metricsContract,
   migrate: migrateContract,
+  monitoring: monitoringContract,
   notifications: notificationsContract,
   onboarding: onboardingContract,
   organization: organizationContract,

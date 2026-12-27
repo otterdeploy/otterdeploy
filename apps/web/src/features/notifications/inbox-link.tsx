@@ -31,7 +31,8 @@ export type InboxTarget =
     }
   | { kind: "servers" }
   | { kind: "backups" }
-  | { kind: "edge" };
+  | { kind: "edge" }
+  | { kind: "monitoring" };
 
 const projectSlugSchema = zSlug(ID_PREFIX.project);
 
@@ -60,6 +61,8 @@ export function inboxTarget(
       return { kind: "backups" };
     case "edge":
       return { kind: "edge" };
+    case "check":
+      return { kind: "monitoring" };
     case "account":
       return null;
   }
@@ -150,6 +153,17 @@ export function InboxLink({
       return (
         <Link
           to="/$orgSlug/data/backups"
+          params={{ orgSlug }}
+          className={className}
+          onClick={onClick}
+        >
+          {children}
+        </Link>
+      );
+    case "monitoring":
+      return (
+        <Link
+          to="/$orgSlug/monitoring"
           params={{ orgSlug }}
           className={className}
           onClick={onClick}

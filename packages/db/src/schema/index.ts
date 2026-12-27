@@ -35,6 +35,9 @@ export * from "./git";
 // "@otterdeploy/db/schema/health-data-partitioned".
 export * from "./health-data";
 export * from "./mesh";
+// health_check / status_page* / incident* / maintenance_* (monitoring control
+// plane, the monitoring plan) are drizzle-managed.
+export * from "./monitoring";
 export * from "./notification";
 export * from "./notification-channel";
 export * from "./orphaned-resource";

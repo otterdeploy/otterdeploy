@@ -880,6 +880,7 @@
     "kindService": "Dienst",
     "kindBackup": "Backup",
     "kindEdge": "Edge",
+    "kindCheck": "Prüfung",
     "otherGroup": "Alles andere",
     "settingsLink": "Benachrichtigungseinstellungen",
     "olderNotShown": "{{count}} ältere ungelesene nicht angezeigt",

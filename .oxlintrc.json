@@ -200,7 +200,8 @@
         "packages/api/src/stack/manifest/schema.ts",
         "apps/builder/src/pipeline.ts",
         "apps/builder/src/load.ts",
-        "apps/cli/src/commands/add.ts"
+        "apps/cli/src/commands/add.ts",
+        "packages/shared/src/id.ts"
       ],
       "rules": {
         "max-lines": "off",

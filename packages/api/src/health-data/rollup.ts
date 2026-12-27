@@ -12,7 +12,7 @@
  * a later pass. Two passes that overlap conflict on the rows they both write;
  * the loser gets a serialization failure and the pass is retried.
  *
- * Exported as functions only: nothing schedules them yet.
+ * Scheduled by ../check-runner.
  */
 import { db } from "@otterdeploy/db";
 import { healthMeta, healthRebuildPending, healthSeries } from "@otterdeploy/db/schema/health-data";

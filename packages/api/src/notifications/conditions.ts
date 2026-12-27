@@ -110,6 +110,7 @@ const FAMILY_KEY: Record<string, KeyBuilder> = {
   build: resourceKey("deploy"),
   health: resourceKey("health"),
   service: resourceKey("service"),
+  check: resourceKey("check"),
   backup: (subjectId, data) =>
     keyed("backup", subjectId ?? str(data?.resourceId) ?? str(data?.volume)),
 };
@@ -132,6 +133,8 @@ const OPENERS: Record<string, "warn" | "err"> = {
   "backup.verify-failed": "err",
   "health.degraded": "warn",
   "service.down": "err",
+  "check.down": "err",
+  "check.degraded": "warn",
 };
 
 /** Severity an OPENING row carries, or null when the row does not open anything. */
