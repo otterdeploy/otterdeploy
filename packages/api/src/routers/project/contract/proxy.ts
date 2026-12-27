@@ -8,7 +8,7 @@ import { oc } from "@orpc/contract";
 import { proxyRoute } from "@otterdeploy/db/schema";
 import { customDirectivesSchema } from "@otterdeploy/shared/custom-directives";
 import { routePolicySchema } from "@otterdeploy/shared/route-policy";
-import { createSelectSchema } from "drizzle-zod";
+import { createSelectSchema } from "drizzle-orm/zod";
 import * as z from "zod";
 
 import { proxyAccessContractSlice } from "./proxy-access";

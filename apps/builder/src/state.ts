@@ -16,6 +16,7 @@
 
 import type { DeploymentId, ResourceId } from "@otterdeploy/shared/id";
 
+import { currentDeploymentStatus } from "@otterdeploy/api/routers/deployment/current-status";
 import { publishResourceChanged } from "@otterdeploy/api/routers/project/project-event-bus";
 import { db } from "@otterdeploy/db";
 import { deployment } from "@otterdeploy/db/schema";
@@ -129,13 +130,4 @@ export async function markRunning(deploymentId: DeploymentId): Promise<boolean> 
  * pipeline, and must not be left as a phantom `pending`/`building` row with no
  * logs. Returns null if the row is gone.
  */
-export async function getDeploymentStatus(
-  deploymentId: DeploymentId,
-): Promise<(typeof deployment.$inferSelect)["status"] | null> {
-  const [row] = await db
-    .select({ status: deployment.status })
-    .from(deployment)
-    .where(eq(deployment.id, deploymentId))
-    .limit(1);
-  return row?.status ?? null;
-}
+export const getDeploymentStatus = currentDeploymentStatus;

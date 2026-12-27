@@ -58,15 +58,13 @@ export async function loadRefTable(
       .from(resource)
       .innerJoin(databaseResource, eq(databaseResource.resourceId, resource.id))
       .where(inScope)
-      .orderBy(stampedLast)
-      .$withCache(false),
+      .orderBy(stampedLast),
     db
       .select({ resource, service: serviceResource })
       .from(resource)
       .innerJoin(serviceResource, eq(serviceResource.resourceId, resource.id))
       .where(inScope)
-      .orderBy(stampedLast)
-      .$withCache(false),
+      .orderBy(stampedLast),
   ]);
 
   const databases = new Map<string, DatabaseRefView>();

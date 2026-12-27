@@ -12,7 +12,7 @@
 import { oc } from "@orpc/contract";
 import { backup, backupDestination, backupSchedule } from "@otterdeploy/db/schema";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
-import { createSelectSchema } from "drizzle-zod";
+import { createSelectSchema } from "drizzle-orm/zod";
 import * as z from "zod";
 
 import { projectRefs } from "../../authz/project-refs";
@@ -68,7 +68,7 @@ export const backupSchema = createSelectSchema(backup).extend({
 
 export const scheduleSchema = createSelectSchema(backupSchedule).extend({
   id: backupScheduleIdField,
-  // drizzle-zod can't recover `.$type<…[]>()` off jsonb columns; restate them
+  // drizzle-orm/zod can't recover `.$type<…[]>()` off jsonb columns; restate them
   // so the output types are real arrays, not `$strip[]`.
   sources: z.array(z.string()),
   destinationIds: z.array(backupDestinationIdField),

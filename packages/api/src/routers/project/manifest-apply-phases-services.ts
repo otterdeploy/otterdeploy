@@ -278,8 +278,7 @@ async function neverBuilt(resourceId: ResourceId): Promise<boolean> {
         ),
       ),
     )
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   return row !== undefined;
 }
 

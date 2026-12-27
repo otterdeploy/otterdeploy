@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 import { environment } from "@otterdeploy/db/schema";
-import { createSelectSchema } from "drizzle-zod";
+import { createSelectSchema } from "drizzle-orm/zod";
 import * as z from "zod";
 
 import { projectRefs } from "../../authz/project-refs";

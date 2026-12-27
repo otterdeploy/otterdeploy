@@ -1,5 +1,10 @@
 # Query Collection live sync and server cache API
 
+> **Update, 2026-12-27:** the Drizzle query cache and the response cache this
+> document builds on are gone. Drizzle 1.0 rc.6 removed its cache API, and reads
+> were 2 to 4 times faster straight from Postgres than from a warm Redis. Read
+> the server-side cache sections below as history.
+
 **Status:** Proposed
 
 **Tracking:** `od-scj`, `od-cfa`, `od-uja`

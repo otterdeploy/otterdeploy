@@ -178,8 +178,7 @@ export async function runRollupPass(
         .from(healthRebuildPending)
         .innerJoin(healthSeries, eq(healthSeries.id, healthRebuildPending.seriesId))
         .orderBy(asc(healthRebuildPending.id))
-        .limit(opts.maxSeries * 8)
-        .$withCache(false),
+        .limit(opts.maxSeries * 8),
   });
   if (oldest.isErr()) return Result.err(oldest.error);
   const kinds = new Map<number, number>();
@@ -209,10 +208,7 @@ export async function rollupLagMs(now = nowMs()): Promise<Result<number, HealthD
   const r = await Result.tryPromise({
     catch: toDbError,
     try: () =>
-      db
-        .select({ oldest: min(healthRebuildPending.createdAt) })
-        .from(healthRebuildPending)
-        .$withCache(false),
+      db.select({ oldest: min(healthRebuildPending.createdAt) }).from(healthRebuildPending),
   });
   return r.map((rows) => {
     const oldest = rows[0]?.oldest;

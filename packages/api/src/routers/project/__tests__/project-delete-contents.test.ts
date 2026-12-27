@@ -29,9 +29,7 @@ vi.mock("@otterdeploy/db", () => ({
     select: () => ({
       from: () => ({
         leftJoin: () => ({
-          where: () => ({
-            $withCache: async () => [...state.rows],
-          }),
+          where: async () => [...state.rows],
         }),
       }),
     }),

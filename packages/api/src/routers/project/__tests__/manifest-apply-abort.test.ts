@@ -44,7 +44,7 @@ vi.mock("@otterdeploy/db", () => ({
   db: {
     select: () => ({
       from: () => ({
-        where: () => ({ limit: () => ({ $withCache: () => Promise.resolve([{}]) }) }),
+        where: () => ({ limit: () => Promise.resolve([{}]) }),
       }),
     }),
     update: () => ({ set: mocks.updateSet.mockReturnValue({ where: () => Promise.resolve() }) }),

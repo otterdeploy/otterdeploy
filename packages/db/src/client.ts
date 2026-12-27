@@ -2,7 +2,6 @@ import { env } from "@otterdeploy/env/server";
 import { SQL } from "bun";
 import { drizzle } from "drizzle-orm/bun-sql";
 
-import { redisCache } from "./cache";
 import { withQueryDeadlines } from "./query-deadline";
 import { relations } from "./relations";
 
@@ -67,7 +66,6 @@ const queryClient = withQueryDeadlines(client);
 export const db = drizzle({
   client: queryClient,
   relations,
-  cache: redisCache({ global: true, ttl: 60 }),
   // logger: true,
 });
 

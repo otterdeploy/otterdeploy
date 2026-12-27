@@ -176,12 +176,7 @@ export async function toggleChannelStatus(input: {
     eq(notificationChannel.organizationId, input.organizationId),
   );
   const read = async () => {
-    const [row] = await db
-      .select()
-      .from(notificationChannel)
-      .where(scope)
-      .limit(1)
-      .$withCache(false);
+    const [row] = await db.select().from(notificationChannel).where(scope).limit(1);
     return row ?? null;
   };
   return toggleWithRetry({

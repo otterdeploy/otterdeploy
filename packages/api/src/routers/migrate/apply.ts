@@ -123,8 +123,7 @@ async function findImportedProject(organizationId: OrganizationId, importedFrom:
         eq(projectTable.importedFrom, importedFrom),
       ),
     )
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   return row ?? null;
 }
 

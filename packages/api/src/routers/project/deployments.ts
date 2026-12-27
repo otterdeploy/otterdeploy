@@ -108,8 +108,7 @@ export async function gitBuildReason(resourceId: ResourceId): Promise<"create" |
     .select({ id: deployment.id })
     .from(deployment)
     .where(and(eq(deployment.resourceId, resourceId), isNull(deployment.previewId)))
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   return prior ? "redeploy" : "create";
 }
 

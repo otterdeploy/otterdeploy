@@ -74,8 +74,7 @@ async function findLaunchedProject(organizationId: OrganizationId) {
         eq(projectTable.importedFrom, ledgerKey(organizationId)),
       ),
     )
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   return row ?? null;
 }
 

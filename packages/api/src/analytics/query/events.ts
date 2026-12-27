@@ -50,8 +50,7 @@ export async function listEventDefinitions(input: {
   const defs = await db
     .select()
     .from(analyticsEventDefinition)
-    .where(inArray(analyticsEventDefinition.siteId, [...input.siteIds]))
-    .$withCache(false);
+    .where(inArray(analyticsEventDefinition.siteId, [...input.siteIds]));
   if (defs.length === 0) return [];
 
   const filterSql = applyFilters({ target: "event", filters: input.filters });
@@ -113,8 +112,7 @@ async function reselect(
         inArray(analyticsEventDefinition.siteId, [...siteIds]),
       ),
     )
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   const d = rows[0];
   if (!d) return null;
   return {

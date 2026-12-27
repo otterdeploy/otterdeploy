@@ -110,9 +110,7 @@ export async function upsertProjectEnvVar(input: {
           eq(projectEnvVar.key, input.key),
         ),
       )
-      .limit(1)
-      // The old value decides whether anything changed: never a cached read.
-      .$withCache(false);
+      .limit(1);
 
     // Seed-only and the key is already there: hand back what is stored rather
     // than replacing it. Read through the same decrypt path the list query
@@ -237,13 +235,12 @@ export async function bulkReplaceProjectEnvVarsAt(
     // One whole-map replace of a project's env at a time, for the reason
     // bulkReplaceServiceEnvVars gives: two interleaved replaces both
     // inserted the full map and the second one 500'd on
-    // project_env_var_unique. Never from the query cache (it takes no lock).
+    // project_env_var_unique.
     await tx
       .select({ id: project.id })
       .from(project)
       .where(eq(project.id, scope.projectId))
-      .for("no key update")
-      .$withCache(false);
+      .for("no key update");
     const sealedRows: ProjectEnvVarRow[] = await tx
       .select()
       .from(projectEnvVar)
@@ -272,8 +269,7 @@ export async function bulkReplaceProjectEnvVarsAt(
             eq(projectEnvVar.environmentId, scope.environmentId),
             eq(projectEnvVar.sealed, false),
           ),
-        )
-        .$withCache(false),
+        ),
     );
 
     if (expectedVersion !== undefined) {

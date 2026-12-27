@@ -23,13 +23,13 @@ import { runBuildPipeline } from "./pipeline";
 import { createPublisher } from "./redis";
 
 /**
- * Bun 1.3.14 intermittently DROPS (never settles) a DB/Redis promise while
- * the drizzle Redis cache client is doing its initial connect; with no ref'd
+ * Bun 1.3.14 intermittently DROPS (never settles) a DB/Redis promise while a
+ * client is doing its initial connect; with no ref'd
  * handles left, the event loop drains and the process dies before the
  * pipeline even marks "building". Warm both clients behind a timeout+retry:
  * the pending timer keeps the loop alive through the race window, a dropped
  * attempt is simply raced out and retried, and one completed round-trip
- * (cache GET + SQL) means the connect window has passed and subsequent
+ * means the connect window has passed and subsequent
  * queries are stable. Best-effort. A persistently down DB surfaces as a
  * real pipeline failure with a real error, not a silent drain-exit.
  */
