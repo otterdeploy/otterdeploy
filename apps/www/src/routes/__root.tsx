@@ -51,7 +51,9 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body className="flex min-h-screen flex-col">
-        <RootProvider>
+        {/* Fumadocs 17 binds a bare `d` to the theme toggle. The site bar
+            already has a visible control, so the key stays free. */}
+        <RootProvider theme={{ hotKey: false }}>
           <Outlet />
         </RootProvider>
         <Scripts />

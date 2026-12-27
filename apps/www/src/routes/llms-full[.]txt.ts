@@ -37,7 +37,7 @@ export const Route = createFileRoute("/llms-full.txt")({
           const data = page.data;
 
           // `getText` is only present on MDX-backed pages (it comes from
-          // `includeProcessedMarkdown` in source.config.ts). Checked at
+          // the docs collection in lib/collections.ts). Checked at
           // runtime rather than asserted: the virtual OpenAPI pages share
           // this union and genuinely do not have it.
           if (!("getText" in data) || typeof data.getText !== "function") continue;

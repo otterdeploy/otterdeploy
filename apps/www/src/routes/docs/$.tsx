@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import browserCollections from "collections/browser";
 import type { PageData } from "fumadocs-core/source";
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import type { OpenAPIPageData } from "fumadocs-openapi/server";
@@ -13,12 +12,13 @@ import {
   PageLastUpdate,
 } from "fumadocs-ui/layouts/docs/page";
 import type React from "react";
-import { Suspense } from "react";
+import { Suspense, use } from "react";
 import { OpenAPIPage } from "@/components/api-page";
 import { DocsVersion } from "@/components/docs-version";
 import { GITHUB_URL } from "@/components/landing/content";
 import { getMDXComponents } from "@/components/mdx";
 import { SiteBar } from "@/components/site-bar";
+import { docsClient } from "@/lib/collections";
 import { baseOptions } from "@/lib/layout.shared";
 import { breadcrumbJsonLd, canonical, notFoundSeo, seo, seoTitleOf } from "@/lib/seo";
 import { docsRoute } from "@/lib/shared";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/docs/$")({
     const slugs = params._splat?.split("/") ?? [];
     const data = await serverLoader({ data: slugs });
     if (data.type === "docs") {
-      await clientLoader.preload(data.path);
+      await docsClient.getPage(data.path)?.preload();
     }
     return data;
   },
@@ -108,10 +108,9 @@ const serverLoader = createServerFn({ method: "GET" })
       };
     }
 
-    // `title` / `description` are surfaced for the head tags. The body still
-    // renders them from the client loader's frontmatter. These are the same
-    // values, read on the server so the crawler sees them in the HTML rather
-    // than after hydration.
+    // Frontmatter is read on the server only: the head tags and the page
+    // header both render these values. The browser loads just the compiled
+    // content through `docsClient`.
     const data = page.data;
     return {
       type: "docs" as const,
@@ -120,6 +119,7 @@ const serverLoader = createServerFn({ method: "GET" })
       title: data.title,
       seoTitle: data.seoTitle,
       description: data.description,
+      lastModified: __DOCS_GIT_HISTORY_COMPLETE__ ? data.lastModified : undefined,
       pageTree,
     };
   });
@@ -132,40 +132,42 @@ const serverLoader = createServerFn({ method: "GET" })
 const mdxComponents = getMDXComponents();
 const docsSourceRoot = `${GITHUB_URL}/blob/main/apps/www/content/docs`;
 
-const clientLoader = browserCollections.docs.createClientLoader<{ sourcePath: string }>({
-  component({ toc, frontmatter, lastModified, default: MDX }, { sourcePath }) {
-    return (
-      <DocsPage toc={toc} role="main">
-        <DocsTitle>{frontmatter.title}</DocsTitle>
-        <DocsDescription>{frontmatter.description}</DocsDescription>
-        <DocsBody>
-          <MDX components={mdxComponents} />
-        </DocsBody>
-        {__DOCS_GIT_HISTORY_COMPLETE__ && lastModified && (
-          <PageLastUpdate date={lastModified} />
-        )}
-        <p className="mt-6 border-t border-border pt-5 text-xs text-muted-foreground">
-          Maintained in the public otterdeploy repository.{" "}
-          <a
-            href={`${docsSourceRoot}/${sourcePath.replace(/^\/+/, "")}`}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          >
-            View this page’s source ↗
-          </a>
-        </p>
-      </DocsPage>
-    );
-  },
-});
+interface DocsContentProps {
+  path: string;
+  title: string;
+  description?: string;
+  lastModified?: Date;
+}
 
-// Calling `clientLoader.useContent` (a hook) directly inside the render ternary
-// below would break the rules of hooks (conditional call). Wrap it in its own
-// component so the hook runs unconditionally at that component's top level; the
-// component itself is then what we render conditionally, which is allowed.
-function DocsContent({ path }: { path: string }) {
-  return clientLoader.useContent(path, { sourcePath: path });
+function DocsContent({ path, title, description, lastModified }: DocsContentProps) {
+  const page = docsClient.getPage(path);
+  if (!page) throw new Error(`docs page ${path} has no compiled content`);
+  // The promise is cached per page, and the route loader has already settled
+  // it, so this neither refetches nor suspends on a normal navigation.
+  const { toc } = use(page.load());
+  const MDX = page.body;
+
+  return (
+    <DocsPage toc={toc} role="main">
+      <DocsTitle>{title}</DocsTitle>
+      <DocsDescription>{description}</DocsDescription>
+      <DocsBody>
+        <MDX components={mdxComponents} />
+      </DocsBody>
+      {lastModified && <PageLastUpdate date={lastModified} />}
+      <p className="mt-6 border-t border-border pt-5 text-xs text-muted-foreground">
+        Maintained in the public otterdeploy repository.{" "}
+        <a
+          href={`${docsSourceRoot}/${path.replace(/^\/+/, "")}`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+        >
+          View this page’s source ↗
+        </a>
+      </p>
+    </DocsPage>
+  );
 }
 
 // `--fd-banner-height` offsets the docs sidebar/TOC below our marketing bar,
@@ -199,7 +201,12 @@ function Page() {
           </DocsPage>
         ) : (
           <Suspense>
-            <DocsContent path={page.path} />
+            <DocsContent
+              path={page.path}
+              title={page.title}
+              description={page.description}
+              lastModified={page.lastModified}
+            />
           </Suspense>
         )}
       </DocsLayout>
