@@ -306,6 +306,7 @@ function runBuildSteps(
         sourceSubdir: ctx.service.sourceSubdir,
         imageRepository: ctx.imageRepository,
         gitSha: buildTag,
+        commitSha: ctx.service.source === "upload" ? null : buildTag,
         ...caches,
         serviceEnv,
         sink,
