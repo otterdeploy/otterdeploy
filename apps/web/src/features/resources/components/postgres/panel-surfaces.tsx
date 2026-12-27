@@ -6,8 +6,6 @@
 
 import type { ProjectSlug } from "@otterdeploy/shared/id";
 
-import { Activity } from "react";
-
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -15,6 +13,7 @@ import type { PanelFocus } from "@/features/resources/components/_shared/panel-t
 
 import { ResourceLogsTab } from "@/features/resources/components/_shared/resource-logs-tab";
 import { ResourceTerminal } from "@/features/resources/components/_shared/resource-terminal";
+import { KeepMounted } from "@/shared/components/keep-mounted";
 import { orpc } from "@/shared/server/orpc";
 
 import type { PanelTabDef } from "../_shared/panel-tabs-layout";
@@ -69,7 +68,7 @@ export function useDatabaseRestart(onStarted: () => void) {
  * Logs and Terminal fill the pane absolutely, outside the height-animated
  * scroll container (which sizes to its content and would collapse them). Logs
  * mount on visit so a panel opened for Overview never spins up a stream;
- * the terminal stays mounted via Activity so its PTY + scrollback survive
+ * the terminal stays mounted via KeepMounted so its PTY + scrollback survive
  * tab switches.
  */
 export function DatabaseSurfaces({
@@ -95,19 +94,17 @@ export function DatabaseSurfaces({
           />
         </div>
       )}
-      <Activity mode={tab === "terminal" ? "visible" : "hidden"}>
-        <div className="absolute inset-0 flex flex-col p-px">
-          <ResourceTerminal
-            match={{
-              kind: "database",
-              engine: resource.engine,
-              serviceName: resource.runtime.serviceName,
-            }}
-            fallbackLabel={resource.runtime.serviceName}
-            projectSlug={projectSlug}
-          />
-        </div>
-      </Activity>
+      <KeepMounted shown={tab === "terminal"} className="absolute inset-0 flex flex-col p-px">
+        <ResourceTerminal
+          match={{
+            kind: "database",
+            engine: resource.engine,
+            serviceName: resource.runtime.serviceName,
+          }}
+          fallbackLabel={resource.runtime.serviceName}
+          projectSlug={projectSlug}
+        />
+      </KeepMounted>
     </>
   );
 }
