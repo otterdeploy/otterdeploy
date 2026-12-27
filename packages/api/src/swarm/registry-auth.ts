@@ -35,7 +35,7 @@ function brandOrgId(value: string): OrganizationId {
 }
 
 /** Extract the registry hostname from an image ref. */
-function imageRegistry(image: string): string {
+export function imageRegistry(image: string): string {
   // No slash → bare image like "postgres" or "postgres:18" → docker.io.
   const slashIdx = image.indexOf("/");
   if (slashIdx === -1) return "docker.io";

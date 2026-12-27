@@ -87,6 +87,13 @@ describe("serviceToSpec", () => {
     expect(s.task.container.image).toEqual({ reference: "ghcr.io/acme/web:1.2.3", digest });
   });
 
+  it("moves a digest written into the image reference to its own field", () => {
+    const digest = `sha256:${"c".repeat(64)}`;
+    const image = `ghcr.io/acme/web:abc@${digest}`;
+    const s = serviceToSpec(service({ image }), { nodeId: null }).unwrap();
+    expect(s.task.container.image).toEqual({ reference: "ghcr.io/acme/web:abc", digest });
+  });
+
   it("a pinned server is a hard node constraint and stays put", () => {
     const pinned = serviceToSpec(service(), { nodeId: "w1-abc" }).unwrap();
     expect(pinned.task.placement.nodes).toEqual(["w1-abc"]);

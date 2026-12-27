@@ -9,6 +9,7 @@
     "environment",
     "previews",
     "backups",
-    "servers"
+    "servers",
+    "remote-builds"
   ]
 }

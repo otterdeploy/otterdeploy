@@ -36,6 +36,7 @@ import {
 } from "./build-sandbox";
 import { makeBuildJob } from "./handler";
 import { reapOrphanHelpers } from "./helper-reaper";
+import { isOperatorBuildkit, unauthenticatedBuildkitWarning } from "./remote-buildkit";
 import { getDeploymentStatus } from "./state";
 
 let stop: (() => Promise<void>) | null = null;
@@ -66,7 +67,8 @@ function housekeepingSink(event: string): LogSink {
  * the installer. Never throws; builds re-check on their own and fail closed.
  */
 async function checkBuildSandbox(trigger: "boot" | "interval"): Promise<void> {
-  if (env.BUILDER_ALLOW_UNISOLATED && env.BUILDKIT_HOST.trim() === "") {
+  const buildkit = { host: env.BUILDKIT_HOST, tlsDir: env.BUILDKIT_TLS_DIR };
+  if (env.BUILDER_ALLOW_UNISOLATED && !isOperatorBuildkit(buildkit)) {
     await writeBuildSandboxStatus({
       state: "unisolated",
       reason: "BUILDER_ALLOW_UNISOLATED=true",
@@ -74,7 +76,16 @@ async function checkBuildSandbox(trigger: "boot" | "interval"): Promise<void> {
     });
     return;
   }
-  if (env.BUILDKIT_HOST.trim() !== "") return; // operator-managed BuildKit
+  if (isOperatorBuildkit(buildkit)) {
+    // Nothing to provision. Recorded all the same, so a sandbox failure from
+    // before the switch does not keep reporting builds as refused.
+    await writeBuildSandboxStatus({
+      state: "operator",
+      reason: unauthenticatedBuildkitWarning(buildkit),
+      image: "",
+    });
+    return;
+  }
   const sink = housekeepingSink("build-sandbox");
   // Recreating the sandbox kills every build in it, so a spec update waits
   // for a moment with no build helper running.

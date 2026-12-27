@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { LogSink } from "./log-stream";
 import type { BuildLayout } from "./railpack-layout";
 
-import { builderFlags, cacheFlags, noCacheFlags } from "./buildx";
+import { type BuildOutput, builderFlags, cacheFlags, LOAD_OUTPUT, noCacheFlags } from "./buildx";
 
 /** Cap V8's old-space heap for the JS build step so a heavy build
  *  (vite/webpack/next) GCs under pressure instead of ballooning and letting the
@@ -101,6 +101,8 @@ export function buildBuildxArgs(opts: {
   secretFiles: Record<string, string>;
   /** Digest of the service's values (railpack-env.ts), or null for none. */
   secretsHash: string | null;
+  /** Where the image goes. Default: this host's Docker. */
+  output?: BuildOutput;
 }): string[] {
   return [
     "buildx",
@@ -119,7 +121,7 @@ export function buildBuildxArgs(opts: {
     ]),
     "-f",
     opts.planPath,
-    "--load",
+    ...(opts.output ?? LOAD_OUTPUT).flags,
     "-t",
     opts.shaTag,
     "-t",

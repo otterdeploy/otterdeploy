@@ -31,6 +31,7 @@ import {
   DeployHookError,
   DeploymentSupersededError,
   InvalidDeploymentError,
+  RemoteBuildError,
   SwarmConvergenceError,
   SwarmUpdateError,
 } from "./errors";
@@ -44,6 +45,7 @@ export type BuildPipelineError =
   | PipelineLoadError
   | BuildStepError
   | BuildIsolationError
+  | RemoteBuildError
   | DeployHookError
   | DeploymentSupersededError
   | InvalidDeploymentError

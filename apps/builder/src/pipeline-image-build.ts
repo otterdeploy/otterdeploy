@@ -11,11 +11,13 @@ import type { Builder, BuildConfig, ImageBuilder } from "@otterdeploy/shared/bui
 
 import { readFileSync } from "node:fs";
 
-import type { TurboCacheEnv } from "./buildx";
+import type { BuildOutput, TurboCacheEnv } from "./buildx";
 import type { LogSink } from "./log-stream";
 import type { ServiceBuildEnv } from "./railpack-env";
+import type { RegistryCredentialSource } from "./registry-credential";
 
 import { withCommitBuildArgs } from "./commit-build-args";
+import { buildAndPush, pinnedImage } from "./direct-push";
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
 import { railpackBuild } from "./railpack";
@@ -48,6 +50,8 @@ export async function runImageBuild(args: {
    *  Dockerfile build takes only its configured `buildArgs`, plus the commit
    *  args it declares (commit-build-args.ts). */
   serviceEnv: ServiceBuildEnv;
+  /** Where the image goes. Default: this host's Docker. */
+  output?: BuildOutput;
   sink: LogSink;
 }): Promise<{ shaTag: string; latestTag: string; buildDir: string; imageBuilder: ImageBuilder }> {
   const { buildConfig, builder, workDir, sourceSubdir, imageRepository, gitSha } = args;
@@ -89,6 +93,7 @@ export async function runImageBuild(args: {
       builderName: cacheBuilder,
       cachePath,
       noCache,
+      output: args.output,
       sink,
     });
     return { ...built, imageBuilder: "dockerfile" };
@@ -104,9 +109,36 @@ export async function runImageBuild(args: {
     noCache,
     turboCache,
     serviceEnv,
+    output: args.output,
     sink,
   });
   // Which builder ran is recorded with the image: it decides how the image's
   // start command reaches Railpack's `bash -c` entrypoint.
   return { ...built, imageBuilder: "railpack" };
+}
+
+/**
+ * Build the service image and say what to run.
+ *
+ * With `pushFromBuildkit`, an operator's BuildKit pushes it to that registry
+ * itself and `image` names it by digest. Without, it is loaded into this
+ * host's Docker as `<repo>:<tag>`, and `digest` is null: a push, if there is
+ * one, is still to come.
+ */
+export async function buildImage(
+  args: Omit<Parameters<typeof runImageBuild>[0], "output"> & {
+    pushFromBuildkit: RegistryCredentialSource | null;
+  },
+): Promise<Awaited<ReturnType<typeof runImageBuild>> & { image: string; digest: string | null }> {
+  const { pushFromBuildkit: registry, ...build } = args;
+  if (!registry) {
+    const built = await runImageBuild(build);
+    return { ...built, image: built.shaTag, digest: null };
+  }
+  const built = await buildAndPush({
+    registry,
+    sink: build.sink,
+    build: (output) => runImageBuild({ ...build, output }),
+  });
+  return { ...built, image: pinnedImage(built.shaTag, built.digest) };
 }
