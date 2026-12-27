@@ -1,4 +1,4 @@
-import type { EmailProvider, EmailRetryConfig } from "@opencoredev/email-sdk";
+import type { EmailAdapter, EmailMessage, EmailRetryConfig } from "@opencoredev/email-sdk";
 
 import { createEmailClient, EmailRouteError, isRetryableEmailError } from "@opencoredev/email-sdk";
 import { resend } from "@opencoredev/email-sdk/resend";
@@ -143,7 +143,7 @@ export async function sendViaSmtpServer(
 
 /** Render the React Email component and hand the HTML/text to the SDK adapter. */
 async function deliver(
-  provider: EmailProvider,
+  provider: EmailAdapter,
   options: SendEmailOptions & { from: string },
   retry?: EmailRetryConfig,
 ) {
@@ -153,22 +153,17 @@ async function deliver(
   const html = react ? await render(react) : undefined;
   const textBody = text ?? (react ? await render(react, { plainText: true }) : undefined);
 
+  const envelope = { from, to: Array.isArray(to) ? to : [to], subject, replyTo };
+  const message: EmailMessage =
+    html === undefined
+      ? { ...envelope, text: textBody ?? "" }
+      : { ...envelope, html, text: textBody };
+
   // No SDK telemetry: what an install mails is nobody else's business.
   const client = createEmailClient({ adapters: [provider], retry, telemetry: false });
 
   const sent = await Result.tryPromise({
-    try: () =>
-      client.send(
-        {
-          from,
-          to: Array.isArray(to) ? to : [to],
-          subject,
-          html,
-          text: textBody,
-          replyTo,
-        },
-        { idempotencyKey },
-      ),
+    try: () => client.send(message, { idempotencyKey }),
     catch: (cause) => cause,
   });
 
@@ -176,15 +171,15 @@ async function deliver(
     // The SDK reports a route of one adapter as "all adapters failed"; the
     // provider's own answer is the one worth showing.
     const reason = sent.error instanceof EmailRouteError ? sent.error.cause : sent.error;
-    const message = reason instanceof Error ? reason.message : String(reason);
-    log.error({ email: { step: "send-failed" }, error: message });
+    const why = reason instanceof Error ? reason.message : String(reason);
+    log.error({ email: { step: "send-failed" }, error: why });
     throw createError({
       message: "Failed to send email",
       status: 502,
-      why: message,
+      why,
       cause: sent.error instanceof Error ? sent.error : undefined,
     });
   }
 
-  return { success: true, data: { id: sent.value.messageId ?? sent.value.id ?? null } };
+  return { success: true, data: { id: sent.value.id ?? null } };
 }
