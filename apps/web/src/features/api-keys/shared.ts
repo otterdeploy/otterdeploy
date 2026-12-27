@@ -36,6 +36,12 @@ export const API_SCOPES: ApiScope[] = [
     actions: ["read", "deploy", "create", "update", "delete"],
   },
   {
+    resource: "push",
+    label: "Push reports",
+    description: "Report a git push from CI. On its own, a key that can do nothing else",
+    actions: ["report"],
+  },
+  {
     resource: "database",
     label: "Databases",
     description: "View, query and manage databases",

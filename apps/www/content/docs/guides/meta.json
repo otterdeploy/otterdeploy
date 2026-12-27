@@ -3,6 +3,7 @@
   "icon": "Book",
   "pages": [
     "services",
+    "deploy-from-ci",
     "templates",
     "databases",
     "domains",

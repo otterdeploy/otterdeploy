@@ -57,6 +57,9 @@ Once a service is bound to a branch, a push to that branch creates a
 deployment. It is recorded with `reason: git-push`, so the history distinguishes
 it from a manual redeploy.
 
+This uses a webhook, so GitHub has to reach your control plane. If it can't,
+[report pushes from CI](/docs/guides/deploy-from-ci) instead.
+
 ## Rolling out
 
 Deployments become Swarm service updates. The new tasks come up, the old ones
