@@ -249,6 +249,26 @@ async function settleRelease(deploymentId: DeploymentId): Promise<ReleaseState |
   return settled.isOk() ? settled.value : "requires-attention";
 }
 
+/** Fail a deployment whose helper is gone but never settled it, saying why. */
+async function failUnconverged(
+  deploymentId: DeploymentId,
+  { exitCode, tail }: HelperResult,
+  release: ReleaseState | null,
+): Promise<{ ok: false; error: string }> {
+  let reason = `${classifyHelperExit(exitCode)}: ${tail.trim().slice(-500)}`;
+  if (exitCode === 0) {
+    reason = "build helper exited 0 but the deployment never converged (no image produced)";
+  }
+  if (release === "requires-attention") {
+    reason =
+      "The build stopped while a hook was running. Check the database before deploying again.";
+  } else if (release !== null) {
+    reason = "The build stopped after its hooks ran. Deploy again to finish.";
+  }
+  await markFailed(deploymentId, reason).catch(() => undefined);
+  return { ok: false, error: release === null ? "did not converge" : reason };
+}
+
 export function makeBuildJob() {
   return defineJob({
     name: deployTriggeredJob.name,
@@ -324,31 +344,15 @@ export function makeBuildJob() {
 
             const unconverged = status === "pending" || status === "building";
 
-            if (unconverged && release !== null) {
-              // Its hooks may have run, and they are never run twice.
-              const reason =
-                release === "requires-attention"
-                  ? "The build stopped while a hook was running. Check the database before deploying again."
-                  : "The build stopped after its hooks ran. Deploy again to finish.";
-              await markFailed(deploymentId, reason).catch(() => undefined);
-              outcome = { ok: false, error: reason };
-              break;
-            }
-
-            if (unconverged && attempt < MAX_ATTEMPTS) {
+            // A deployment with hooks is never tried again: they may have run.
+            if (unconverged && release === null && attempt < MAX_ATTEMPTS) {
               log.warn({
                 build: { event: "retry-unconverged", deploymentId, exitCode, attempt },
               });
               continue;
             }
             if (unconverged) {
-              await markFailed(
-                deploymentId,
-                exitCode === 0
-                  ? "build helper exited 0 but the deployment never converged (no image produced)"
-                  : `${classifyHelperExit(exitCode)}: ${tail.trim().slice(-500)}`,
-              ).catch(() => undefined);
-              outcome = { ok: false, error: "did not converge" };
+              outcome = await failUnconverged(deploymentId, { exitCode, tail }, release);
             } else if (exitCode === 0) {
               outcome = { ok: true };
             } else {

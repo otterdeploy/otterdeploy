@@ -61,11 +61,10 @@ import {
   resolveBindingKind,
   checkRollout,
   resolveBuilder,
-  runPostDeploy,
-  runPreDeploy,
   step,
   transitionStep,
 } from "./pipeline-steps";
+import { runPostDeploy, runPreDeploy } from "./release-hooks";
 import { markBuilding, markImageReady, markRunning } from "./state";
 import { resolveTurboCacheEnv } from "./turbo-cache";
 
