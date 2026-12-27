@@ -1,8 +1,8 @@
 /**
  * After switching an install to
  * DEPLOY_RUNTIME=swarm the first deploy failed with "invalid pool request: Pool
- * overlaps with other one on this address space". The installer gives the
- * daemon's local pool 10.0.0.0/8 and `swarm init` keeps its own default of
+ * overlaps with other one on this address space". The installer gave the
+ * daemon's local pool 10.0.0.0/8 and `swarm init` kept its own default of
  * 10.0.0.0/8, so the swarm handed the overlay a /24 a local bridge already
  * held. Overlays now get an explicit subnet outside both, free of every
  * network the daemon knows.
@@ -20,11 +20,12 @@ function overlaps(a: string, b: string): boolean {
 
 describe("pickOverlaySubnet", () => {
   test("the overlay range stays clear of Docker's default pools", () => {
-    // The installer's daemon pool and the swarm's default pool (both 10/8),
-    // and the stock local pools a host without that daemon.json uses
+    // The installer's daemon and swarm pools, 10/8 (both pools on older
+    // installs), and the stock local pools a host without that daemon.json uses
     // (172.17-172.31 as /16s, 192.168/16).
     const stock = Array.from({ length: 15 }, (_, i) => `172.${17 + i}.0.0/16`);
-    for (const pool of ["10.0.0.0/8", ...stock, "192.168.0.0/16"]) {
+    const installer = ["172.20.0.0/14", "10.200.0.0/16", "10.0.0.0/8"];
+    for (const pool of [...installer, ...stock, "192.168.0.0/16"]) {
       expect(overlaps(OVERLAY_SUBNET_BASE, pool), pool).toBe(false);
     }
   });

@@ -264,17 +264,35 @@ services:
     environment:
       CADDY_ADMIN_BIND: unix//run/caddy-admin/admin.sock|0600
       CADDY_ADMIN_SOCKET_PATH: /run/caddy-admin/admin.sock
-    command: >
-      sh -c "mkdir -p /etc/caddy /run/caddy-admin &&
-             rm -f /run/caddy-admin/admin.sock &&
-             { [ -s /etc/caddy/Caddyfile ] ||
-               printf '{\n  admin unix//run/caddy-admin/admin.sock|0600\n}\n:80 {\n  respond \"otterdeploy is starting…\" 503\n}\n' > /etc/caddy/Caddyfile; } &&
-             AUTOSAVE=/config/caddy/autosave.json &&
-             if [ -s $$AUTOSAVE ] && ! caddy validate --config $$AUTOSAVE >/dev/null 2>&1; then
-               echo 'otterdeploy: saved edge config rejected by caddy validate, starting from the stub' >&2;
-               mv -f $$AUTOSAVE $$AUTOSAVE.rejected;
-             fi &&
-             exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --resume"
+    #
+    # Exec form with a literal block, not one command string: Compose splits a
+    # string command itself and drops the backslash of `\n` inside double
+    # quotes, so a printf'd stub reached the disk as `{n  admin …` on one line
+    # and Caddy restarted forever. The heredoc needs no escape to survive.
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /etc/caddy /run/caddy-admin
+        rm -f /run/caddy-admin/admin.sock
+        # No Caddyfile yet, or that broken one-line stub from an older install.
+        if [ ! -s /etc/caddy/Caddyfile ] || grep -q '^{n  admin ' /etc/caddy/Caddyfile; then
+          cat > /etc/caddy/Caddyfile <<'STUB'
+        {
+          admin unix//run/caddy-admin/admin.sock|0600
+        }
+        :80 {
+          respond "otterdeploy is starting…" 503
+        }
+        STUB
+        fi
+        AUTOSAVE=/config/caddy/autosave.json
+        if [ -s $$AUTOSAVE ] && ! caddy validate --config $$AUTOSAVE >/dev/null 2>&1; then
+          echo 'otterdeploy: saved edge config rejected by caddy validate, starting from the stub' >&2
+          mv -f $$AUTOSAVE $$AUTOSAVE.rejected
+        fi
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --resume
     ports:
       - "80:80"
       - "443:443"
