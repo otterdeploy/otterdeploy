@@ -18,7 +18,7 @@
     "test": "bun test ./src"
   },
   "dependencies": {
-    "@opencoredev/email-sdk": "^0.6.5",
+    "@opencoredev/email-sdk": "^3.1.0",
     "@otterdeploy/db": "workspace:*",
     "@otterdeploy/env": "workspace:*",
     "@otterdeploy/shared": "workspace:*",

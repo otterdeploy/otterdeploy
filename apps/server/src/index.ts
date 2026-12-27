@@ -1,3 +1,4 @@
+import { serveStatic, websocket } from "@hono/bun";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
 import { onError } from "@orpc/server";
@@ -35,7 +36,6 @@ import {
 import { createAuthMiddleware } from "evlog/better-auth";
 import { evlog, type EvlogVariables } from "evlog/hono";
 import { Hono } from "hono";
-import { serveStatic, websocket } from "hono/bun";
 import { cors } from "hono/cors";
 
 import { runBootstrap } from "./bootstrap";

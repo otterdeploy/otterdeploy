@@ -23,7 +23,15 @@ const { cloneRepoAtSha } = await import("../clone");
 const repo = join(root, "upstream");
 
 function git(args: string[], cwd = repo): string {
-  const r = Bun.spawnSync(["git", ...args], { cwd, stderr: "pipe" });
+  // Signing off: a developer's global config may sign commits with a key that
+  // needs a prompt, and would hang or fail the fixture.
+  const r = Bun.spawnSync(
+    ["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args],
+    {
+      cwd,
+      stderr: "pipe",
+    },
+  );
   if (r.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr.toString()}`);
   return r.stdout.toString().trim();
 }

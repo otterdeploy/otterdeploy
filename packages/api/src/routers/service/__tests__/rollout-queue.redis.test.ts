@@ -49,7 +49,7 @@ describe("service.rollout on a real queue", () => {
         fanOut: true,
       });
 
-      const jobs = await queue.getJobs(["waiting", "paused"]);
+      const jobs = await queue.getJobs(["waiting"]);
       const job = jobs.find((j) => j?.data?.deploymentIds?.[0] === deploymentId);
       expect(job?.name).toBe("service.rollout");
       // Never retried: a re-run would roll the service again on its own.

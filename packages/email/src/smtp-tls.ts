@@ -24,6 +24,8 @@ export interface SmtpTlsOptions {
   secure: boolean;
   requireTLS: boolean;
   allowInsecureAuth: boolean;
+  /** Certificate checks, relaxed only where plain text was already allowed. */
+  tls?: { rejectUnauthorized: boolean };
 }
 
 /** A stored mode, or null for anything that is not one (unset, legacy, typo). */
@@ -31,9 +33,15 @@ export function parseSmtpTlsMode(value: unknown): SmtpTlsMode | null {
   return SMTP_TLS_MODES.find((mode) => mode === value) ?? null;
 }
 
+/** Encryption nobody asked for: take it when the relay offers it, but a LAN
+ *  relay's self-signed certificate must not stop mail that would otherwise go
+ *  in plain text. */
+const OPPORTUNISTIC = { rejectUnauthorized: false };
+
 export function smtpTlsOptions(config: {
   tlsMode?: SmtpTlsMode | null;
   secure?: boolean;
+  user?: string | null;
 }): SmtpTlsOptions {
   switch (config.tlsMode) {
     case "implicit":
@@ -41,9 +49,24 @@ export function smtpTlsOptions(config: {
     case "starttls":
       return { secure: false, requireTLS: true, allowInsecureAuth: false };
     case "none":
-      return { secure: false, requireTLS: false, allowInsecureAuth: true };
-    default:
-      // Legacy: the SDK's own default for this `secure` value.
-      return { secure: config.secure === true, requireTLS: false, allowInsecureAuth: false };
+      return {
+        secure: false,
+        requireTLS: false,
+        allowInsecureAuth: true,
+        tls: OPPORTUNISTIC,
+      };
+    default: {
+      // Legacy: credentials never travel in plain text, so a username without
+      // implicit TLS requires STARTTLS. Stated here rather than left to the
+      // SDK, which reads an explicit `requireTLS: false` as permission.
+      const secure = config.secure === true;
+      const requireTLS = !secure && Boolean(config.user);
+      return {
+        secure,
+        requireTLS,
+        allowInsecureAuth: false,
+        ...(secure || requireTLS ? {} : { tls: OPPORTUNISTIC }),
+      };
+    }
   }
 }

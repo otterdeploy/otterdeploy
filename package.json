@@ -14,7 +14,7 @@
       "@types/bun": "~1.4.5",
       "@types/react": "^19.3.4",
       "better-result": "^2.9.2",
-      "hono": "^4.12.25",
+      "hono": "^5.0.3",
       "@orpc/server": "1.17.4",
       "@orpc/openapi": "1.17.4",
       "@orpc/zod": "1.17.4",
@@ -103,7 +103,7 @@
     "@vitest/ui": "5.1.2",
     "@vitest/utils": "5.1.2",
     "better-auth": "1.6.35",
-    "hono": "^4.12.25",
+    "hono": "^5.0.3",
     "vitest": "5.1.2"
   },
   "packageManager": "bun@1.4.2"

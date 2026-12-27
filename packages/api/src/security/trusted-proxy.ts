@@ -20,8 +20,8 @@
  */
 import type { Context } from "hono";
 
+import { getConnInfo } from "@hono/bun";
 import { env } from "@otterdeploy/env/server";
-import { getConnInfo } from "hono/bun";
 import { BlockList, isIP } from "node:net";
 
 export interface ResolvedClientAddress {

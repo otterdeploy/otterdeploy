@@ -3,11 +3,11 @@ import type { ServerWebSocket } from "bun";
 import type { MiddlewareHandler } from "hono";
 import type { WSContext, WSEvents } from "hono/ws";
 
+import { upgradeWebSocket } from "@hono/bun";
 import { recordTerminalShellAudit } from "@otterdeploy/api/audit/terminal";
 import { consumeTerminalTicket, ticketBindingIp } from "@otterdeploy/api/routers/terminal/tickets";
 import { env } from "@otterdeploy/env/server";
 import { log } from "evlog";
-import { upgradeWebSocket } from "hono/bun";
 
 import { watchTerminalMembership } from "./membership";
 import { isTrustedOrigin } from "./origin";

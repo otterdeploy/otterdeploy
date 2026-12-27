@@ -60,7 +60,7 @@ type DbLike = Pick<typeof DbClient, "select" | "update" | "insert">;
  *  tests without any type laundering. */
 interface DeployQueueLike {
   getJobs(
-    states: Array<"waiting" | "active" | "delayed" | "paused">,
+    states: Array<"waiting" | "active" | "delayed">,
   ): Promise<Array<{ data?: { deploymentIds?: unknown } } | undefined>>;
 }
 type GetQueueLike = (name: string) => DeployQueueLike;
@@ -209,7 +209,7 @@ async function reconcileOrphans(
   const queueNames = [...(await listLanes()).map(deployQueueName), serviceRolloutJob.name];
   for (const name of queueNames) {
     const queue = getQueue(name);
-    const jobs = await queue.getJobs(["waiting", "active", "delayed", "paused"]);
+    const jobs = await queue.getJobs(["waiting", "active", "delayed"]);
     for (const job of jobs) {
       // Untyped queue → `data` is `any`; guard the shape instead of asserting.
       const ids = job?.data?.deploymentIds;
