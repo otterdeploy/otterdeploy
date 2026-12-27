@@ -54,8 +54,7 @@ const BOOTSTRAP_TOKEN_HEADER = "x-otterdeploy-bootstrap-token";
 /* oxlint-disable node/no-process-env -- seeds the vars @otterdeploy/env validates at import time */
 function seedServerEnv(databaseUrl: string): void {
   process.env.DATABASE_URL = databaseUrl;
-  // Deliberately unreachable: RedisCache degrades to a no-op cache miss and
-  // never throws (see packages/db/src/cache.ts).
+  // Deliberately unreachable: bootstrapping needs Postgres and nothing else.
   process.env.REDIS_URL = "redis://127.0.0.1:65535/0";
   process.env.BETTER_AUTH_URL = "http://localhost:3000";
   process.env.BETTER_AUTH_SECRET = "integration-test-better-auth-secret-32chars-min";

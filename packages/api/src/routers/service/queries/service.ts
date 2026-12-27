@@ -267,8 +267,7 @@ export async function updateServiceRecord(
       .select()
       .from(serviceResource)
       .where(eq(serviceResource.resourceId, resourceId))
-      .limit(1)
-      .$withCache(false);
+      .limit(1);
     return current;
   }
   const [updated] = await db

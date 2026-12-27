@@ -80,8 +80,7 @@ export class SeriesRegistry {
         db
           .select({ id: healthSeries.id })
           .from(healthSeries)
-          .where(eq(healthSeries.identityKey, key))
-          .$withCache(false),
+          .where(eq(healthSeries.identityKey, key)),
     });
     return r.map((rows) => {
       const id = rows[0]?.id ?? null;
@@ -110,14 +109,12 @@ export class SeriesRegistry {
     const [existing] = await tx
       .select({ id: healthSeries.id })
       .from(healthSeries)
-      .where(eq(healthSeries.identityKey, key))
-      .$withCache(false);
+      .where(eq(healthSeries.identityKey, key));
     if (existing) return existing.id;
     const [org] = await tx
       .select({ id: organization.id })
       .from(organization)
-      .where(eq(organization.id, identity.organizationId))
-      .$withCache(false);
+      .where(eq(organization.id, identity.organizationId));
     if (!org) {
       await tx.execute(bumpCounter("unknown_organization"));
       return null;
@@ -153,8 +150,7 @@ export class SeriesRegistry {
     const [org] = await tx
       .select({ n: count() })
       .from(healthSeries)
-      .where(eq(healthSeries.organizationId, identity.organizationId))
-      .$withCache(false);
+      .where(eq(healthSeries.organizationId, identity.organizationId));
     if ((org?.n ?? 0) >= this.quotas.seriesPerOrg) return true;
     if (!nodeDimension) return false;
     const [node] = await tx
@@ -165,8 +161,7 @@ export class SeriesRegistry {
           eq(healthSeries.sourceNodeId, identity.sourceNodeId),
           eq(healthSeries.nodeDimension, true),
         ),
-      )
-      .$withCache(false);
+      );
     return (node?.n ?? 0) >= this.quotas.nodeDimensions;
   }
 }

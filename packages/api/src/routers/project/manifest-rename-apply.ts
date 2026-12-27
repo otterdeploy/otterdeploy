@@ -96,7 +96,6 @@ async function deployedInAnyEnvironment(
         eq(resource.name, name),
       ),
     )
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   return row !== undefined;
 }

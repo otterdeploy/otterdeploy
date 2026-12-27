@@ -47,8 +47,6 @@ type BuildRow = typeof deployment.$inferInsert & { resourceId: ResourceId; gitSh
  * click, a UI tab and an API key) both saw nothing in flight and both
  * inserted: two builds of one commit. The transaction locks the resource row
  * first, so the second request reads the first one's row and reuses it.
- * Never from the query cache: a cached read takes no lock and can miss a row
- * inserted a moment ago.
  *
  * A cache-bypass request never reuses: the whole point is a fresh build, so
  * reusing a cached in-flight one would defeat it.
@@ -62,8 +60,7 @@ async function claimBuildRow(
       .select({ id: resource.id })
       .from(resource)
       .where(eq(resource.id, values.resourceId))
-      .for("no key update")
-      .$withCache(false);
+      .for("no key update");
     if (!noCache) {
       const [inflight] = await tx
         .select({ id: deployment.id })
@@ -75,8 +72,7 @@ async function claimBuildRow(
             inArray(deployment.status, ["pending", "building"]),
           ),
         )
-        .limit(1)
-        .$withCache(false);
+        .limit(1);
       if (inflight) return { id: inflight.id, reused: true };
     }
     const [row] = await tx.insert(deployment).values(values).returning({ id: deployment.id });

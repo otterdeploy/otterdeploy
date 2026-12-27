@@ -20,8 +20,7 @@ type EnvTransaction = Pick<typeof db, "select">;
  * write ends by stamping the service row (markEnvChanged), and a whole-map
  * replace takes this same lock first (env-bulk.ts); locking the service row
  * first here keeps every env writer in one lock order (service row, then env
- * rows), so a set racing a replace waits instead of deadlocking. Never from
- * the query cache: a cached read would take no lock.
+ * rows), so a set racing a replace waits instead of deadlocking.
  */
 export async function lockServiceForEnvWrite(
   tx: EnvTransaction,
@@ -31,8 +30,7 @@ export async function lockServiceForEnvWrite(
     .select({ resourceId: serviceResource.resourceId })
     .from(serviceResource)
     .where(eq(serviceResource.resourceId, serviceResourceId))
-    .for("no key update")
-    .$withCache(false);
+    .for("no key update");
 }
 
 /**

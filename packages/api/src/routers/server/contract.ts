@@ -1,7 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { server } from "@otterdeploy/db/schema";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
-import { createSelectSchema } from "drizzle-zod";
+import { createSelectSchema } from "drizzle-orm/zod";
 import * as z from "zod";
 
 import { projectRefs } from "../../authz/project-refs";
@@ -18,7 +18,7 @@ const basePath = "/servers";
 
 export const serverSchema = createSelectSchema(server).extend({
   id: serverIdField,
-  // labels is a string[] in DB, jsonb in pg, drizzle-zod widens it; pin it.
+  // labels is a string[] in DB, jsonb in pg, drizzle-orm/zod widens it; pin it.
   labels: z.array(z.string()),
   /** Where the server can be reached, for display: the install's public IP
    *  for the control plane (whose `host` is loopback), else `host`. Set by

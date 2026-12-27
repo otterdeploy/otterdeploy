@@ -61,8 +61,7 @@ async function seriesId(identity: SeriesIdentity): Promise<number> {
   const [row] = await db
     .select({ id: healthSeries.id })
     .from(healthSeries)
-    .where(eq(healthSeries.identityKey, identityKey(identity)))
-    .$withCache(false);
+    .where(eq(healthSeries.identityKey, identityKey(identity)));
   return row?.id ?? -1;
 }
 
@@ -258,8 +257,7 @@ describe("ingest and rollup", () => {
       .from(healthProbeR1d)
       .where(
         and(eq(healthProbeR1d.seriesId, await seriesId(s)), eq(healthProbeR1d.bucket, dayStart)),
-      )
-      .$withCache(false);
+      );
     const daySum = Array.from({ length: 8 }, (_, k) =>
       hours.reduce((acc, h) => acc + (h.dur[k] ?? 0), 0),
     );
@@ -330,8 +328,7 @@ describe("ingest and rollup", () => {
     const left = await db
       .select()
       .from(healthRebuildPending)
-      .where(eq(healthRebuildPending.seriesId, sid))
-      .$withCache(false);
+      .where(eq(healthRebuildPending.seriesId, sid));
     expect(left).toHaveLength(1);
     await drain();
     const all = [
@@ -420,13 +417,11 @@ async function checkSnapshot(identity: SeriesIdentity): Promise<string[]> {
       const pending = await tx
         .select()
         .from(healthRebuildPending)
-        .where(eq(healthRebuildPending.seriesId, sid))
-        .$withCache(false);
+        .where(eq(healthRebuildPending.seriesId, sid));
       const base = await tx
         .select({ bucket: healthProbeR10m.bucket, dur: healthProbeR10m.durMs })
         .from(healthProbeR10m)
-        .where(eq(healthProbeR10m.seriesId, sid))
-        .$withCache(false);
+        .where(eq(healthProbeR10m.seriesId, sid));
       for (const b of base) {
         const end = b.bucket + 10 * MINUTE;
         const rebuilding = pending.some(
@@ -446,8 +441,7 @@ async function checkSnapshot(identity: SeriesIdentity): Promise<string[]> {
       const hours = await tx
         .select({ bucket: healthProbeR1h.bucket, dur: healthProbeR1h.durMs })
         .from(healthProbeR1h)
-        .where(eq(healthProbeR1h.seriesId, sid))
-        .$withCache(false);
+        .where(eq(healthProbeR1h.seriesId, sid));
       for (const h of hours) {
         const kids = base.filter((b) => b.bucket >= h.bucket && b.bucket < h.bucket + HOUR);
         const sum = Array.from({ length: 8 }, (_, k) =>

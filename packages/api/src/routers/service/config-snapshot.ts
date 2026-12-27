@@ -93,8 +93,7 @@ export async function readServiceConfig(
     .select()
     .from(serviceResource)
     .where(eq(serviceResource.resourceId, resourceId))
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   if (!service) return null;
   return serviceConfigOf(service, await listServicePorts(resourceId));
 }
@@ -129,8 +128,7 @@ export async function recordDeploymentConfig(
     .select({ snapshot: deployment.snapshot })
     .from(deployment)
     .where(eq(deployment.id, deploymentId))
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   if (!row) return;
   await db
     .update(deployment)

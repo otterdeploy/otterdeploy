@@ -28,9 +28,9 @@ export default defineConfig({
     // them one at a time keeps a failure's rows from interleaving with
     // another file's in the logs.
     fileParallelism: false,
-    // The drizzle query cache logs a warning per query when Redis is
-    // unreachable (deliberately so here, see the setup file). Keep that out of
-    // a green run; a failing test still prints its logs.
+    // Redis is deliberately unreachable here (see the setup file) and code
+    // that publishes to it logs that. Keep it out of a green run; a failing
+    // test still prints its logs.
     silent: "passed-only",
     testTimeout: 30_000,
     hookTimeout: 120_000,

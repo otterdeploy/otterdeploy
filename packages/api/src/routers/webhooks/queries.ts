@@ -138,7 +138,7 @@ export async function toggleWebhookStatus(input: {
 }): Promise<WebhookRow | null> {
   const scope = and(eq(webhook.id, input.id), eq(webhook.organizationId, input.organizationId));
   const read = async () => {
-    const [row] = await db.select().from(webhook).where(scope).limit(1).$withCache(false);
+    const [row] = await db.select().from(webhook).where(scope).limit(1);
     return row ?? null;
   };
   return toggleWithRetry({

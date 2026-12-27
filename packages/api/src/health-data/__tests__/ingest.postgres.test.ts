@@ -37,8 +37,7 @@ async function seriesId(identity: SeriesIdentity): Promise<number> {
   const [row] = await db
     .select({ id: healthSeries.id })
     .from(healthSeries)
-    .where(eq(healthSeries.identityKey, identityKey(identity)))
-    .$withCache(false);
+    .where(eq(healthSeries.identityKey, identityKey(identity)));
   return row?.id ?? -1;
 }
 
@@ -68,8 +67,7 @@ describe("health ingest", () => {
     const pending = await db
       .select()
       .from(healthRebuildPending)
-      .where(eq(healthRebuildPending.seriesId, sid))
-      .$withCache(false);
+      .where(eq(healthRebuildPending.seriesId, sid));
     expect(pending).toHaveLength(1);
     // Starts five minutes before the earliest record, not at t - u (u = 0 here).
     expect(pending[0]?.lo).toBe(NOW - 15 * MINUTE);
@@ -122,21 +120,18 @@ describe("health ingest", () => {
     const audit = await db
       .select()
       .from(healthRejected)
-      .where(and(eq(healthRejected.seriesId, sid), eq(healthRejected.reason, 2)))
-      .$withCache(false);
+      .where(and(eq(healthRejected.seriesId, sid), eq(healthRejected.reason, 2)));
     expect(audit).toHaveLength(1);
     const [counter] = await db
       .select({ v: healthCounters.v })
       .from(healthCounters)
-      .where(eq(healthCounters.k, "contradictions"))
-      .$withCache(false);
+      .where(eq(healthCounters.k, "contradictions"));
     expect(counter?.v).toBeGreaterThanOrEqual(1);
     // The accepted record stands.
     const [kept] = await db
       .select({ state: healthLedger.state })
       .from(healthLedger)
-      .where(eq(healthLedger.seriesId, sid))
-      .$withCache(false);
+      .where(eq(healthLedger.seriesId, sid));
     expect(kept?.state).toBe(STATE.healthy);
   });
 
@@ -153,8 +148,7 @@ describe("health ingest", () => {
     const [row] = await db
       .select({ kind: healthLedger.kind })
       .from(healthLedger)
-      .where(eq(healthLedger.seriesId, sid))
-      .$withCache(false);
+      .where(eq(healthLedger.seriesId, sid));
     expect(row?.kind).toBe(KIND.diagnostic);
     expect(
       await countOf(
@@ -310,8 +304,7 @@ describe("health ingest", () => {
     const [pending] = await db
       .select()
       .from(healthRebuildPending)
-      .where(eq(healthRebuildPending.seriesId, sid))
-      .$withCache(false);
+      .where(eq(healthRebuildPending.seriesId, sid));
     expect(pending?.lo).toBeLessThanOrEqual(start);
     expect(pending?.hi).toBeGreaterThanOrEqual(end);
   });

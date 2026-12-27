@@ -82,8 +82,7 @@ describe("health retention", () => {
     const [anchor] = await db
       .select()
       .from(healthLedgerAnchor)
-      .where(eq(healthLedgerAnchor.seriesId, await seriesId(s)))
-      .$withCache(false);
+      .where(eq(healthLedgerAnchor.seriesId, await seriesId(s)));
     expect(anchor?.t).toBe(old);
     // Older arrivals are now rejected as too old, not failed.
     const late = (
@@ -141,8 +140,7 @@ describe("health retention", () => {
           eq(healthProbeR10m.seriesId, await seriesId(s)),
           eq(healthProbeR10m.bucket, boundary - 10 * MINUTE),
         ),
-      )
-      .$withCache(false);
+      );
     expect(lost?.complete).toBe(false);
     // A correction right after the new horizon still sees P through its anchor.
     (await ing.ingest(batch([probe(s, boundary + 5 * MINUTE, STATE.healthy)]), NOW)).unwrap();
@@ -152,8 +150,7 @@ describe("health retention", () => {
       .from(healthProbeR10m)
       .where(
         and(eq(healthProbeR10m.seriesId, await seriesId(s)), eq(healthProbeR10m.bucket, boundary)),
-      )
-      .$withCache(false);
+      );
     expect(bucket?.dur[STATE.healthy]).toBe(5 * MINUTE);
     // The next tick moves exactly one more data-bearing day.
     const second = (await runRetention({ now: NOW, disk: tight })).unwrap();
@@ -163,8 +160,7 @@ describe("health retention", () => {
     const [h] = await db
       .select({ v: healthMeta.v })
       .from(healthMeta)
-      .where(eq(healthMeta.k, "horizon_ms"))
-      .$withCache(false);
+      .where(eq(healthMeta.k, "horizon_ms"));
     expect(h?.v).toBeLessThanOrEqual(NOW - DAY);
   });
 
@@ -178,8 +174,7 @@ describe("health retention", () => {
     const left = await db
       .select({ id: healthBatch.batchId })
       .from(healthBatch)
-      .where(eq(healthBatch.sourceNodeId, node))
-      .$withCache(false);
+      .where(eq(healthBatch.sourceNodeId, node));
     expect(left.map((r) => r.id)).toEqual(["recent"]);
   });
 
@@ -209,8 +204,7 @@ describe("health retention", () => {
     const [anchor] = await db
       .select({ t: healthLedgerAnchor.t })
       .from(healthLedgerAnchor)
-      .where(eq(healthLedgerAnchor.seriesId, sid))
-      .$withCache(false);
+      .where(eq(healthLedgerAnchor.seriesId, sid));
     expect(anchor?.t).toBe(expiring + HOUR);
   });
 

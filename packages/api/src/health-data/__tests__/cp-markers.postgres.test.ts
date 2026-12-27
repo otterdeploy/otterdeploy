@@ -25,14 +25,12 @@ async function kindsOf(identity: SeriesIdentity): Promise<number[]> {
   const [series] = await db
     .select({ id: healthSeries.id })
     .from(healthSeries)
-    .where(eq(healthSeries.identityKey, identityKey(identity)))
-    .$withCache(false);
+    .where(eq(healthSeries.identityKey, identityKey(identity)));
   const rows = await db
     .select({ kind: healthLedger.kind })
     .from(healthLedger)
     .where(eq(healthLedger.seriesId, series?.id ?? -1))
-    .orderBy(healthLedger.t)
-    .$withCache(false);
+    .orderBy(healthLedger.t);
   return rows.map((r) => r.kind);
 }
 

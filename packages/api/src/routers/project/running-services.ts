@@ -15,7 +15,7 @@ import { listServiceResourceRefsByOrg } from "./queries";
 
 /**
  * The docker round-trip below is the long pole of project.list (~60-80ms of a
- * ~90ms handler; everything else rides the Redis query cache). Running counts
+ * ~90ms handler; the rest is a few local Postgres reads). Running counts
  * are display data the UI already treats as eventually-consistent. It
  * refreshes them via polling and org-stream resyncs, so a 3s memo keeps the
  * projects page comfortably under 100ms server-side without changing what any

@@ -35,7 +35,7 @@
   "devDependencies": {
     "@otterdeploy/config": "workspace:*",
     "@types/ssh2-sftp-client": "^9.0.6",
-    "drizzle-kit": "^1.0.0-rc.3",
+    "drizzle-kit": "1.0.0-rc.6",
     "typescript": "catalog:"
   },
   "optionalDependencies": {

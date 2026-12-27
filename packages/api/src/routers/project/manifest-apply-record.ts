@@ -43,8 +43,7 @@ export async function persistApplied(input: {
     .select({ lastApplied: project.lastAppliedManifest })
     .from(project)
     .where(and(eq(project.id, projectId), eq(project.organizationId, organizationId)))
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   // `lastApplied` is a jsonb column written exclusively by this pipeline from
   // schema-validated manifests, so re-parse it at the read boundary instead of
   // asserting. A row that no longer parses is treated as a first apply.

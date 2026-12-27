@@ -68,8 +68,7 @@ async function sharedVarDependents(
         isNull(serviceEnvVar.previewId),
         eq(serviceEnvVar.sealed, false),
       ),
-    )
-    .$withCache(false);
+    );
   const dependents = new Set<ResourceId>();
   for (const row of await decryptUnsealedEnvRows(rows)) {
     const serviceEnvironment = row.resourceEnvironmentId ?? row.mainEnvironmentId;

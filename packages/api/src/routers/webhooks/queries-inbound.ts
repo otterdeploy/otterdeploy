@@ -154,7 +154,7 @@ export async function toggleInboundEndpointStatus(input: {
     eq(inboundEndpoint.organizationId, input.organizationId),
   );
   const read = async () => {
-    const [row] = await db.select().from(inboundEndpoint).where(scope).limit(1).$withCache(false);
+    const [row] = await db.select().from(inboundEndpoint).where(scope).limit(1);
     return row ?? null;
   };
   return toggleWithRetry({

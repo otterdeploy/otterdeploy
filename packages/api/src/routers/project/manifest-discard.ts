@@ -38,8 +38,7 @@ async function legacySnapshot(scope: ProjectScope): Promise<Manifest | null> {
     .select({ lastApplied: project.lastAppliedManifest })
     .from(project)
     .where(and(eq(project.id, scope.projectId), eq(project.organizationId, scope.organizationId)))
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   const parsed = manifestSchema.safeParse(row?.lastApplied);
   return parsed.success ? parsed.data : null;
 }

@@ -34,6 +34,10 @@ export interface ProjectScope {
   organizationId: OrgId;
 }
 
+/** The project row, only when it belongs to the caller's organization. */
+const inScope = (scope: ProjectScope) =>
+  and(eq(project.id, scope.projectId), eq(project.organizationId, scope.organizationId));
+
 /** Load the manifest column + version, or null when never saved. */
 export async function loadManifest(
   scope: ProjectScope,
@@ -44,13 +48,8 @@ export async function loadManifest(
       version: project.manifestVersion,
     })
     .from(project)
-    .where(and(eq(project.id, scope.projectId), eq(project.organizationId, scope.organizationId)))
-    .limit(1)
-    // Never from the query cache. This is the optimistic-locked document every
-    // save, diff and apply starts from; a cached copy taken before the last
-    // save made apply see the EMPTY manifest and answer success having applied
-    // nothing, for up to the cache TTL.
-    .$withCache(false);
+    .where(inScope(scope))
+    .limit(1);
 
   if (!row) return Result.err(new ProjectNotFoundError({ projectId: scope.projectId }));
   const stored = storedManifest(row.manifest);
@@ -164,10 +163,8 @@ export async function saveManifest(
   const [current] = await db
     .select({ version: project.manifestVersion, slug: project.slug })
     .from(project)
-    .where(and(eq(project.id, scope.projectId), eq(project.organizationId, scope.organizationId)))
-    .limit(1)
-    // The version a retry must send: a cached one would conflict again.
-    .$withCache(false);
+    .where(inScope(scope))
+    .limit(1);
   if (!current) {
     return Result.err(new ProjectNotFoundError({ projectId: scope.projectId }));
   }
@@ -229,7 +226,7 @@ async function removeFromManifest(
   const [row] = await db
     .select({ manifest: project.manifest, lastApplied: project.lastAppliedManifest })
     .from(project)
-    .where(and(eq(project.id, scope.projectId), eq(project.organizationId, scope.organizationId)))
+    .where(inScope(scope))
     .limit(1);
   if (!row) return;
 
@@ -254,7 +251,7 @@ async function removeFromManifest(
       lastAppliedManifest: nextApplied,
       manifestVersion: sql`${project.manifestVersion} + 1`,
     })
-    .where(and(eq(project.id, scope.projectId), eq(project.organizationId, scope.organizationId)));
+    .where(inScope(scope));
 }
 
 /** Drop a compose stack from the manifest on delete (compose.delete). */

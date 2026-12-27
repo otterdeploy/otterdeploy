@@ -56,7 +56,7 @@ type ClaimedRow = Pick<DeploymentRow, "id">;
  * on a phone, a retry after a slow answer) ran two health-gated cutovers of
  * the same container, and one died on "removal of container … is already in
  * progress". The resource row is locked first so the second request reads the
- * first one's row. Never from the query cache: a cached read takes no lock.
+ * first one's row.
  */
 async function claimRollbackRow(
   resourceId: ResourceId,
@@ -67,8 +67,7 @@ async function claimRollbackRow(
       .select({ id: resource.id })
       .from(resource)
       .where(eq(resource.id, resourceId))
-      .for("no key update")
-      .$withCache(false);
+      .for("no key update");
     const [inflight] = await tx
       .select({ id: deployment.id })
       .from(deployment)
@@ -81,8 +80,7 @@ async function claimRollbackRow(
         ),
       )
       .orderBy(desc(deployment.createdAt))
-      .limit(1)
-      .$withCache(false);
+      .limit(1);
     if (inflight) return { ok: false, inflight: inflight.id };
     const [row] = await tx.insert(deployment).values(values).returning({ id: deployment.id });
     return row ? { ok: true, row } : { ok: false, inflight: null };

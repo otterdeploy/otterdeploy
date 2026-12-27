@@ -69,8 +69,7 @@ export async function visitorTrail(input: {
       ),
     )
     .orderBy(asc(analyticsSession.startedAt))
-    .limit(SESSION_LIMIT)
-    .$withCache(false);
+    .limit(SESSION_LIMIT);
 
   if (sessions.length === 0) return { sessions: [] };
 
@@ -94,8 +93,7 @@ export async function visitorTrail(input: {
       ),
     )
     .orderBy(asc(analyticsEvent.ts))
-    .limit(EVENT_LIMIT)
-    .$withCache(false);
+    .limit(EVENT_LIMIT);
 
   const bySession = new Map<AnalyticsSessionId, VisitorTrailEvent[]>();
   for (const e of events) {

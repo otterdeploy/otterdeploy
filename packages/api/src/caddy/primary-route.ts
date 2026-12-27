@@ -25,15 +25,13 @@ import {
   writeProxyRoute,
 } from "./queries";
 
-/** Queue behind any other writer of this resource's primary flag. Never from
- *  the query cache: a cached read takes no lock. */
+/** Queue behind any other writer of this resource's primary flag. */
 async function lockResourceRoutes(tx: RouteTx, resourceId: ResourceId): Promise<void> {
   await tx
     .select({ id: resource.id })
     .from(resource)
     .where(eq(resource.id, resourceId))
-    .for("no key update")
-    .$withCache(false);
+    .for("no key update");
 }
 
 /** The resource's base routes that carry the primary flag. */
@@ -58,8 +56,7 @@ export async function insertResourceRoute(
       .select({ id: proxyRoute.id })
       .from(proxyRoute)
       .where(primaryRouteFilter(input.resourceId))
-      .limit(1)
-      .$withCache(false);
+      .limit(1);
     // Protection is per service: a host added to a protected
     // service is born behind the same wall and opens with the same PIN, so
     // its own row says what the edge already enforces for it.
@@ -67,8 +64,7 @@ export async function insertResourceRoute(
       .select({ accessPinHash: proxyRoute.accessPinHash })
       .from(proxyRoute)
       .where(and(eq(proxyRoute.resourceId, input.resourceId), eq(proxyRoute.protected, true)))
-      .limit(1)
-      .$withCache(false);
+      .limit(1);
     return writeProxyRoute(tx, {
       ...input,
       isPrimary: primary === undefined,
@@ -98,8 +94,7 @@ export async function promotePrimaryRoute(
           isNull(proxyRoute.previewId),
         ),
       )
-      .limit(1)
-      .$withCache(false);
+      .limit(1);
     // A route that is not this resource's must not leave it with no primary.
     if (!target) return null;
     const cleared = await tx
