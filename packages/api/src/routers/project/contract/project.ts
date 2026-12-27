@@ -5,7 +5,7 @@ import { project } from "@otterdeploy/db/schema";
  */
 import { ID_PREFIX, zId, zSlug } from "@otterdeploy/shared/id";
 import { reservedSlugConflict } from "@otterdeploy/shared/reserved-slugs";
-import { createSelectSchema } from "drizzle-zod";
+import { createSelectSchema } from "drizzle-orm/zod";
 import * as z from "zod";
 
 import { projectRefs } from "../../../authz/project-refs";
@@ -13,8 +13,8 @@ import { basePath, projectNotFoundErrors, tag } from "./shared";
 import { environmentIdField, projectIdField } from "./shared";
 
 // Every branded id column on the `project` row is re-emitted here as a
-// typed `<X>IdField` rather than the `z.string()` drizzle-zod would
-// otherwise produce. drizzle-zod 1.0-beta14 drops `$type` brands when
+// typed `<X>IdField` rather than the `z.string()` drizzle-orm/zod would
+// otherwise produce. It drops `$type` brands when
 // it generates schemas for `text` columns (only `json/jsonb` reads
 // `_.data`), so without these overrides the wire shape loses the brand
 // and the React hover ends up showing a plain `string` for ids that
@@ -43,7 +43,7 @@ export const projectSchema = createSelectSchema(project)
     // Dedicated build server for this project's services (nullable = build
     // wherever they run). Branded so the id keeps its nominal type end-to-end.
     buildServerId: zId(ID_PREFIX.server).nullable(),
-    // drizzle-zod infers jsonb loosely; pin the wire shape explicitly so the
+    // drizzle-orm/zod infers jsonb loosely; pin the wire shape explicitly so the
     // graph reads a typed `Record<nodeId, {x,y}>`.
     graphLayout: graphLayoutSchema,
   });

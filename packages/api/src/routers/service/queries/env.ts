@@ -28,11 +28,7 @@ export async function listServiceEnvVars(
     .from(serviceEnvVar)
     .where(
       and(eq(serviceEnvVar.serviceResourceId, serviceResourceId), isNull(serviceEnvVar.previewId)),
-    )
-    // Bypass the global query cache: an edit that just landed must be visible
-    // on the very next read (the resource list polls every 5s), not up to 60s
-    // later when the cache TTL expires or a flaky invalidation propagates.
-    .$withCache(false);
+    );
   // Values are encrypted at rest (od-3pp7); consumers see plaintext, sealed
   // rows keep their ciphertext (write-only, only the resolver decrypts them).
   return decryptUnsealedEnvRows(rows);
@@ -55,11 +51,7 @@ export async function listServiceEnvVarsForResources(
         inArray(serviceEnvVar.serviceResourceId, [...serviceResourceIds]),
         isNull(serviceEnvVar.previewId),
       ),
-    )
-    // Fresh read. This feeds the resource list's `extraEnv`, which the panel's
-    // Variables tab renders; a stale cache hit hides a just-saved var until the
-    // 60s TTL lapses (the "I saved it but it's not in the UI" bug).
-    .$withCache(false);
+    );
   for (const row of await decryptUnsealedEnvRows(rows)) {
     const list = result.get(row.serviceResourceId);
     if (list) list.push(row);

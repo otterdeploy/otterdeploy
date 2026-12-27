@@ -146,7 +146,6 @@ export class Ingestor {
             .select({ id: healthSeries.id })
             .from(healthSeries)
             .where(and(...where))
-            .$withCache(false)
         ).map((r) => r.id),
     });
   }
@@ -169,7 +168,6 @@ function batchSeen(batch: IngestBatch): Promise<Result<boolean, HealthDbError>> 
               eq(healthBatch.batchId, batchId),
             ),
           )
-          .$withCache(false)
       ).length > 0,
   });
 }

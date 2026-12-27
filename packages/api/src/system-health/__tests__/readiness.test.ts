@@ -1,25 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-// The query chain models the real failure (a paused Postgres): the Redis
-// query cache is warm, Postgres is hung. A read
-// that goes through the cache answers at once; one that bypasses it
-// (`$withCache(false)`) waits on Postgres, which never answers.
+// The query chain models the real failure: a paused Postgres never answers.
 const postgres = { hung: false, queries: 0 };
 function limitResult() {
-  const cached = Promise.resolve([{ id: "res_cached" }]);
-  return {
-    // oxlint-disable-next-line unicorn/no-thenable -- models a Drizzle query builder, which IS a thenable: awaiting it runs the (cached) query.
-    then: cached.then.bind(cached),
-    $withCache: vi.fn((config: unknown) => {
-      if (config !== false) return cached;
-      postgres.queries++;
-      return postgres.hung
-        ? new Promise(() => {
-            // Postgres paused: never answers.
-          })
-        : Promise.resolve([{ id: "res_live" }]);
-    }),
-  };
+  postgres.queries++;
+  return postgres.hung
+    ? new Promise(() => {
+        // Postgres paused: never answers.
+      })
+    : Promise.resolve([{ id: "res_live" }]);
 }
 vi.mock("@otterdeploy/db", () => ({
   db: {
@@ -49,13 +38,13 @@ afterEach(() => {
 describe("/health readiness", () => {
   // First: checkReadiness shares one module-level probe, and the hung query
   // of the next test stays in flight (by design) for the rest of the file.
-  test("a healthy Postgres reads as ready, from the database not the cache", async () => {
+  test("a healthy Postgres reads as ready", async () => {
     const result = await checkReadiness();
     expect(result).toMatchObject({ ok: true });
     expect(postgres.queries).toBe(1);
   });
 
-  test("a hung Postgres reads as not ready even while the query cache is warm", async () => {
+  test("a hung Postgres reads as not ready", async () => {
     postgres.hung = true;
     const pending = checkReadiness();
     await vi.advanceTimersByTimeAsync(READINESS_TIMEOUT_MS);

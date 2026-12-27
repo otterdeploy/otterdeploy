@@ -31,8 +31,7 @@ export async function readProgress(organizationId: OrganizationId): Promise<Onbo
     .from(onboarding)
     .leftJoin(project, eq(project.id, onboarding.projectId))
     .where(eq(onboarding.organizationId, organizationId))
-    .limit(1)
-    .$withCache(false);
+    .limit(1);
   if (!row) return { page: null, state: {}, launchedAt: null, projectId: null, projectSlug: null };
   return {
     page: isPage(row.page) ? row.page : null,

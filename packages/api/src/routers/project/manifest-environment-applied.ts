@@ -32,9 +32,7 @@ export async function loadEnvironmentApplied(
     })
     .from(environment)
     .where(eq(environment.id, environmentId))
-    .limit(1)
-    // The diff's notion of "already applied": never from the query cache.
-    .$withCache(false);
+    .limit(1);
   return { document: parsed(row?.document), resolved: parsed(row?.resolved) };
 }
 
@@ -47,8 +45,7 @@ export async function loadAppliedElsewhere(
   const rows = await db
     .select({ resolved: environment.appliedManifestResolved })
     .from(environment)
-    .where(and(eq(environment.projectId, projectId), ne(environment.id, environmentId)))
-    .$withCache(false);
+    .where(and(eq(environment.projectId, projectId), ne(environment.id, environmentId)));
   return rows.flatMap((row) => parsed(row.resolved) ?? []);
 }
 

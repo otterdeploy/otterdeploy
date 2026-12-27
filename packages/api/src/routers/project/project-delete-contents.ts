@@ -25,8 +25,7 @@ async function remainingResources(projectId: ProjectScope["projectId"]) {
     })
     .from(resource)
     .leftJoin(databaseResource, eq(databaseResource.resourceId, resource.id))
-    .where(eq(resource.projectId, projectId))
-    .$withCache(false);
+    .where(eq(resource.projectId, projectId));
   const rank = (row: (typeof rows)[number]) =>
     row.type === "compose" ? 0 : row.previewId ? 1 : row.hostResourceId ? 2 : 3;
   return rows.sort((a, b) => rank(a) - rank(b));

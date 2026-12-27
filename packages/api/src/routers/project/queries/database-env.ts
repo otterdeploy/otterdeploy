@@ -44,8 +44,7 @@ export async function setDatabaseResourceExtraEnvAt(
       .select({ extraEnv: databaseResource.extraEnv, secretKeys: databaseResource.secretKeys })
       .from(databaseResource)
       .where(eq(databaseResource.resourceId, resourceId))
-      .for("update")
-      .$withCache(false);
+      .for("update");
     const currentVersion = databaseEnvVersion(current?.extraEnv ?? {}, current?.secretKeys ?? []);
     if (currentVersion !== expectedVersion) {
       return Result.err(new EnvVersionConflictError({ expectedVersion, currentVersion }));

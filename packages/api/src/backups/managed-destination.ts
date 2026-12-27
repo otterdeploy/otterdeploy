@@ -133,8 +133,6 @@ export async function canDisableManagedDestination(
         or(eq(backupDestination.status, "active"), eq(backupDestination.status, "degraded")),
       ),
     )
-    .limit(1)
-    // A guard read: never answered from the query cache.
-    .$withCache(false);
+    .limit(1);
   return Boolean(peer);
 }

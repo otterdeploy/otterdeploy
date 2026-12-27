@@ -13,13 +13,6 @@
  * reads kept working), so a probe on a "safer" table would have stayed green
  * through that outage.
  *
- * It BYPASSES the Redis query cache. Every select goes through that cache with
- * a 60 s TTL, so a cached probe answered 200 off Redis for the whole of a 50 s
- * Postgres outage (Postgres paused). The cache has its own per-operation
- * deadline (packages/db/src/cache.ts), so it can no longer wedge a query the
- * way it did then; what readiness must not do is let a warm cache stand in for
- * the database.
- *
  * One probe query is in flight at a time: concurrent `/health` calls (the
  * compose healthcheck, an uptime monitor, a load balancer) share it, each with
  * its own deadline. A hung Postgres therefore holds one pooled connection for
@@ -93,7 +86,7 @@ export function createDatabaseProbe(
 const probeDatabase = createDatabaseProbe({
   // Async wrapper because a Drizzle builder is a thenable, not a Promise, and
   // it only dispatches when awaited.
-  query: async () => db.select({ id: resource.id }).from(resource).limit(1).$withCache(false),
+  query: async () => db.select({ id: resource.id }).from(resource).limit(1),
   timeoutMs: READINESS_TIMEOUT_MS,
   staleMs: READINESS_QUERY_STALE_MS,
   now: () => performance.now(),

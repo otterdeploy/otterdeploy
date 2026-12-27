@@ -48,9 +48,8 @@ export default async function setup(): Promise<() => Promise<void>> {
 
   /* oxlint-disable node/no-process-env -- test env boundary: points the workers' db singleton at the throwaway database before they start */
   process.env.DATABASE_URL = databaseUrl.toString();
-  // Deliberately unreachable: the drizzle query cache degrades to a miss and
-  // never throws (packages/db/src/cache.ts), so reads are always fresh and a
-  // developer's running Redis is never written to.
+  // Deliberately unreachable, so a developer's running Redis is never written
+  // to.
   process.env.REDIS_URL = "redis://127.0.0.1:65535/0";
   /* oxlint-enable node/no-process-env */
 

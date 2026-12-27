@@ -24,6 +24,8 @@ import { db } from "@otterdeploy/db";
 import { deployment, deploymentLog, resource, project } from "@otterdeploy/db/schema";
 import { and, asc, eq, gt } from "drizzle-orm";
 
+import { currentDeploymentStatus } from "./current-status";
+
 type OrgId = OrganizationId;
 type LogPhase = "build" | "deploy";
 
@@ -101,29 +103,13 @@ export async function fetchLogsAfter(
         gt(deploymentLog.seq, afterSeq),
       ),
     )
-    .orderBy(asc(deploymentLog.seq))
-    // Bypass the global query cache: a live tail must read fresh rows every
-    // poll, not a 60s-TTL snapshot that would hide new lines.
-    .$withCache(false);
+    .orderBy(asc(deploymentLog.seq));
   return rows.map((r) => ({ seq: r.seq, stream: r.stream, line: r.line, ts: r.ts.toISOString() }));
-}
-
-/** Current lifecycle status, or null if the row vanished (deleted mid-stream). */
-async function currentStatus(deploymentId: DeploymentId): Promise<string | null> {
-  const [row] = await db
-    .select({ status: deployment.status })
-    .from(deployment)
-    .where(eq(deployment.id, deploymentId))
-    .limit(1)
-    // Fresh read. A cached status would keep the tail polling after the build
-    // already reached a terminal state (or end it early on a stale terminal).
-    .$withCache(false);
-  return row?.status ?? null;
 }
 
 /** A disconnected client can't stop the poll loop through `generator.return()`
  *  until the next yield, and a quiet tail may never yield. Without this check
- *  a deployment stuck in a non-terminal status keeps the poll (two uncached
+ *  a deployment stuck in a non-terminal status keeps the poll (two
  *  queries a second) alive forever per abandoned tab (od-664). */
 function clientGone(signal?: AbortSignal): boolean {
   return signal?.aborted === true;
@@ -160,7 +146,7 @@ export async function* streamDeploymentLogs(
       if (line.seq != null) lastSeq = line.seq;
       yield line;
     }
-    const status = await currentStatus(input.deploymentId);
+    const status = await currentDeploymentStatus(input.deploymentId);
     if (status == null || TERMINAL_STATUSES.has(status)) {
       for (const line of await fetchLogsAfter(input.deploymentId, lastSeq, "build")) {
         if (line.seq != null) lastSeq = line.seq;

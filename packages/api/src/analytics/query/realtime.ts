@@ -118,8 +118,7 @@ export async function realtimeQuery(input: {
         )}`,
       )
       .orderBy(desc(analyticsSession.lastAt))
-      .limit(LIST_LIMIT)
-      .$withCache(false),
+      .limit(LIST_LIMIT),
   ]);
 
   const recent = recentRows.map((s): RealtimeRecentSession => ({

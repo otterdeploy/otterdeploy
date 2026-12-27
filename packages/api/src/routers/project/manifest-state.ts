@@ -169,9 +169,7 @@ import { decryptEnvValue } from "../../lib/env-crypto";
 import { inEnvironmentScope } from "./queries/resource";
 
 /**
- * What is deployed, read FRESH (never from the query cache): the reconciler
- * plans against it, and a stale copy plans work that is already done or misses
- * work that is not.
+ * What is deployed right now: the reconciler plans against it.
  */
 export async function loadCurrentState(
   projectId: ProjectId,
@@ -201,33 +199,26 @@ export async function loadCurrentState(
           isNull(resource.previewId),
           inScope,
         ),
-      )
-      .$withCache(false),
+      ),
     db
       .select({ resource, database: databaseResource })
       .from(resource)
       .innerJoin(databaseResource, eq(databaseResource.resourceId, resource.id))
       // Base rows only: a PR preview's branch DB reuses the base name and
       // would silently overwrite the base entry in the by-name map below.
-      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope))
-      .$withCache(false),
+      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope)),
     db
       .select({ name: resource.name })
       .from(resource)
       .innerJoin(composeResource, eq(composeResource.resourceId, resource.id))
-      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope))
-      .$withCache(false),
+      .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope)),
   ]);
 
   const services: Record<string, CurrentService> = {};
   if (serviceRows.length > 0) {
     const serviceIds = serviceRows.map((r) => r.service.resourceId);
     const [ports, envs, routes] = await Promise.all([
-      db
-        .select()
-        .from(servicePort)
-        .where(inArray(servicePort.serviceResourceId, serviceIds))
-        .$withCache(false),
+      db.select().from(servicePort).where(inArray(servicePort.serviceResourceId, serviceIds)),
       db
         .select()
         .from(serviceEnvVar)
@@ -236,13 +227,11 @@ export async function loadCurrentState(
             inArray(serviceEnvVar.serviceResourceId, serviceIds),
             isNull(serviceEnvVar.previewId),
           ),
-        )
-        .$withCache(false),
+        ),
       db
         .select({ resourceId: proxyRoute.resourceId, domain: proxyRoute.domain })
         .from(proxyRoute)
-        .where(inArray(proxyRoute.resourceId, serviceIds))
-        .$withCache(false),
+        .where(inArray(proxyRoute.resourceId, serviceIds)),
     ]);
     const domainsBySvc = groupDomainsByService(routes);
 
