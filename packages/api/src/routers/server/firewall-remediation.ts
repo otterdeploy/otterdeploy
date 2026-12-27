@@ -112,7 +112,7 @@ export async function runFirewallOnlyJob(payload: ProvisionServerPayload): Promi
         organizationId,
         firewallStatus: outcome.status,
         firewallError: outcome.status === "applied" ? null : outcome.reason,
-        firewallBouncerActive: outcome.status === "applied" && outcome.probe.bouncerActive,
+        firewallBouncerActive: outcome.bouncerActive,
       });
       emit(
         outcome.status === "applied"

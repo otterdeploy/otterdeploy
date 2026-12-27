@@ -153,7 +153,15 @@ starting (`firewall.status`'s `configured || reachable` gate, unchanged).
   managed SSH key and re-runs just the two firewall steps, without touching
   Docker/swarm-join state. Requires a stored `sshKeyId` (a one-time
   bootstrap password is never persisted past the initial join, same
-  constraint `retryProvision` already enforces).
+  constraint `retryProvision` already enforces). This is also how a fix to
+  either step reaches servers added earlier: "Re-apply" on the server's
+  Settings tab. It replaces the rules in the `inet otterdeploy` input chain,
+  so an old SSH port closes and rules added to that chain by hand go (they
+  never survived a reboot); the peer set only grows. It keeps the bouncer
+  settings it finds (URL and key aside)
+  and leaves the `DOCKER-USER` guard off where an operator disabled
+  `otterdeploy-docker-guard.service`, the unit that restores it after a
+  reboot. Removing a server uninstalls nothing on it, that unit included.
 
 ### Known limitation: the primary's peer set isn't live-updated
 

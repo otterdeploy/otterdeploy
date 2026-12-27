@@ -208,8 +208,7 @@ export async function runProvisionJob(payload: ProvisionServerPayload): Promise<
         organizationId,
         firewallStatus: firewallOutcome.status,
         firewallError: firewallOutcome.status === "applied" ? null : firewallOutcome.reason,
-        firewallBouncerActive:
-          firewallOutcome.status === "applied" && firewallOutcome.probe.bouncerActive,
+        firewallBouncerActive: firewallOutcome.bouncerActive,
       }).catch(() => undefined);
     } finally {
       session.dispose();
