@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 
 import { GhosttyCore } from "@wterm/ghostty";
 // @ts-expect-error, CSS-only side-effect import; @wterm/react ships a
@@ -18,10 +18,6 @@ import { useShellConnection } from "../data/use-shell-connection";
 import { StepUpDialog } from "./step-up-dialog";
 
 export type { ConnState } from "../data/use-shell-connection";
-
-// Load the Ghostty WASM core once for the whole module. Expensive (network
-// + compile) and the same instance can drive any number of <Terminal>s.
-const core = await GhosttyCore.load();
 
 interface Props {
   source: SessionSource;
@@ -43,8 +39,40 @@ function targetLabel(source: SessionSource): string {
   }
 }
 
-export function TerminalSession({ source, active, onConnChange }: Props) {
+/**
+ * One shell in one terminal. Every session loads its OWN Ghostty core: a core
+ * holds a single terminal, and starting a second one on it tears down the
+ * first, so sessions sharing a core draw over each other. The WASM file is
+ * fetched and compiled once by the package; each load is a cheap new instance.
+ */
+export function TerminalSession(props: Props) {
+  const [core] = useState(() => GhosttyCore.load());
+  return (
+    <Suspense fallback={<Connecting />}>
+      <ShellTerminal {...props} corePromise={core} />
+    </Suspense>
+  );
+}
+
+function Connecting() {
   const { t } = useTranslation();
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[oklch(0.12_0_0)]">
+      <Spinner className="size-4 text-muted-foreground" />
+      <span className="font-mono text-[11px] text-muted-foreground">
+        {t("terminal.connecting")}
+      </span>
+    </div>
+  );
+}
+
+function ShellTerminal({
+  source,
+  active,
+  onConnChange,
+  corePromise,
+}: Props & { corePromise: Promise<GhosttyCore> }) {
+  const core = use(corePromise);
   const { ref, write } = useTerminal();
   const { wsRef, hasOutput, stepUpPromptOpen, resolveStepUp, cancelStepUp } = useShellConnection(
     source,
@@ -146,14 +174,7 @@ export function TerminalSession({ source, active, onConnChange }: Props) {
           ws.send(JSON.stringify(msg));
         }}
       />
-      {showConnecting ? (
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[oklch(0.12_0_0)]">
-          <Spinner className="size-4 text-muted-foreground" />
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {t("terminal.connecting")}
-          </span>
-        </div>
-      ) : null}
+      {showConnecting ? <Connecting /> : null}
       <StepUpDialog
         open={stepUpPromptOpen}
         targetLabel={targetLabel(source)}

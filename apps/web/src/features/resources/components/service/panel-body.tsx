@@ -7,8 +7,6 @@
 import type { BuildConfig } from "@otterdeploy/shared/build-config";
 import type { ProjectId, ProjectSlug, ResourceId } from "@otterdeploy/shared/id";
 
-import { Activity } from "react";
-
 import type { FrameworkKind } from "@/features/projects/components/framework-logo";
 import type { PanelFocus } from "@/features/resources/components/_shared/panel-tab";
 import type { ResourceState } from "@/features/resources/lib/resource-state";
@@ -19,6 +17,7 @@ import { PANE_MEASURE_CLASS } from "@/features/resources/components/_shared/pane
 import { ResourceLogsTab } from "@/features/resources/components/_shared/resource-logs-tab";
 import { ResourceTasksTab } from "@/features/resources/components/_shared/resource-tasks-tab";
 import { ResourceTerminal } from "@/features/resources/components/_shared/resource-terminal";
+import { KeepMounted } from "@/shared/components/keep-mounted";
 import { TabsContent } from "@/shared/components/ui/tabs";
 import { cn } from "@/shared/lib/utils";
 
@@ -157,7 +156,7 @@ export function ServicePanelBody({
       {/* Logs + Terminal fill this region absolutely. Both stay mounted
           across tab switches: Logs via CSS `hidden` (display:none keeps its
           effects running, so its SSE stream + buffered lines survive and it
-          never re-flashes "connecting"); Terminal via Activity (its PTY +
+          never re-flashes "connecting"); Terminal via KeepMounted (its PTY +
           scrollback survive). Logs mounts on first visit (`logsVisited`) so
           a panel opened only for Overview never spins up a stream. Neither
           mounts for a staged create. */}
@@ -177,15 +176,13 @@ export function ServicePanelBody({
         </div>
       )}
       {!pending && (
-        <Activity mode={tab === "terminal" ? "visible" : "hidden"}>
-          <div className="absolute inset-0 flex flex-col p-px">
-            <ResourceTerminal
-              match={{ kind: "service", resourceId: resource.resourceId }}
-              fallbackLabel={resource.name}
-              projectSlug={projectSlug}
-            />
-          </div>
-        </Activity>
+        <KeepMounted shown={tab === "terminal"} className="absolute inset-0 flex flex-col p-px">
+          <ResourceTerminal
+            match={{ kind: "service", resourceId: resource.resourceId }}
+            fallbackLabel={resource.name}
+            projectSlug={projectSlug}
+          />
+        </KeepMounted>
       )}
     </div>
   );
