@@ -88,7 +88,7 @@ function buildsFromSource(svc: ParsedComposeService, base: string, sink: LogSink
 
 /** The registry each service's image goes to from a remote BuildKit, by
  *  service name, or the first reason one has none. */
-export async function composePushTargets(
+async function composePushTargets(
   services: readonly Pick<ParsedComposeService, "name" | "image">[],
   organizationId: string,
 ): Promise<Result<Map<string, ComposePushTarget>, RemoteBuildError>> {

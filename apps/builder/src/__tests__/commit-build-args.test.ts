@@ -165,6 +165,7 @@ describe("the docker build a compose service runs", () => {
       projectId: "prj",
       imageRepository: "local/stack",
       registry: null,
+      pushTarget: null,
       workDir,
       gitSha: SHA,
       commitSha: opts.commitSha,
