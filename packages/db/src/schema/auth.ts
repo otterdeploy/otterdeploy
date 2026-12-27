@@ -67,6 +67,9 @@ export const session = pgTable(
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
     activeOrganizationId: text("active_organization_id"),
+    // Required by better-auth's teams (>=1.7 checks its columns at boot).
+    // Never set: the endpoint that would is closed (TEAM_WRITE_PATHS).
+    activeTeamId: text("active_team_id"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

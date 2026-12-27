@@ -22,7 +22,7 @@ import type { BetterAuthOptions, Session, User } from "better-auth/types";
 import { db } from "@otterdeploy/db";
 import { auditLog } from "@otterdeploy/db/schema";
 import { user as userTbl } from "@otterdeploy/db/schema/auth";
-import { createAuthMiddleware, getIp } from "better-auth/api";
+import { createAuthMiddleware, getIP } from "better-auth/api";
 import { eq, sql } from "drizzle-orm";
 import { log } from "evlog";
 
@@ -246,5 +246,5 @@ function readHeader(ctx: AuthHookContext, name: string): string | null {
 function resolveIp(ctx: AuthHookContext): string | null {
   const source = ctx.request ?? ctx.headers;
   if (!source) return null;
-  return getIp(source, ctx.context.options);
+  return getIP(source, ctx.context.options);
 }

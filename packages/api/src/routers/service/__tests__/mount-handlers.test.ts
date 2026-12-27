@@ -50,6 +50,7 @@ const projectRow: ProjectRow = {
   lastAppliedAt: null,
   manifest: null,
   manifestVersion: 0,
+  memberCount: 0,
   lastAppliedManifest: null,
   lastManifestAppliedAt: null,
   customDomain: null,

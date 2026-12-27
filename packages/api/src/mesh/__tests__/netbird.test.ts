@@ -43,7 +43,7 @@ function headerBag(init: RequestInit): Record<string, string> {
   }
   const bag: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers)) {
-    bag[key] = typeof value === "string" ? value : value.join(", ");
+    bag[key] = [value].flat().join(", ");
   }
   return bag;
 }

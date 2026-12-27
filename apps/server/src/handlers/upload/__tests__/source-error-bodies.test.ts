@@ -75,7 +75,7 @@ afterAll(() => {
 const app = new Hono().post("/api/services/:resourceId/source", uploadSourceHandler);
 const errorBody = z.object({ error: z.string() });
 
-async function upload(body: Uint8Array | ReadableStream<Uint8Array> | null) {
+async function upload(body: BodyInit | null) {
   const response = await app.request(`/api/services/${RESOURCE_ID}/source`, {
     method: "POST",
     headers: { "x-api-key": "otter_testkey", "content-type": "application/gzip" },
