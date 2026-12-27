@@ -14,6 +14,7 @@ import type { SwarmNode, SwarmNodesView } from "@/features/servers/data/swarm";
 
 import { serverCollection } from "@/features/servers/data/server";
 import { isControlPlaneRow } from "@/features/servers/detail/server-state";
+import { timeAgoOrNull } from "@/features/ssh-keys/data/ssh-keys";
 import { SettingsRow, SettingsSection } from "@/shared/components/settings-section";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -37,7 +38,9 @@ function FirewallControl({ server }: { server: Server }) {
     ...orpc.server.reapplyFirewall.mutationOptions(),
     onSuccess: (updated) => {
       serverCollection.utils.writeUpdate(updated);
-      toast.success(`Firewall re-applied on ${server.name}`);
+      toast.success(`Re-applying the firewall on ${server.name}…`, {
+        description: "The status here updates when it finishes.",
+      });
     },
     onError: (err) => toast.error(err.message || "Couldn't re-apply the firewall"),
   });
@@ -54,10 +57,23 @@ function FirewallControl({ server }: { server: Server }) {
         disabled={reapply.isPending}
         onClick={() => reapply.mutate({ id: server.id })}
       >
-        {reapply.isPending ? "Applying…" : "Re-apply"}
+        {reapply.isPending ? "Starting…" : "Re-apply"}
       </Button>
     </div>
   );
+}
+
+/** What the last run left behind. The bouncer is separate from the managed
+ *  rules, so it is named even where those were not applied. */
+function firewallSummary(server: Server): string {
+  const appliedAgo = timeAgoOrNull(server.firewallAppliedAt);
+  return [
+    server.firewallError && `${server.firewallError.replace(/\.$/, "")}.`,
+    server.firewallBouncerActive ? "CrowdSec bouncer active." : "Bouncer not active.",
+    appliedAgo && `Applied ${appliedAgo}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function ClusterRole({
@@ -154,7 +170,7 @@ export function ServerSettingsTab({
       >
         <SettingsRow
           title="Managed rules"
-          description={server.firewallError ?? (server.firewallBouncerActive ? "CrowdSec bouncer active." : "Bouncer not active.")}
+          description={firewallSummary(server)}
           control={<FirewallControl server={server} />}
         />
       </SettingsSection>

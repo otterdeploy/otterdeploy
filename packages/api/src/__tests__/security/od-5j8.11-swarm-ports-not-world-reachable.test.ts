@@ -38,6 +38,23 @@ describe("[od-5j8.11] renderNftablesRuleset: default-deny baseline", () => {
     expect(rules).toContain("type filter hook input priority filter; policy drop;");
   });
 
+  test("empties the chain first, so a re-run replaces the rules instead of stacking them", () => {
+    const reset = rules.slice(0, rules.indexOf("table inet otterdeploy {")).trim().split("\n");
+    expect(reset).toEqual([
+      "add table inet otterdeploy",
+      "add chain inet otterdeploy input { type filter hook input priority filter; policy drop; }",
+      "flush chain inet otterdeploy input",
+    ]);
+    // The primary's ruleset comes from the installer: same lines, same order.
+    const installer = readFileSync(
+      resolve(import.meta.dirname, "../../../../../scripts/install.sh"),
+      "utf8",
+    );
+    expect(installer).toContain(
+      [...reset, "table inet otterdeploy {"].map((l) => `    printf '${l}\\n'`).join("\n"),
+    );
+  });
+
   test("every swarm control-plane port is scoped to the peer set, never a bare accept", () => {
     for (const port of new Set(SWARM_TCP_PORTS)) {
       const line = rules

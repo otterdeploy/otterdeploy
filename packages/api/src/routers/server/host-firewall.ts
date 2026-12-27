@@ -84,6 +84,14 @@ export function filterIpv4Peers(candidates: readonly (string | null | undefined)
  * The declarative nftables ruleset (a `table inet otterdeploy { … }` block),
  * suitable for `nft -f`. Pure and exactly assertable: see
  * packages/api/src/__tests__/security/od-5j8.11-*.test.ts.
+ *
+ * Loading a table block ADDS its rules to a chain that already exists, so the
+ * chain is emptied first: otherwise every run stacks another copy, and a rule
+ * that is gone from the file (an old SSH port) stays open until a reboot. `add`
+ * makes the flush valid on a host that has no table yet, and `nft -f` commits
+ * the file as one transaction, so there is no moment without rules. The peer
+ * set is left alone: a peer admitted live may not be in this file.
+ * scripts/install.sh writes the same three lines.
  */
 export function renderNftablesRuleset(opts: HostFirewallOptions): string {
   const peers = dedupe(opts.peerIpsV4);
@@ -95,6 +103,9 @@ export function renderNftablesRuleset(opts: HostFirewallOptions): string {
       ? `\t\ttype ipv4_addr\n\t\telements = { ${peers.join(", ")} }`
       : "\t\ttype ipv4_addr";
   return [
+    `add table inet ${OTTERDEPLOY_NFT_TABLE}`,
+    `add chain inet ${OTTERDEPLOY_NFT_TABLE} input { type filter hook input priority filter; policy drop; }`,
+    `flush chain inet ${OTTERDEPLOY_NFT_TABLE} input`,
     `table inet ${OTTERDEPLOY_NFT_TABLE} {`,
     `\tset ${OTTERDEPLOY_PEER_SET} {`,
     peerSetBody,

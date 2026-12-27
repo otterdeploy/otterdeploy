@@ -15,7 +15,6 @@ import type { Privilege } from "./provision";
 import type { SshSession } from "./ssh-exec";
 
 import {
-  type HostFirewallStatus,
   hostFirewallInstallScript,
   hostFirewallStatusScript,
   parseHostFirewallStatus,
@@ -29,22 +28,27 @@ export interface HostFirewallTarget {
   privilege: Privilege;
 }
 
+/** `bouncerActive` is on every outcome: the CrowdSec bouncer runs with or
+ *  without our nftables table, e.g. next to an operator's ufw. */
 export type HostFirewallOutcome =
-  | { status: "applied"; probe: HostFirewallStatus }
-  | { status: "unsupported"; reason: string }
-  | { status: "failed"; reason: string };
+  | { status: "applied"; bouncerActive: boolean }
+  | { status: "unsupported" | "failed"; reason: string; bouncerActive: boolean };
 
 /**
  * Full best-effort flow: install + apply the ruleset, then probe it back.
  * Narrates every step; never throws (mirrors installNodeFirewallBouncer).
  */
 export async function installHostFirewall(
-  session: SshSession,
+  session: Pick<SshSession, "runScript">,
   target: HostFirewallTarget,
   onLine: (line: string) => void,
 ): Promise<HostFirewallOutcome> {
   if (target.privilege === "none") {
-    return { status: "failed", reason: "no root/sudo privilege on this host" };
+    return {
+      status: "failed",
+      reason: "no root/sudo privilege on this host",
+      bouncerActive: false,
+    };
   }
   onLine("── applying host firewall (nftables baseline) ──");
   const sudo = target.privilege === "sudo" ? "sudo" : "";
@@ -53,25 +57,25 @@ export async function installHostFirewall(
     sudo,
   );
   const res = await session.runScript(script, onLine);
+  const probeRes = await session.runScript(hostFirewallStatusScript(sudo), onLine);
+  const { tablePresent, bouncerActive } = parseHostFirewallStatus(probeRes.output);
   // Exit 90/91/92 are narrated, non-fatal outcomes the script itself prints
   // a reason for (no package manager / install failed / bad ruleset).
   if (res.exitCode === 90 || res.exitCode === 91 || res.exitCode === 92) {
-    return { status: "failed", reason: `install script exited ${res.exitCode}` };
+    return { status: "failed", reason: `install script exited ${res.exitCode}`, bouncerActive };
   }
   if (res.exitCode !== 0) {
     onLine(
       "⚠ host firewall install failed. The node joined fine, but this host's own inbound ports are not locked down by otterdeploy. Check the output above and re-run remediation.",
     );
-    return { status: "failed", reason: `exit ${res.exitCode}` };
+    return { status: "failed", reason: `exit ${res.exitCode}`, bouncerActive };
   }
   // ufw/firewalld coexistence exits 0 with no table applied. The script
-  // narrates it; the probe below tells us which happened.
-  const probeRes = await session.runScript(hostFirewallStatusScript(sudo), onLine);
-  const probe = parseHostFirewallStatus(probeRes.output);
-  if (!probe.tablePresent) {
+  // narrates it; the probe tells us which happened.
+  if (!tablePresent) {
     onLine("host firewall not applied by otterdeploy (an existing ufw/firewalld took precedence)");
-    return { status: "unsupported", reason: "another firewall manager is active" };
+    return { status: "unsupported", reason: "another firewall manager is active", bouncerActive };
   }
   onLine("✓ host firewall applied (nftables table 'otterdeploy' loaded)");
-  return { status: "applied", probe };
+  return { status: "applied", bouncerActive };
 }

@@ -1438,7 +1438,15 @@ provision_host_firewall() {
   else
     peer_set_body="$(printf '\t\ttype ipv4_addr')"
   fi
+  # Loading a table block ADDS its rules to a chain that already exists, so empty
+  # it first: otherwise every run stacks another copy, and an old SSH port stays
+  # open until a reboot. `nft -f` commits the file as one transaction, so there
+  # is no moment without rules. Same lines as renderNftablesRuleset
+  # (host-firewall.ts), which also says why the peer set is left alone.
   {
+    printf 'add table inet otterdeploy\n'
+    printf 'add chain inet otterdeploy input { type filter hook input priority filter; policy drop; }\n'
+    printf 'flush chain inet otterdeploy input\n'
     printf 'table inet otterdeploy {\n'
     printf '\tset otterdeploy_peers {\n%s\n\t}\n\n' "$peer_set_body"
     printf '\tchain input {\n'
