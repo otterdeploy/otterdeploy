@@ -43,7 +43,7 @@
     "@otterdeploy/api": "workspace:*",
     "@otterdeploy/config": "workspace:*",
     "@otterdeploy/shared": "workspace:*",
-    "@types/bun": "~1.4.5",
+    "@types/bun": "~1.5.0",
     "better-auth": "catalog:",
     "better-result": "catalog:",
     "citty": "^0.2.2",
