@@ -24,6 +24,7 @@
  * snapshot-free) deployment rows: per-resource "latest" needs a full pass
  * anyway, and project deployment counts are modest.
  */
+import type { DeploymentRelease } from "@otterdeploy/shared/deployment-release";
 import type {
   DeploymentId,
   EnvironmentId,
@@ -64,6 +65,7 @@ import {
   type ProjectDeploymentsStatusFilter,
   resolveServing,
 } from "./list-filters";
+import { loadReleases } from "./release-state";
 
 export interface ProjectDeploymentItem {
   id: DeploymentId;
@@ -79,6 +81,7 @@ export interface ProjectDeploymentItem {
   reason: DeploymentRow["reason"];
   status: DerivedDeploymentStatus;
   errorMessage: string | null;
+  release: DeploymentRelease | null;
   gitSha: string | null;
   gitRef: string | null;
   gitCommitMessage: string | null;
@@ -208,7 +211,12 @@ async function loadListedRows(input: ListInput): Promise<{
   return { rows: listed, serving };
 }
 
-function toItem(row: ListedRow, projectId: ProjectId, mainEnvName: string): ProjectDeploymentItem {
+function toItem(
+  row: ListedRow,
+  projectId: ProjectId,
+  mainEnvName: string,
+  release: DeploymentRelease | null,
+): ProjectDeploymentItem {
   return {
     id: row.id,
     projectId,
@@ -221,6 +229,7 @@ function toItem(row: ListedRow, projectId: ProjectId, mainEnvName: string): Proj
     reason: row.reason,
     status: row.listed,
     errorMessage: row.errorMessage,
+    release,
     gitSha: row.gitSha,
     gitRef: row.gitRef,
     gitCommitMessage: row.gitCommitMessage,
@@ -281,7 +290,10 @@ export async function listProjectDeployments(input: ListInput): Promise<
 
   const page = filtered.slice(input.offset, input.offset + input.limit);
   const mainEnvName = await mainEnvironmentName(project.environmentId);
-  const items = page.map((row) => toItem(row, input.projectId, mainEnvName));
+  const releases = await loadReleases(page.map((row) => row.id));
+  const items = page.map((row) =>
+    toItem(row, input.projectId, mainEnvName, releases.get(row.id) ?? null),
+  );
 
   return Result.ok({ items, total: filtered.length, stats, serving, facets });
 }

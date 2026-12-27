@@ -24,6 +24,8 @@ import { deploymentTasksCollection } from "@/features/resources/data/deployments
 import { Spinner } from "@/shared/components/ui/spinner";
 import { cn } from "@/shared/lib/utils";
 
+import { HookRecovery } from "./hook-recovery";
+
 export type { DeploymentRow };
 
 export function DeploymentDetailsBody({
@@ -54,6 +56,12 @@ export function DeploymentDetailsBody({
   return (
     <div className="flex flex-col gap-6">
       <DeploymentTimeline deployment={deployment} />
+      <HookRecovery
+        key={deploymentId}
+        release={deployment.release}
+        projectId={projectId}
+        deploymentId={deploymentId}
+      />
       <SourceBlock deployment={deployment} resource={resource} />
       <ConfigurationSection deployment={deployment} resource={resource} previewUrl={previewUrl} />
       {deployment.taskCount > 0 && (

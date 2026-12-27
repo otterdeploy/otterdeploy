@@ -270,6 +270,7 @@ export function deploymentFixtures(count = 220, days = 7, seed = 41): Deployment
       // service to whatever it actually is now.
       status: settled === "succeeded" ? "superseded" : settled,
       errorMessage: failed ? ERRORS[Math.floor(random() * ERRORS.length)] : null,
+      release: null,
       isLatest: false,
       isServing: false,
       triggeredBy: null,

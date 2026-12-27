@@ -57,8 +57,7 @@ describe("http", () => {
 
   it("is down when nothing answers in time", async () => {
     const slow = await web("/slow", local, 300);
-    expect(slow.state).toBe("down");
-    expect(slow.message).toMatch(/0\.3s/);
+    expect(slow).toEqual({ state: "down", latencyMs: null, message: "No answer within 0.3s" });
   });
 });
 

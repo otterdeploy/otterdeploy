@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { deployStatusGroup } from "@otterdeploy/shared/deploy-status";
+import { blocksDeploys } from "@otterdeploy/shared/deployment-release";
 
 import { Spinner } from "@/shared/components/ui/spinner";
 import { formatDuration } from "@/shared/lib/duration";
@@ -60,6 +61,9 @@ export function StatusCell({ d, now }: { d: ProjectDeployment; now: number }) {
         <StatusMark d={d} />
         {statusWord(d)}
       </div>
+      {blocksDeploys(d.release) ? (
+        <div className="mt-0.5 pl-5.5 text-[11.5px] text-warning">hook needs attention</div>
+      ) : null}
       {step ? (
         <div className="mt-1 flex items-center gap-2 pl-5.5 text-[11.5px] text-muted-foreground">
           <span aria-hidden className="flex gap-0.5">

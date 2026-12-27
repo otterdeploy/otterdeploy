@@ -22,11 +22,13 @@ import {
 } from "@otterdeploy/db/schema/project";
 import { env as serverEnv } from "@otterdeploy/env/server";
 import { previewDeploymentUrl } from "@otterdeploy/shared/dashboard-links";
+import { blocksDeploys } from "@otterdeploy/shared/deployment-release";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { PreviewCommentRow } from "./preview-comment";
 
 import { listProxyRoutesByPreview } from "../caddy/queries";
+import { loadReleases } from "../routers/deployment/release-state";
 import { resolveInstallationId } from "./installation-id";
 import { rowStatusFromDeployment } from "./preview-comment";
 
@@ -109,6 +111,7 @@ async function loadPreviewRows(row: PreviewRow, repoId: GitRepoId): Promise<Prev
     if (!latestByResource.has(dep.resourceId)) latestByResource.set(dep.resourceId, dep);
   }
 
+  const releases = await loadReleases([...latestByResource.values()].map((dep) => dep.id));
   const routes = await listProxyRoutesByPreview(row.id);
   const base = await dashboardBase();
   // The dashboard addresses a resource by its environment. An unstamped
@@ -126,7 +129,10 @@ async function loadPreviewRows(row: PreviewRow, repoId: GitRepoId): Promise<Prev
     return {
       projectName: proj.name,
       serviceName: svc.name,
-      status: rowStatusFromDeployment(dep?.status),
+      // Live, but its post-deploy hook failed: not something to call ready.
+      status: blocksDeploys(dep && releases.get(dep.id))
+        ? "failed"
+        : rowStatusFromDeployment(dep?.status),
       inspectUrl: dep
         ? previewDeploymentUrl({
             base,

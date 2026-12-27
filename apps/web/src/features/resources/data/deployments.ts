@@ -102,7 +102,7 @@ export const deploymentsCollection = persistence
       persistedCollectionOptions<DeploymentRow, string | number>({
         ...deploymentsQueryOptions,
         persistence,
-        schemaVersion: 1,
+        schemaVersion: 2,
       }),
     )
   : createCollection(deploymentsQueryOptions);
@@ -176,7 +176,7 @@ export const deploymentTasksCollection = persistence
       persistedCollectionOptions<DeploymentTaskRow, string | number>({
         ...deploymentTasksQueryOptions,
         persistence,
-        schemaVersion: 1,
+        schemaVersion: 2,
       }),
     )
   : createCollection(deploymentTasksQueryOptions);

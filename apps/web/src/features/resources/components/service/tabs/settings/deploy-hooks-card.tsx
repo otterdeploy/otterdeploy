@@ -9,7 +9,8 @@
 // The builder runs it in a throwaway container off the freshly built image:
 // preDeploy AFTER the build but BEFORE the rollout (a non-zero exit aborts the
 // deploy, the slot for db migrations); postDeploy AFTER the new replicas are
-// live + healthy (best-effort, a failure is logged but doesn't roll back).
+// live + healthy (a failure does not roll back). Either way a failed hook puts
+// the service's deploys on hold until somebody confirms the repair.
 
 import type { ProjectId } from "@otterdeploy/shared/id";
 
@@ -135,7 +136,7 @@ function DeployHooksEditor({
     >
       <HookList
         label="Pre-deploy"
-        hint="Run after the build, before traffic shifts. A non-zero exit aborts the deploy (the slot for db migrations)."
+        hint="Run after the build, before the new version starts. Put database migrations here. If one fails, the old version keeps running and deploys wait until you confirm the repair."
         rows={preRows}
         setRows={setPreRows}
         busy={busy}
@@ -143,7 +144,7 @@ function DeployHooksEditor({
       />
       <HookList
         label="Post-deploy"
-        hint="Run after the new replicas are live and healthy. Best-effort: a failure won't roll back (cache warmup, smoke checks)."
+        hint="Run once the new version is live. If one fails, the app stays live and deploys wait until you confirm the repair."
         rows={postRows}
         setRows={setPostRows}
         busy={busy}

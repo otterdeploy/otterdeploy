@@ -10,6 +10,7 @@ import { orgScopedProcedure, requirePermission } from "../../index";
 import { getDeployActivity } from "./activity";
 import { cancelDeployment } from "./cancel";
 import { listProjectDeployments } from "./list-by-project";
+import { confirmRecovery } from "./release-recovery";
 
 export const deploymentRouter = {
   activity: orgScopedProcedure.deployment.activity.handler(async ({ input, context }) =>
@@ -35,6 +36,26 @@ export const deploymentRouter = {
         throw matchError(result.error, {
           DeploymentNotFoundError: () => errors.NOT_FOUND(),
           DeploymentNotCancellableError: () => errors.CONFLICT(),
+        });
+      }
+      return result.value;
+    },
+  ),
+
+  confirmRecovery: requirePermission({ service: ["deploy"] }).deployment.confirmRecovery.handler(
+    async ({ input, context, errors }) => {
+      context.log.set({
+        target: { type: "deployment", id: input.deploymentId, projectId: input.projectId },
+      });
+      const result = await confirmRecovery({
+        ...input,
+        organizationId: context.activeOrganizationId,
+        actor: context.session?.user.email ?? context.session?.user.id ?? "an API key",
+      });
+      if (result.isErr()) {
+        throw matchError(result.error, {
+          ReleaseNotFoundError: () => errors.NOT_FOUND(),
+          ReleaseRecoveryError: (error) => errors.CONFLICT({ message: error.message }),
         });
       }
       return result.value;

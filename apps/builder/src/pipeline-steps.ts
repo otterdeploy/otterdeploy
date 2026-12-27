@@ -24,7 +24,6 @@ import { log as globalLog } from "evlog";
 import type { PipelineContext } from "./load";
 import type { LogSink } from "./log-stream";
 
-import { runDeployHooks } from "./deploy-hook";
 import { dockerPush } from "./docker-push";
 import {
   BuildIsolationError,
@@ -37,6 +36,7 @@ import {
 } from "./errors";
 import { PipelineLoadError } from "./load";
 import { type RegistryCredentialSource, resolvePushCredentials } from "./registry-credential";
+import { endRelease } from "./release-hooks";
 import { markFailed } from "./state";
 
 /** Every way the build sequence can fail, as a tagged union. */
@@ -152,61 +152,6 @@ export function pushImageIfRegistry(args: {
   });
 }
 
-/** Pre-deploy hooks run off the new image BEFORE the rollout. The slot for db
- *  migrations. A non-zero exit short-circuits the flow so the old replicas keep
- *  serving and the bad version never rolls. No-op when none are configured. */
-export function runPreDeploy(args: {
-  ctx: PipelineContext;
-  image: string;
-  deploymentId: DeploymentId;
-  sink: LogSink;
-}): Promise<Result<void, DeployHookError>> {
-  const { ctx, image, deploymentId, sink } = args;
-  const commands = ctx.service.preDeploy ?? [];
-  if (commands.length === 0) return Promise.resolve(Result.ok(undefined));
-  return runDeployHooks({
-    phase: "pre-deploy",
-    commands,
-    image,
-    projectId: ctx.project.id,
-    resourceId: ctx.resource.id,
-    projectSlug: ctx.project.slug,
-    // Preview builds resolve hook env (migrations!) against the preview's
-    // branch DBs, byte-identical to the container's own resolution.
-    previewId: ctx.deployment.previewId ?? null,
-    deploymentId,
-    sink,
-  });
-}
-
-/** Post-deploy hooks run AFTER the new task reaches `running`. The rollout
- *  already succeeded, so a hook failure is surfaced loudly but does NOT flip a
- *  live deployment to "failed". That would contradict reality. */
-export async function runPostDeploy(args: {
-  ctx: PipelineContext;
-  image: string;
-  deploymentId: DeploymentId;
-  sink: LogSink;
-}): Promise<void> {
-  const { ctx, image, deploymentId, sink } = args;
-  const commands = ctx.service.postDeploy ?? [];
-  if (commands.length === 0) return;
-  const hooked = await runDeployHooks({
-    phase: "post-deploy",
-    commands,
-    image,
-    previewId: ctx.deployment.previewId ?? null,
-    projectId: ctx.project.id,
-    resourceId: ctx.resource.id,
-    projectSlug: ctx.project.slug,
-    deploymentId,
-    sink,
-  });
-  if (hooked.isErr()) {
-    sink.system(`post-deploy hook failed (deployment stays live): ${hooked.error.message}`);
-  }
-}
-
 /**
  * A rollout the runtime rolled back: the previous version keeps serving, so
  * the service row goes back to that version's image (and digest). Best-effort:
@@ -279,6 +224,7 @@ export async function handleFailure(
     return;
   }
   sink.system(`build failed: ${message}`);
+  await endRelease(deploymentId);
   await markFailed(deploymentId, message).catch((stateErr) => {
     globalLog.error({
       build: { event: "mark-failed-failed", deploymentId },

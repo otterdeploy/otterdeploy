@@ -4,6 +4,7 @@
  * `listResourceDeployments`), then the building/pending → running flip is
  * persisted lazily and `deploy.succeeded` emitted exactly once.
  */
+import type { DeploymentRelease } from "@otterdeploy/shared/deployment-release";
 import type {
   PreviewId,
   DeploymentId,
@@ -20,6 +21,7 @@ import type { DerivedDeploymentStatus, InstanceGlimpse } from "./deployments-der
 
 import { loadPreviewScope } from "../../lib/environment/load";
 import { runtimeServiceName } from "../../lib/environment/scoping";
+import { loadReleases } from "../deployment/release-state";
 import { backfillCommitMeta } from "./deployment-commit-backfill";
 import { listDeploymentsByResource, resolveListingScope } from "./deployments";
 import { deriveDeploymentStatus, FAILED_TASK_COUNT_STATES } from "./deployments-derive";
@@ -56,6 +58,7 @@ export interface DeploymentWithStats {
    *  stored status when no tasks exist (e.g. pending creation). */
   status: DerivedDeploymentStatus;
   errorMessage: string | null;
+  release: DeploymentRelease | null;
   taskCount: number;
   failedTaskCount: number;
   runningTaskCount: number;
@@ -159,7 +162,7 @@ function toDeploymentWithStats(
   instances: InstanceGlimpse[],
   restartMaxAttempts: number | null,
   paused: boolean,
-): DeploymentWithStats {
+): Omit<DeploymentWithStats, "release"> {
   const status = deriveDeploymentStatus(
     row.status,
     latest !== null,
@@ -256,6 +259,7 @@ export async function listResourceDeployments(
   // a one-time cost per commit rather than a lookup on every read.
   const backfilled = await backfillCommitMeta(input.resourceId, rows);
 
+  const releases = await loadReleases(rows.map((row) => row.id));
   const latestId = rows[0]?.id;
   const latest = await latestRowSignals(rows[0], tasksByDeployment);
   const restartMaxAttempts = resolveRestartMaxAttempts(found);
@@ -303,7 +307,7 @@ export async function listResourceDeployments(
     ) {
       justDied.push(row.id);
     }
-    return stats;
+    return { ...stats, release: releases.get(row.id) ?? null };
   });
 
   if (justSucceeded.length > 0) {

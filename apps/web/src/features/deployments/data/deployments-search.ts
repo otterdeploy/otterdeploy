@@ -5,6 +5,8 @@
  * page); a pristine visit keeps a bare URL.
  */
 
+import type { DeploymentRelease } from "@otterdeploy/shared/deployment-release";
+
 import { Temporal } from "@otterdeploy/shared/temporal";
 import * as z from "zod";
 
@@ -91,6 +93,7 @@ export interface ProjectDeployment {
     | "superseded"
     | "removed";
   errorMessage: string | null;
+  release: DeploymentRelease | null;
   gitSha: string | null;
   gitRef: string | null;
   gitCommitMessage: string | null;

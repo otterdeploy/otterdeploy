@@ -18,9 +18,11 @@
  * (or bumping BUILDER_CONCURRENCY).
  */
 
+import type { ReleaseState } from "@otterdeploy/shared/deployment-release";
 import type { DeploymentId } from "@otterdeploy/shared/id";
 
 import { reportPreviewBuildOutcome } from "@otterdeploy/api/git/preview-report";
+import { closeRelease } from "@otterdeploy/api/routers/deployment/release-state";
 import { env } from "@otterdeploy/env/server";
 import { defineJob } from "@otterdeploy/jobs";
 import { DeployTriggeredPayload, deployTriggeredJob } from "@otterdeploy/jobs/jobs/deploy";
@@ -237,6 +239,36 @@ async function runOrAdoptHelper(
   return runHelperContainer(deploymentId, helperRunCommand(deploymentId, opts));
 }
 
+/** Close the deployment's release, if it has one. Null when it has none. */
+async function settleRelease(deploymentId: DeploymentId): Promise<ReleaseState | null> {
+  const settled = await Result.tryPromise({
+    try: () => closeRelease(deploymentId),
+    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+  });
+  // Unreadable is treated as a hook in doubt: never a reason to run it again.
+  return settled.isOk() ? settled.value : "requires-attention";
+}
+
+/** Fail a deployment whose helper is gone but never settled it, saying why. */
+async function failUnconverged(
+  deploymentId: DeploymentId,
+  { exitCode, tail }: HelperResult,
+  release: ReleaseState | null,
+): Promise<{ ok: false; error: string }> {
+  let reason = `${classifyHelperExit(exitCode)}: ${tail.trim().slice(-500)}`;
+  if (exitCode === 0) {
+    reason = "build helper exited 0 but the deployment never converged (no image produced)";
+  }
+  if (release === "requires-attention") {
+    reason =
+      "The build stopped while a hook was running. Check the database before deploying again.";
+  } else if (release !== null) {
+    reason = "The build stopped after its hooks ran. Deploy again to finish.";
+  }
+  await markFailed(deploymentId, reason).catch(() => undefined);
+  return { ok: false, error: release === null ? "did not converge" : reason };
+}
+
 export function makeBuildJob() {
   return defineJob({
     name: deployTriggeredJob.name,
@@ -295,6 +327,8 @@ export function makeBuildJob() {
               log,
             );
             const status = await getDeploymentStatus(deploymentId).catch(() => null);
+            // The helper is gone, so nothing will finish its hooks any more.
+            const release = await settleRelease(deploymentId);
 
             // An operator cancelled while this was building: the control plane
             // wrote `cancelled` and THEN force-removed the container, so the
@@ -310,20 +344,15 @@ export function makeBuildJob() {
 
             const unconverged = status === "pending" || status === "building";
 
-            if (unconverged && attempt < MAX_ATTEMPTS) {
+            // A deployment with hooks is never tried again: they may have run.
+            if (unconverged && release === null && attempt < MAX_ATTEMPTS) {
               log.warn({
                 build: { event: "retry-unconverged", deploymentId, exitCode, attempt },
               });
               continue;
             }
             if (unconverged) {
-              await markFailed(
-                deploymentId,
-                exitCode === 0
-                  ? "build helper exited 0 but the deployment never converged (no image produced)"
-                  : `${classifyHelperExit(exitCode)}: ${tail.trim().slice(-500)}`,
-              ).catch(() => undefined);
-              outcome = { ok: false, error: "did not converge" };
+              outcome = await failUnconverged(deploymentId, { exitCode, tail }, release);
             } else if (exitCode === 0) {
               outcome = { ok: true };
             } else {
