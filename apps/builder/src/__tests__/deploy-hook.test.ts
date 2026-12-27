@@ -1,3 +1,5 @@
+import type { ReleaseChange } from "@otterdeploy/api/routers/deployment/release-transition";
+
 import { createId, ID_PREFIX } from "@otterdeploy/shared/id";
 /**
  * a hook is ONE exec-form command. mastodon's
@@ -12,11 +14,13 @@ import { createId, ID_PREFIX } from "@otterdeploy/shared/id";
  * as told, so what is asserted is the exact command line the builder spawns.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { LogSink } from "../log-stream";
+
+import { runProcess } from "../run-process";
 
 /* oxlint-disable node/no-process-env -- test env setup boundary: deploy-hook and image-volumes import the api's env-validating modules (satisfy the required vars before the dynamic imports below), and the fake docker is found through PATH and steered through env */
 process.env.DATABASE_URL ??= "postgres://test:test@localhost:5432/test";
@@ -32,6 +36,10 @@ const FAKE_DOCKER = `#!/bin/sh
 if [ "$1" = "image" ]; then
   printf '%s\\n' "$FAKE_INSPECT_OUTPUT"
   exit "\${FAKE_EXIT:-0}"
+fi
+if [ "$1" = "rm" ]; then
+  echo "$2" >> "$FAKE_ARGS_FILE.removed"
+  exit 0
 fi
 for arg in "$@"; do printf '%s\\n' "$arg"; done > "$FAKE_ARGS_FILE"
 echo "== running migrations"
@@ -87,6 +95,8 @@ const hookArgs = (invocations: string[][], sink: LogSink) => ({
   networkName: "otterdeploy-mastodon",
   secrets: [],
   sink,
+  record: async (_change: ReleaseChange) => {},
+  execute: runProcess,
 });
 
 describe("runHookCommands", () => {
@@ -115,6 +125,70 @@ describe("runHookCommands", () => {
     const message = ran.isErr() ? ran.error.message : "";
     expect(message).toContain("command exited 23: bundle exec rails db:prepare");
     expect(message).toContain("migration failed: relation users exists");
+  });
+});
+
+describe("what is recorded about a hook", () => {
+  const removed = (): string[] =>
+    existsSync(`${argsFile()}.removed`)
+      ? readFileSync(`${argsFile()}.removed`, "utf8").trim().split("\n")
+      : [];
+
+  test("a start is stored before the command runs, its outcome after", async () => {
+    setFake({});
+    rmSync(argsFile(), { force: true });
+    const seen: string[] = [];
+    const ran = await runHookCommands({
+      ...hookArgs([["migrate"], ["seed"]], recordingSink()),
+      record: async ({ step }) => {
+        const started = existsSync(argsFile());
+        if (step) seen.push(`${step.index} ${step.status} ${step.index > 0 || started}`);
+      },
+    });
+    expect(ran.isOk()).toBe(true);
+    expect(seen).toEqual([
+      "0 running false",
+      "0 succeeded true",
+      "1 running true",
+      "1 succeeded true",
+    ]);
+  });
+
+  test("nothing runs when the start cannot be stored", async () => {
+    setFake({});
+    rmSync(argsFile(), { force: true });
+    const ran = await runHookCommands({
+      ...hookArgs([["migrate"]], recordingSink()),
+      record: () => Promise.reject(new Error("database is down")),
+    });
+    expect(ran.isErr() && ran.error.message).toContain("database is down");
+    expect(existsSync(argsFile())).toBe(false);
+  });
+
+  test("stops when an outcome cannot be stored, and keeps that container", async () => {
+    setFake({});
+    rmSync(`${argsFile()}.removed`, { force: true });
+    const statuses: string[] = [];
+    const ran = await runHookCommands({
+      ...hookArgs([["migrate"], ["seed"]], recordingSink()),
+      record: async ({ step }) => {
+        statuses.push(step?.status ?? "none");
+        if (step?.status === "succeeded") throw new Error("connection lost");
+      },
+    });
+    expect(ran.isErr() && ran.error.message).toContain("may or may not be saved");
+    expect(statuses).toEqual(["running", "succeeded"]);
+    expect(removed()).toEqual([]);
+  });
+
+  test("a finished container is removed, a failed one is kept to be read", async () => {
+    rmSync(`${argsFile()}.removed`, { force: true });
+    setFake({});
+    await runHookCommands(hookArgs([["migrate"]], recordingSink()));
+    expect(removed()).toEqual([`otterhook-pre-deploy-${deploymentId}-0`]);
+    setFake({ FAKE_EXIT: "1" });
+    await runHookCommands(hookArgs([["migrate"]], recordingSink()));
+    expect(removed()).toHaveLength(1);
   });
 });
 

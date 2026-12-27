@@ -12,6 +12,7 @@
  */
 
 import { oc } from "@orpc/contract";
+import { recoveryNoteSchema } from "@otterdeploy/shared/deployment-release";
 import { ID_PREFIX, zSlug } from "@otterdeploy/shared/id";
 import * as z from "zod";
 
@@ -234,6 +235,29 @@ export const deploymentContract = {
         dequeued: z.boolean(),
       }),
     ),
+
+  /**
+   * Confirm that a failed or cut-off hook has been dealt with, so the service
+   * may deploy again. Records who and why; repairs nothing by itself.
+   */
+  confirmRecovery: oc
+    .errors({
+      NOT_FOUND: { status: 404 as const, message: "Release not found" as const },
+      CONFLICT: { status: 409 as const, message: "This release cannot be confirmed" },
+    })
+    .meta({
+      path: `${basePath}/{projectId}/deployments/{deploymentId}/confirm-recovery`,
+      tag,
+      method: "POST",
+    })
+    .input(
+      z.object({
+        projectId: projectIdField,
+        deploymentId: deploymentIdField,
+        note: recoveryNoteSchema,
+      }),
+    )
+    .output(z.object({ id: deploymentIdField })),
 
   listByProject: oc
     .errors(projectNotFoundErrors)

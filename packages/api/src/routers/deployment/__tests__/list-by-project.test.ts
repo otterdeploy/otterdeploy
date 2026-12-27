@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vite-plus/test";
 // The subject reads the project guard from ../project/queries, the docker
 // refinement helpers from ../project/deployments-list, and rows from the db.
 
+vi.mock("../release-state", () => ({ loadReleases: async () => new Map() }));
 vi.mock("../../project/queries", () => ({
   getProjectInOrg: vi.fn(),
 }));

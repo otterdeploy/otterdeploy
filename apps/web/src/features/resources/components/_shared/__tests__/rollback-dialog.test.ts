@@ -18,6 +18,7 @@ function deployment(id: string, status: DeploymentInfo["status"], image = `regis
     reason: "git-push",
     status,
     errorMessage: null,
+    release: null,
     taskCount: 1,
     failedTaskCount: 0,
     runningTaskCount: 0,

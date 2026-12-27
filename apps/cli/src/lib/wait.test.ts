@@ -18,6 +18,7 @@ function deployment(status: Deployment["status"], over: Partial<Deployment> = {}
     reason: "create",
     status,
     errorMessage: null,
+    release: null,
     taskCount: 1,
     failedTaskCount: 0,
     runningTaskCount: 0,

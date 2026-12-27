@@ -4,6 +4,8 @@
  * to keep that file under the line cap; nothing here touches React.
  */
 
+import type { DeploymentRelease } from "@otterdeploy/shared/deployment-release";
+
 export interface DeploymentRow {
   id: string;
   resourceId: string;
@@ -35,6 +37,8 @@ export interface DeploymentRow {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The hook commands it ran; null when its service has no hooks. */
+  release: DeploymentRelease | null;
 }
 
 export type PhaseState = "done" | "active" | "failed" | "pending";
@@ -56,6 +60,7 @@ export type TimelineInput = Pick<
   DeploymentRow,
   "status" | "errorMessage" | "taskCount" | "runningTaskCount" | "completedAt" | "createdAt"
 > & {
+  release?: DeploymentRelease | null;
   /** Where a failed deploy stopped, when the caller knows it from something
    *  other than the task rollup (a list that carries no task counts). */
   failedPhase?: "build" | "deploy";
@@ -174,6 +179,39 @@ function runningTimeline(
 }
 
 /**
+ * A deployment whose hook failed. Without this the two cases read wrong: a
+ * failed migration as a failed build (no container ever started), and a failed
+ * post-deploy hook as a plain success (the app is live).
+ */
+function hookTimeline(d: TimelineInput, totalMs: number | null): Timeline | null {
+  if (d.release?.state !== "requires-attention") return null;
+  const detail = d.release.errorMessage ?? "A deploy hook failed";
+  const before = [p("init", "Initialization", "done"), p("build", "Build", "done")];
+  if (d.release.failedPhase === "pre-deploy" && d.status === "failed") {
+    return {
+      title: "A pre-deploy hook failed",
+      tone: "failed",
+      totalMs,
+      phases: [
+        ...before,
+        p("release", "Pre-deploy", "failed", detail),
+        p("deploy", "Deploy", "pending"),
+        p("run", "Post-deploy", "pending"),
+      ],
+    };
+  }
+  if (d.release.failedPhase === "post-deploy" && d.status === "running") {
+    return {
+      title: "Live, but a post-deploy hook failed",
+      tone: "degraded",
+      totalMs,
+      phases: [...before, p("deploy", "Deploy", "done"), p("run", "Post-deploy", "failed", detail)],
+    };
+  }
+  return null;
+}
+
+/**
  * Map our coarse deployment lifecycle (pending → building → running/failed,
  * plus swarm task rollup) onto a Railway-style phase stepper. We only track
  * four honest checkpoints (Initialize → Build → Deploy → Running) and can't
@@ -184,6 +222,8 @@ export function buildTimeline(d: TimelineInput): Timeline {
   const totalMs = d.completedAt
     ? new Date(d.completedAt).getTime() - new Date(d.createdAt).getTime()
     : null;
+  const hooks = hookTimeline(d, totalMs);
+  if (hooks) return hooks;
   const err = d.errorMessage?.trim() || null;
   const allDone = [
     p("init", "Initialization", "done"),

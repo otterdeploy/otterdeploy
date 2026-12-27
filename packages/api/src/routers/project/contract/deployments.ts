@@ -7,6 +7,7 @@
  */
 
 import { eventIterator, oc } from "@orpc/contract";
+import { deploymentReleaseSchema } from "@otterdeploy/shared/deployment-release";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
 import * as z from "zod";
 
@@ -60,6 +61,8 @@ export const deploymentSchema = z.object({
     "removed",
   ]),
   errorMessage: z.string().nullable(),
+  /** The hook commands it ran. Null when its service has no hooks. */
+  release: deploymentReleaseSchema.nullable(),
   taskCount: z.number().int(),
   failedTaskCount: z.number().int(),
   runningTaskCount: z.number().int(),

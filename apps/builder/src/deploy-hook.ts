@@ -1,8 +1,7 @@
 /**
  * Pre/post-deploy lifecycle hooks.
  *
- * Each hook command runs in its own throwaway `docker run --rm` container off
- * the freshly-built image, joined to the project network and carrying the same
+ * Each hook command runs in its own container off the freshly-built image, joined to the project network and carrying the same
  * resolved env the service runs with, so a migration reaches the database by
  * its alias exactly as the app would.
  *
@@ -15,6 +14,11 @@
  *   - env is passed via `--env-file`, never `-e KEY=VAL`, so secret values
  *     don't land on the command line the LogSink echoes. Values are also
  *     registered as `secrets` for masking, belt-and-braces.
+ *   - a command's start is stored before it runs and its outcome after
+ *     (@otterdeploy/api release-state), so a builder that dies in between
+ *     leaves a record. If the start cannot be stored, it does not run.
+ *   - a command that succeeded has its container removed. One that failed, or
+ *     whose outcome could not be stored, keeps it, to be read afterwards.
  *   - commands run in order; the first non-zero exit stops the batch and
  *     yields a `DeployHookError` that carries the command's last output lines,
  *     so the failure explains itself wherever it is shown.
@@ -23,11 +27,14 @@
  * operators see migration output inline in the deployment log.
  */
 
+import type { ReleaseChange } from "@otterdeploy/api/routers/deployment/release-transition";
 import type { DeploymentId, ProjectId, ResourceId, PreviewId } from "@otterdeploy/shared/id";
 
+import { updateRelease } from "@otterdeploy/api/routers/deployment/release-state";
 import { resolveDeployHookContext } from "@otterdeploy/api/routers/service/deploy-hook";
 import { hookInvocations } from "@otterdeploy/shared/deploy-hook";
 import { Result } from "better-result";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,12 +130,20 @@ export async function runDeployHooks(opts: RunHooksOpts): Promise<Result<void, D
     networkName,
     secrets,
     sink,
+    record: (change) => updateRelease(opts.deploymentId, change),
+    execute: runProcess,
   });
 
   // Always clean the staged env file, success or failure.
   await rm(staged.value.dir, { recursive: true, force: true }).catch(() => undefined);
   return outcome;
 }
+
+const hookContainerName = (hook: {
+  phase: HookPhase;
+  deploymentId: DeploymentId;
+  index: number;
+}): string => `otterhook-${hook.phase}-${hook.deploymentId}-${hook.index}`;
 
 /**
  * `docker run` arguments for one hook command: argv[0] becomes the entrypoint
@@ -146,9 +161,8 @@ export function hookRunArgs(input: {
   const [program, ...rest] = input.argv;
   return [
     "run",
-    "--rm",
     "--name",
-    `otterhook-${input.phase}-${input.deploymentId}-${input.index}`,
+    hookContainerName(input),
     "--network",
     input.networkName,
     "--env-file",
@@ -179,8 +193,7 @@ function failureTail(tail: string): string {
     .slice(-FAILURE_TAIL_MAX_CHARS);
 }
 
-/** Run a hook's commands in order; the first failure stops the batch. */
-export async function runHookCommands(args: {
+interface HookBatch {
   phase: HookPhase;
   invocations: string[][];
   image: string;
@@ -189,7 +202,62 @@ export async function runHookCommands(args: {
   networkName: string;
   secrets: string[];
   sink: LogSink;
-}): Promise<Result<void, DeployHookError>> {
+  /** Store a step. A rejection means it is not stored. */
+  record: (change: ReleaseChange) => Promise<void>;
+  execute: typeof runProcess;
+}
+
+/** Store that it starts, run it, store how it ended, then clean up. */
+async function runRecorded(
+  args: HookBatch,
+  index: number,
+  argv: readonly [string, ...string[]],
+): Promise<{ exitCode: number; tail: string }> {
+  const { phase, deploymentId } = args;
+  const step = {
+    phase,
+    index,
+    commandDigest: createHash("sha256").update(JSON.stringify(argv)).digest("hex"),
+  };
+  await args.record({ state: phase, step: { ...step, status: "running", exitCode: null } });
+  const ran = await args.execute({
+    cmd: "docker",
+    args: hookRunArgs({
+      phase,
+      deploymentId,
+      index,
+      networkName: args.networkName,
+      envFile: args.envFile,
+      image: args.image,
+      argv,
+    }),
+    sink: args.sink,
+    secrets: args.secrets,
+  });
+  const succeeded = ran.exitCode === 0;
+  await args.record({
+    step: { ...step, status: succeeded ? "succeeded" : "failed", exitCode: ran.exitCode },
+  });
+  if (succeeded) {
+    const name = hookContainerName({ phase, deploymentId, index });
+    await Result.tryPromise({
+      try: () => args.execute({ cmd: "docker", args: ["rm", name], sink: QUIET, echo: false }),
+      catch: () => null,
+    });
+  }
+  return ran;
+}
+
+/** `docker rm` prints the name it removed; nobody needs that in the log. */
+const QUIET: LogSink = {
+  system: () => undefined,
+  write: () => undefined,
+  setPhase: () => undefined,
+  close: () => Promise.resolve(),
+};
+
+/** Run a hook's commands in order; the first failure stops the batch. */
+export async function runHookCommands(args: HookBatch): Promise<Result<void, DeployHookError>> {
   const total = args.invocations.length;
   for (const [i, argv] of args.invocations.entries()) {
     const [program, ...rest] = argv;
@@ -198,25 +266,11 @@ export async function runHookCommands(args: {
     args.sink.system(`${args.phase} [${i + 1}/${total}]: ${shown}`);
 
     const ran = await Result.tryPromise({
-      try: () =>
-        runProcess({
-          cmd: "docker",
-          args: hookRunArgs({
-            phase: args.phase,
-            deploymentId: args.deploymentId,
-            index: i,
-            networkName: args.networkName,
-            envFile: args.envFile,
-            image: args.image,
-            argv: [program, ...rest],
-          }),
-          sink: args.sink,
-          secrets: args.secrets,
-        }),
+      try: () => runRecorded(args, i, [program, ...rest]),
       catch: (cause): DeployHookError =>
         new DeployHookError({
           phase: args.phase,
-          reason: `failed to launch hook container: ${msg(cause)}`,
+          reason: `lost track of a hook command, so its changes may or may not be saved: ${msg(cause)}`,
         }),
     });
     if (ran.isErr()) return Result.err(ran.error);

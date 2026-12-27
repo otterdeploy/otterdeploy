@@ -11,6 +11,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { deployStatusGroup } from "@otterdeploy/shared/deploy-status";
 
 import { DeploymentTimelineView } from "@/features/resources/components/_shared/deployment-timeline-view";
+import { HookRecovery } from "@/features/resources/components/_shared/hook-recovery";
 import { Button } from "@/shared/components/ui/button";
 import { CLOCK_EXACT, clockFormatter } from "@/shared/lib/clock";
 import { formatDuration } from "@/shared/lib/duration";
@@ -131,6 +132,7 @@ export function DeploymentRowDetail({
           deployment={{
             status: d.status,
             errorMessage: d.errorMessage,
+            release: d.release,
             // The project list carries no task rollup; where a failure stopped
             // is read from the build's image instead (see `failedDuring`).
             taskCount: 0,
@@ -144,6 +146,7 @@ export function DeploymentRowDetail({
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <Facts d={d} now={now} />
+        <HookRecovery release={d.release} projectId={d.projectId} deploymentId={d.id} />
         <div className="flex flex-wrap gap-2">
           {redeploy ? (
             <Button type="button" variant="outline" size="sm" onClick={() => actions.onRedeploy(d)}>

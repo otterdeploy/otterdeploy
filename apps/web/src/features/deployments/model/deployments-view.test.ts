@@ -30,6 +30,7 @@ function dep(over: Partial<ProjectDeployment> = {}): ProjectDeployment {
     reason: "git-push",
     status: "superseded",
     errorMessage: null,
+    release: null,
     gitSha: "a8d3f19c0ffee",
     gitRef: "refs/heads/main",
     gitCommitMessage: "Lazy-load product gallery images\n\nbody",

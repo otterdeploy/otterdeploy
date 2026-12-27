@@ -8,6 +8,7 @@
 
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { blocksDeploys, type DeploymentRelease } from "@otterdeploy/shared/deployment-release";
 
 import { logSourceForStatus } from "@/features/resources/lib/deployment-log-tab";
 import { useLiveDuration } from "@/shared/lib/duration";
@@ -18,6 +19,7 @@ import type { PanelFocus } from "./panel-tab";
 
 import { DeploymentTimelineView } from "./deployment-timeline-view";
 import { HistoryRowMenu } from "./history-row-menu";
+import { HookRecovery } from "./hook-recovery";
 
 export interface DeploymentInfo {
   id: string;
@@ -43,6 +45,7 @@ export interface DeploymentInfo {
     | "superseded"
     | "removed";
   errorMessage: string | null;
+  release: DeploymentRelease | null;
   taskCount: number;
   failedTaskCount: number;
   runningTaskCount: number;
@@ -136,7 +139,9 @@ export function HistoryRow({
           {deployment.errorMessage}
         </p>
       )}
-      {expanded && <HistoryRowDetails deployment={deployment} onOpenLogs={openLogs} />}
+      {expanded && (
+        <HistoryRowDetails deployment={deployment} projectId={projectId} onOpenLogs={openLogs} />
+      )}
     </div>
   );
 }
@@ -150,6 +155,9 @@ function HistoryTitle({ deployment }: { deployment: DeploymentInfo }) {
       className="truncate font-mono text-[12px] text-foreground/80"
       title={deployment.gitCommitMessage ?? deployment.image}
     >
+      {blocksDeploys(deployment.release) ? (
+        <span className="mr-2 font-sans text-warning">Hook needs attention</span>
+      ) : null}
       {deployment.gitSha ? (
         <>
           <span className="text-foreground/60">{deployment.gitSha.slice(0, 7)}</span>{" "}
@@ -165,14 +173,23 @@ function HistoryTitle({ deployment }: { deployment: DeploymentInfo }) {
 /** The expanded row: the phase timeline and the way to its logs. */
 function HistoryRowDetails({
   deployment,
+  projectId,
   onOpenLogs,
 }: {
   deployment: DeploymentInfo;
+  projectId: string;
   onOpenLogs: (source: "build" | "deploy") => void;
 }) {
   return (
     <div className="border-t border-border/60">
       <DeploymentTimelineView deployment={deployment} onOpenLogs={onOpenLogs} />
+      <div className="px-3 empty:hidden">
+        <HookRecovery
+          release={deployment.release}
+          projectId={projectId}
+          deploymentId={deployment.id}
+        />
+      </div>
       <div className="flex justify-end gap-2 px-3 py-2">
         <button
           type="button"

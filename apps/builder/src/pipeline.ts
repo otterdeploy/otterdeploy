@@ -356,6 +356,15 @@ function runBuildSteps(
         }),
       );
     }
+    // Before the service row names the new image: if a migration fails, a later
+    // restart must bring back the version that matches the database.
+    yield* await runPreDeploy({
+      ctx,
+      image: image.shaTag,
+      deploymentId: opts.deploymentId,
+      sink,
+    });
+
     if (!isPreview) {
       yield* await step("set-image", () =>
         db
@@ -373,13 +382,6 @@ function runBuildSteps(
       serviceResourceId: ctx.resource.id,
       serviceName: ctx.service.serviceName,
       isPreview,
-      sink,
-    });
-
-    yield* await runPreDeploy({
-      ctx,
-      image: image.shaTag,
-      deploymentId: opts.deploymentId,
       sink,
     });
 

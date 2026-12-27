@@ -1,0 +1,343 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ae2aa4a6-ccec-4900-93d0-6a9120548824",
+  "prevIds": [
+    "627c7bf6-80e7-4689-8d97-ab7e920be3c6"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "deployment_release"
+      ],
+      "writes": [
+        "s|tbl|public.deployment_release",
+        "n|tbl|public.deployment_release",
+        "e|tbl|public.deployment_release",
+        "n|rel|public.deployment_release",
+        "n|type|public.deployment_release",
+        "n|rel|public.deployment_release_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "deployment_release",
+        "deployment_release_project_idx"
+      ],
+      "writes": [
+        "s|idx|public.deployment_release_project_idx",
+        "n|idx|public.deployment_release_project_idx",
+        "e|idx|public.deployment_release_project_idx",
+        "n|rel|public.deployment_release_project_idx"
+      ],
+      "reads": [
+        "n|tbl|public.deployment_release",
+        "n|sch|public",
+        "n|col|public.deployment_release.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "deployment_release"
+      ],
+      "writes": [
+        "s|fk|public.deployment_release.deployment_release_deployment_id_deployment_id_fkey",
+        "n|fk|public.deployment_release.deployment_release_deployment_id_deployment_id_fkey",
+        "e|fk|public.deployment_release.deployment_release_deployment_id_deployment_id_fkey",
+        "n|con|public.deployment_release.deployment_release_deployment_id_deployment_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.deployment_release",
+        "n|sch|public",
+        "n|tbl|public.deployment",
+        "n|sch|public",
+        "n|col|public.deployment_release.deployment_id",
+        "n|col|public.deployment.id",
+        "e|uniqueness|public.deployment.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "deployment_release"
+      ],
+      "writes": [
+        "s|fk|public.deployment_release.deployment_release_project_id_project_id_fkey",
+        "n|fk|public.deployment_release.deployment_release_project_id_project_id_fkey",
+        "e|fk|public.deployment_release.deployment_release_project_id_project_id_fkey",
+        "n|con|public.deployment_release.deployment_release_project_id_project_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.deployment_release",
+        "n|sch|public",
+        "n|tbl|public.project",
+        "n|sch|public",
+        "n|col|public.deployment_release.project_id",
+        "n|col|public.project.id",
+        "e|uniqueness|public.project.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "deployment_release",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "deployment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "failed_phase",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "steps",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "error_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "acknowledged_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "acknowledged_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "recovery_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "deployment_release_project_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "deployment_release_deployment_id_deployment_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "deployment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "deployment",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "deployment_release_project_id_project_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "project",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deployment_release",
+        "name": "deployment_release_pkey",
+        "columns": [
+          "deployment_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

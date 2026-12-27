@@ -4,6 +4,11 @@ import type {
   ComposeFile,
   ComposeServiceSummary,
 } from "@otterdeploy/shared/compose";
+import type {
+  ReleasePhase,
+  ReleaseState,
+  ReleaseStep,
+} from "@otterdeploy/shared/deployment-release";
 import type { FrameworkKind } from "@otterdeploy/shared/framework";
 import type {
   DeploymentId,
@@ -1051,6 +1056,36 @@ export const deployment = pgTable(
     // See system-health/down-watch.ts (listExpected / listMidDeploy).
     index("deployment_status_idx").on(table.status),
   ],
+);
+
+/**
+ * The hook commands one deployment ran, and how each ended (shared
+ * deployment-release.ts). Written before a command starts and after it ends,
+ * so a builder that dies in between leaves "started, outcome unknown" behind
+ * instead of nothing. Only deployments whose service has hooks have a row.
+ */
+export const deploymentRelease = pgTable(
+  "deployment_release",
+  {
+    deploymentId: text("deployment_id")
+      .primaryKey()
+      .$type<DeploymentId>()
+      .references(() => deployment.id, { onDelete: "cascade" }),
+    /** Hooks of one project run one at a time: its services often share a database. */
+    projectId: text("project_id")
+      .notNull()
+      .$type<ProjectId>()
+      .references(() => project.id, { onDelete: "cascade" }),
+    state: text("state").$type<ReleaseState>().notNull(),
+    failedPhase: text("failed_phase").$type<ReleasePhase>(),
+    steps: jsonb("steps").$type<ReleaseStep[]>().notNull().default([]),
+    errorMessage: text("error_message"),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+    acknowledgedBy: text("acknowledged_by"),
+    recoveryNote: text("recovery_note"),
+  },
+  (table) => [index("deployment_release_project_idx").on(table.projectId)],
 );
 
 export const servicePortProtocolEnum = pgEnum("service_port_protocol", ["tcp", "udp"]);

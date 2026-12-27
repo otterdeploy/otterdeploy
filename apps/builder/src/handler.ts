@@ -18,9 +18,11 @@
  * (or bumping BUILDER_CONCURRENCY).
  */
 
+import type { ReleaseState } from "@otterdeploy/shared/deployment-release";
 import type { DeploymentId } from "@otterdeploy/shared/id";
 
 import { reportPreviewBuildOutcome } from "@otterdeploy/api/git/preview-report";
+import { closeRelease } from "@otterdeploy/api/routers/deployment/release-state";
 import { env } from "@otterdeploy/env/server";
 import { defineJob } from "@otterdeploy/jobs";
 import { DeployTriggeredPayload, deployTriggeredJob } from "@otterdeploy/jobs/jobs/deploy";
@@ -237,6 +239,16 @@ async function runOrAdoptHelper(
   return runHelperContainer(deploymentId, helperRunCommand(deploymentId, opts));
 }
 
+/** Close the deployment's release, if it has one. Null when it has none. */
+async function settleRelease(deploymentId: DeploymentId): Promise<ReleaseState | null> {
+  const settled = await Result.tryPromise({
+    try: () => closeRelease(deploymentId),
+    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+  });
+  // Unreadable is treated as a hook in doubt: never a reason to run it again.
+  return settled.isOk() ? settled.value : "requires-attention";
+}
+
 export function makeBuildJob() {
   return defineJob({
     name: deployTriggeredJob.name,
@@ -295,6 +307,8 @@ export function makeBuildJob() {
               log,
             );
             const status = await getDeploymentStatus(deploymentId).catch(() => null);
+            // The helper is gone, so nothing will finish its hooks any more.
+            const release = await settleRelease(deploymentId);
 
             // An operator cancelled while this was building: the control plane
             // wrote `cancelled` and THEN force-removed the container, so the
@@ -309,6 +323,17 @@ export function makeBuildJob() {
             }
 
             const unconverged = status === "pending" || status === "building";
+
+            if (unconverged && release !== null) {
+              // Its hooks may have run, and they are never run twice.
+              const reason =
+                release === "requires-attention"
+                  ? "The build stopped while a hook was running. Check the database before deploying again."
+                  : "The build stopped after its hooks ran. Deploy again to finish.";
+              await markFailed(deploymentId, reason).catch(() => undefined);
+              outcome = { ok: false, error: reason };
+              break;
+            }
 
             if (unconverged && attempt < MAX_ATTEMPTS) {
               log.warn({
