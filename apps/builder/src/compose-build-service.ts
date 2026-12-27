@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import type { LogSink } from "./log-stream";
 
 import { cachePathFor } from "./buildx";
+import { withCommitBuildArgs } from "./commit-build-args";
 import { dockerPush } from "./docker-push";
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
@@ -22,6 +23,22 @@ import { BuildStepError } from "./errors";
 import { railpackBuild } from "./railpack";
 import { NO_SERVICE_BUILD_ENV } from "./railpack-env";
 import { type RegistryCredentialSource, resolvePushCredentials } from "./registry-credential";
+
+/**
+ * The commit args this service's Dockerfile declares. A name the compose file
+ * sets itself (`build.args`) is left out: that value is the person's, and the
+ * builder does not forward compose `build.args`, so passing the commit under
+ * the same name would quietly replace it.
+ */
+function composeBuildArgs(input: {
+  build: ParsedBuild;
+  dockerfile: string;
+  commitSha: string | null;
+}): Record<string, string> {
+  const own = input.build.args ?? {};
+  const args = withCommitBuildArgs({ ...input, configured: {} });
+  return Object.fromEntries(Object.entries(args).filter(([name]) => !Object.hasOwn(own, name)));
+}
 
 /** Build one compose `build:` service to its own image and push it when the
  *  stack binds an external registry. Resolves to the `:<sha>` tag. */
@@ -34,6 +51,8 @@ export function buildComposeService(args: {
   registry: RegistryCredentialSource | null;
   workDir: string;
   gitSha: string;
+  /** The full commit being built, or null for an inline stack. */
+  commitSha: string | null;
   cacheBuilder: string | null;
   sink: LogSink;
 }): Promise<Result<string, BuildStepError>> {
@@ -64,11 +83,8 @@ export function buildComposeService(args: {
         for (const w of resolution.warnings) sink.system(w);
         if (resolution.kind === "dockerfile") {
           // Fail fast on unsupported instructions before docker runs.
-          assertDockerfileValid(
-            readFileSync(resolution.dockerfilePath, "utf8"),
-            (m) => sink.system(m),
-            "compose",
-          );
+          const dockerfile = readFileSync(resolution.dockerfilePath, "utf8");
+          assertDockerfileValid(dockerfile, (m) => sink.system(m), "compose");
           return dockerfileBuild({
             workDir,
             sourceSubdir: subdir || null,
@@ -77,6 +93,7 @@ export function buildComposeService(args: {
             relativePath: resolution.relativePath,
             imageRepository: repoBase,
             sha: gitSha,
+            buildArgs: composeBuildArgs({ build, dockerfile, commitSha: args.commitSha }),
             builderName: cacheBuilder,
             cachePath,
             sink,

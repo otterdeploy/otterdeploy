@@ -167,6 +167,7 @@ export async function runComposeBuild(
         registry: ctx.registry,
         workDir,
         gitSha,
+        commitSha: ctx.compose.source === "inline" ? null : gitSha,
         cacheBuilder,
         sink,
       });

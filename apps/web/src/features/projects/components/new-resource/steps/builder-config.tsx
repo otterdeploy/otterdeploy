@@ -94,11 +94,7 @@ export function BuilderConfig({ builderId }: { builderId: string }) {
         </div>
         <div className="mt-2.5">
           <Field label="Build args (one per line, KEY=value)">
-            <Textarea
-              className="font-mono"
-              rows={3}
-              placeholder={"NODE_VERSION=24\nGIT_SHA=$COMMIT_SHA"}
-            />
+            <Textarea className="font-mono" rows={3} placeholder="NODE_VERSION=24" />
           </Field>
         </div>
       </Card>

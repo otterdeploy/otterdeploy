@@ -123,7 +123,8 @@ export function DockerfileBuildCard({
           <span className="text-[12px] text-foreground">Build args</span>
           <span className="text-[11px] text-muted-foreground">
             Passed as <code className="font-mono">--build-arg</code>. Not secret: they land in the
-            image history; use runtime env for secrets.
+            image history; use runtime env for secrets. Git builds also fill in{" "}
+            <code className="font-mono">SOURCE_COMMIT</code> when the Dockerfile declares it.
           </span>
         </div>
 

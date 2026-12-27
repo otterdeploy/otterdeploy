@@ -15,6 +15,7 @@ import type { TurboCacheEnv } from "./buildx";
 import type { LogSink } from "./log-stream";
 import type { ServiceBuildEnv } from "./railpack-env";
 
+import { withCommitBuildArgs } from "./commit-build-args";
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
 import { railpackBuild } from "./railpack";
@@ -33,7 +34,10 @@ export async function runImageBuild(args: {
   workDir: string;
   sourceSubdir: string | null;
   imageRepository: string;
+  /** The image tag: the commit for a git build, the deployment id for an upload. */
   gitSha: string;
+  /** The full commit being built, or null when the source is not a commit. */
+  commitSha: string | null;
   cacheBuilder: string | null;
   cachePath: string | null;
   /** Per-deploy cache bypass ("Redeploy without cache"). */
@@ -41,7 +45,8 @@ export async function runImageBuild(args: {
   /** Turbo remote-cache credentials, empty when disabled. */
   turboCache: TurboCacheEnv;
   /** The service's resolved env. Railpack builds see it (build-env.ts); a
-   *  Dockerfile build takes only its declared `buildArgs`, as before. */
+   *  Dockerfile build takes only its configured `buildArgs`, plus the commit
+   *  args it declares (commit-build-args.ts). */
   serviceEnv: ServiceBuildEnv;
   sink: LogSink;
 }): Promise<{ shaTag: string; latestTag: string; buildDir: string; imageBuilder: ImageBuilder }> {
@@ -63,7 +68,8 @@ export async function runImageBuild(args: {
   if (resolution.kind === "dockerfile") {
     // Fail fast on unsupported instructions BEFORE invoking docker, and say up
     // front what happens to a VOLUME (backed after the build, ./image-volumes).
-    assertDockerfileValid(readFileSync(resolution.dockerfilePath, "utf8"), (m) => sink.system(m));
+    const dockerfile = readFileSync(resolution.dockerfilePath, "utf8");
+    assertDockerfileValid(dockerfile, (m) => sink.system(m));
     const built = await dockerfileBuild({
       workDir,
       sourceSubdir,
@@ -72,10 +78,14 @@ export async function runImageBuild(args: {
       relativePath: resolution.relativePath,
       imageRepository,
       sha: gitSha,
-      // Build-args only apply to the Dockerfile builder; an `auto` build that
-      // resolves to a Dockerfile carries none (none configurable).
-      buildArgs:
-        buildConfig?.builder === "dockerfile" ? (buildConfig.buildArgs ?? undefined) : undefined,
+      // Configured build-args only apply to the Dockerfile builder; an `auto`
+      // build that resolves to a Dockerfile has none to configure, but still
+      // learns its commit.
+      buildArgs: withCommitBuildArgs({
+        dockerfile,
+        commitSha: args.commitSha,
+        configured: (buildConfig?.builder === "dockerfile" ? buildConfig.buildArgs : null) ?? {},
+      }),
       builderName: cacheBuilder,
       cachePath,
       noCache,

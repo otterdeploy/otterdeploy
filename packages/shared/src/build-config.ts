@@ -54,7 +54,9 @@ export type BuildAutoConfig = BuildCommon & {
  *  `buildArgs` are passed to `docker build` as `--build-arg key=value`. Plain
  *  build-time variables (NOT secrets: they land in the image history, same as
  *  any `--build-arg`). Use them for non-sensitive build toggles; for secrets,
- *  prefer runtime env on the service. Unset = no build-args.
+ *  prefer runtime env on the service. A git build also passes the commit to a
+ *  Dockerfile that declares `OTTERDEPLOY_GIT_COMMIT_SHA` or `SOURCE_COMMIT`;
+ *  a value set here wins over it.
  *
  *  `dockerfileContext` anchors the BUILD CONTEXT, a separate question from
  *  where the Dockerfile lives. A monorepo Dockerfile sits in the app's subdir

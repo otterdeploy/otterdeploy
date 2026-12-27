@@ -93,6 +93,37 @@ least one path matches; when unset, every push redeploys.
   [environment variable](/docs/guides/environment) for anything sensitive.
 </Callout>
 
+#### The commit being built
+
+A build from git passes the full commit id to a Dockerfile that declares one of
+these args. Nothing has to be configured:
+
+| Build arg | Value |
+| --- | --- |
+| `OTTERDEPLOY_GIT_COMMIT_SHA` | The full commit id being built |
+| `SOURCE_COMMIT` | The same value, under the name Coolify uses |
+
+```dockerfile
+FROM node:24-slim
+WORKDIR /app
+COPY . .
+RUN npm ci && npm run build
+
+# Last, so a new commit reruns only what follows.
+ARG SOURCE_COMMIT
+RUN echo "$SOURCE_COMMIT" > /app/version
+```
+
+- A value you set yourself in `buildArgs` wins.
+- A Dockerfile that declares neither gets neither, so its layer cache is
+  unaffected. One that does reruns every `RUN` after the `ARG` on each new
+  commit, so declare it as late as you can.
+- In a multi-stage Dockerfile, declare the `ARG` in the stage that reads it.
+- An uploaded source and an inline compose stack have no commit, so neither arg
+  is set. Give the `ARG` a default if the same Dockerfile builds both ways.
+- The Dockerfiles of a compose stack deployed from git get them too, unless the
+  compose file sets the same name under `build.args`.
+
 ### Monorepos
 
 A service in a monorepo sets `sourceSubdir` to its app folder. When the repo
