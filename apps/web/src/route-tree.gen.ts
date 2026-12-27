@@ -20,6 +20,7 @@ import { Route as OnboardingIndexRouteImport } from "./routes/onboarding/index"
 import { Route as OnboardingCreateOrganizationRouteImport } from "./routes/onboarding/create-organization"
 import { Route as AppOrgSlugSettingsLayoutRouteImport } from "./routes/_app/$orgSlug/_settings/layout"
 import { Route as AppOrgSlugShellLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/layout"
+import { Route as StatusOrganizationSlugPageSlugRouteImport } from "./routes/status.$organizationSlug.$pageSlug"
 import { Route as AppOrgSlugSettingsInstanceLayoutRouteImport } from "./routes/_app/$orgSlug/_settings/instance/layout"
 import { Route as AppOrgSlugShellIndexRouteImport } from "./routes/_app/$orgSlug/_shell/index"
 import { Route as AppOrgSlugShellEdgeLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/edge/layout"
@@ -42,6 +43,7 @@ import { Route as AppOrgSlugShellDataQueryRouteImport } from "./routes/_app/$org
 import { Route as AppOrgSlugShellEdgeIndexRouteImport } from "./routes/_app/$orgSlug/_shell/edge/index"
 import { Route as AppOrgSlugShellEdgeConfigRouteImport } from "./routes/_app/$orgSlug/_shell/edge/config"
 import { Route as AppOrgSlugShellEdgeEventsRouteImport } from "./routes/_app/$orgSlug/_shell/edge/events"
+import { Route as AppOrgSlugShellMonitoringIndexRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/index"
 import { Route as AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/layout"
 import { Route as AppOrgSlugShellProjectsIndexRouteImport } from "./routes/_app/$orgSlug/_shell/projects/index"
 import { Route as AppOrgSlugShellProjectsProjectSlugLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/layout"
@@ -69,6 +71,7 @@ import { Route as AppOrgSlugShellMonitoringAnalyticsFunnelsRouteImport } from ".
 import { Route as AppOrgSlugShellMonitoringAnalyticsRealtimeRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/realtime"
 import { Route as AppOrgSlugShellMonitoringAnalyticsSetupRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/setup"
 import { Route as AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/analytics/traffic"
+import { Route as AppOrgSlugShellMonitoringStatusPagesPageIdRouteImport } from "./routes/_app/$orgSlug/_shell/monitoring/status-pages/$pageId"
 import { Route as AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/_canvas/layout"
 import { Route as AppOrgSlugShellProjectsProjectSlugSettingsRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/settings"
 import { Route as AppOrgSlugShellProjectsProjectSlugVariablesRouteImport } from "./routes/_app/$orgSlug/_shell/projects/$projectSlug/variables"
@@ -175,6 +178,12 @@ const AppOrgSlugShellLayoutRoute = AppOrgSlugShellLayoutRouteImport.update({
   id: "/_shell",
   getParentRoute: () => AppOrgSlugLayoutRoute,
 } as any)
+const StatusOrganizationSlugPageSlugRoute =
+  StatusOrganizationSlugPageSlugRouteImport.update({
+    id: "/status/$organizationSlug/$pageSlug",
+    path: "/status/$organizationSlug/$pageSlug",
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppOrgSlugSettingsInstanceLayoutRoute =
   AppOrgSlugSettingsInstanceLayoutRouteImport.update({
     id: "/instance",
@@ -304,6 +313,12 @@ const AppOrgSlugShellEdgeEventsRoute =
     id: "/events",
     path: "/events",
     getParentRoute: () => AppOrgSlugShellEdgeLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringIndexRoute =
+  AppOrgSlugShellMonitoringIndexRouteImport.update({
+    id: "/monitoring/",
+    path: "/monitoring/",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
 const AppOrgSlugShellMonitoringAnalyticsLayoutRoute =
   AppOrgSlugShellMonitoringAnalyticsLayoutRouteImport.update({
@@ -466,6 +481,12 @@ const AppOrgSlugShellMonitoringAnalyticsTrafficRoute =
     id: "/traffic",
     path: "/traffic",
     getParentRoute: () => AppOrgSlugShellMonitoringAnalyticsLayoutRoute,
+  } as any)
+const AppOrgSlugShellMonitoringStatusPagesPageIdRoute =
+  AppOrgSlugShellMonitoringStatusPagesPageIdRouteImport.update({
+    id: "/monitoring/status-pages/$pageId",
+    path: "/monitoring/status-pages/$pageId",
+    getParentRoute: () => AppOrgSlugShellLayoutRoute,
   } as any)
 const AppOrgSlugShellProjectsProjectSlugCanvasLayoutRoute =
   AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteImport.update({
@@ -830,6 +851,7 @@ export interface FileRoutesByFullPath {
   "/accept-invite/$invitationId": typeof AcceptInviteInvitationIdRoute
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
   "/onboarding/": typeof OnboardingIndexRoute
+  "/status/$organizationSlug/$pageSlug": typeof StatusOrganizationSlugPageSlugRoute
   "/$orgSlug/instance": typeof AppOrgSlugSettingsInstanceLayoutRouteWithChildren
   "/$orgSlug/edge": typeof AppOrgSlugShellEdgeLayoutRouteWithChildren
   "/$orgSlug/templates": typeof AppOrgSlugShellTemplatesRoute
@@ -861,6 +883,7 @@ export interface FileRoutesByFullPath {
   "/$orgSlug/workspace/": typeof AppOrgSlugSettingsWorkspaceIndexRoute
   "/$orgSlug/data/": typeof AppOrgSlugShellDataIndexRoute
   "/$orgSlug/edge/": typeof AppOrgSlugShellEdgeIndexRoute
+  "/$orgSlug/monitoring/": typeof AppOrgSlugShellMonitoringIndexRoute
   "/$orgSlug/projects/": typeof AppOrgSlugShellProjectsIndexRoute
   "/$orgSlug/servers/$serverId/containers": typeof AppOrgSlugShellServersServerIdContainersLayoutRouteWithChildren
   "/$orgSlug/servers/new": typeof AppOrgSlugShellServersFleetNewLayoutRouteWithChildren
@@ -876,6 +899,7 @@ export interface FileRoutesByFullPath {
   "/$orgSlug/monitoring/analytics/realtime": typeof AppOrgSlugShellMonitoringAnalyticsRealtimeRoute
   "/$orgSlug/monitoring/analytics/setup": typeof AppOrgSlugShellMonitoringAnalyticsSetupRoute
   "/$orgSlug/monitoring/analytics/traffic": typeof AppOrgSlugShellMonitoringAnalyticsTrafficRoute
+  "/$orgSlug/monitoring/status-pages/$pageId": typeof AppOrgSlugShellMonitoringStatusPagesPageIdRoute
   "/$orgSlug/projects/$projectSlug/settings": typeof AppOrgSlugShellProjectsProjectSlugSettingsRoute
   "/$orgSlug/projects/$projectSlug/variables": typeof AppOrgSlugShellProjectsProjectSlugVariablesRoute
   "/$orgSlug/servers/$serverId/logs": typeof AppOrgSlugShellServersServerIdLogsRoute
@@ -938,6 +962,7 @@ export interface FileRoutesByTo {
   "/onboarding/create-organization": typeof OnboardingCreateOrganizationRoute
   "/": typeof AppIndexRoute
   "/onboarding": typeof OnboardingIndexRoute
+  "/status/$organizationSlug/$pageSlug": typeof StatusOrganizationSlugPageSlugRoute
   "/$orgSlug/templates": typeof AppOrgSlugShellTemplatesRoute
   "/$orgSlug/terminal": typeof AppOrgSlugShellTerminalRoute
   "/$orgSlug/projects/$projectSlug": typeof AppOrgSlugShellProjectsProjectSlugCanvasIndexRoute
@@ -962,6 +987,7 @@ export interface FileRoutesByTo {
   "/$orgSlug/workspace": typeof AppOrgSlugSettingsWorkspaceIndexRoute
   "/$orgSlug/data": typeof AppOrgSlugShellDataIndexRoute
   "/$orgSlug/edge": typeof AppOrgSlugShellEdgeIndexRoute
+  "/$orgSlug/monitoring": typeof AppOrgSlugShellMonitoringIndexRoute
   "/$orgSlug/projects": typeof AppOrgSlugShellProjectsIndexRoute
   "/$orgSlug/workspace/webhooks/inbound": typeof AppOrgSlugSettingsWorkspaceWebhooksInboundRoute
   "/$orgSlug/data/backups/destinations": typeof AppOrgSlugShellDataBackupsDestinationsRoute
@@ -975,6 +1001,7 @@ export interface FileRoutesByTo {
   "/$orgSlug/monitoring/analytics/realtime": typeof AppOrgSlugShellMonitoringAnalyticsRealtimeRoute
   "/$orgSlug/monitoring/analytics/setup": typeof AppOrgSlugShellMonitoringAnalyticsSetupRoute
   "/$orgSlug/monitoring/analytics/traffic": typeof AppOrgSlugShellMonitoringAnalyticsTrafficRoute
+  "/$orgSlug/monitoring/status-pages/$pageId": typeof AppOrgSlugShellMonitoringStatusPagesPageIdRoute
   "/$orgSlug/projects/$projectSlug/settings": typeof AppOrgSlugShellProjectsProjectSlugSettingsRoute
   "/$orgSlug/projects/$projectSlug/variables": typeof AppOrgSlugShellProjectsProjectSlugVariablesRoute
   "/$orgSlug/servers/$serverId/logs": typeof AppOrgSlugShellServersServerIdLogsRoute
@@ -1037,6 +1064,7 @@ export interface FileRoutesById {
   "/onboarding/": typeof OnboardingIndexRoute
   "/_app/$orgSlug/_settings": typeof AppOrgSlugSettingsLayoutRouteWithChildren
   "/_app/$orgSlug/_shell": typeof AppOrgSlugShellLayoutRouteWithChildren
+  "/status/$organizationSlug/$pageSlug": typeof StatusOrganizationSlugPageSlugRoute
   "/_app/$orgSlug/_settings/instance": typeof AppOrgSlugSettingsInstanceLayoutRouteWithChildren
   "/_app/$orgSlug/_shell/edge": typeof AppOrgSlugShellEdgeLayoutRouteWithChildren
   "/_app/$orgSlug/_shell/templates": typeof AppOrgSlugShellTemplatesRoute
@@ -1068,6 +1096,7 @@ export interface FileRoutesById {
   "/_app/$orgSlug/_settings/workspace/": typeof AppOrgSlugSettingsWorkspaceIndexRoute
   "/_app/$orgSlug/_shell/data/": typeof AppOrgSlugShellDataIndexRoute
   "/_app/$orgSlug/_shell/edge/": typeof AppOrgSlugShellEdgeIndexRoute
+  "/_app/$orgSlug/_shell/monitoring/": typeof AppOrgSlugShellMonitoringIndexRoute
   "/_app/$orgSlug/_shell/projects/": typeof AppOrgSlugShellProjectsIndexRoute
   "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas": typeof AppOrgSlugShellProjectsProjectSlugCanvasLayoutRouteWithChildren
   "/_app/$orgSlug/_shell/servers/$serverId/containers": typeof AppOrgSlugShellServersServerIdContainersLayoutRouteWithChildren
@@ -1084,6 +1113,7 @@ export interface FileRoutesById {
   "/_app/$orgSlug/_shell/monitoring/analytics/realtime": typeof AppOrgSlugShellMonitoringAnalyticsRealtimeRoute
   "/_app/$orgSlug/_shell/monitoring/analytics/setup": typeof AppOrgSlugShellMonitoringAnalyticsSetupRoute
   "/_app/$orgSlug/_shell/monitoring/analytics/traffic": typeof AppOrgSlugShellMonitoringAnalyticsTrafficRoute
+  "/_app/$orgSlug/_shell/monitoring/status-pages/$pageId": typeof AppOrgSlugShellMonitoringStatusPagesPageIdRoute
   "/_app/$orgSlug/_shell/projects/$projectSlug/settings": typeof AppOrgSlugShellProjectsProjectSlugSettingsRoute
   "/_app/$orgSlug/_shell/projects/$projectSlug/variables": typeof AppOrgSlugShellProjectsProjectSlugVariablesRoute
   "/_app/$orgSlug/_shell/servers/$serverId/logs": typeof AppOrgSlugShellServersServerIdLogsRoute
@@ -1148,6 +1178,7 @@ export interface FileRouteTypes {
     | "/accept-invite/$invitationId"
     | "/onboarding/create-organization"
     | "/onboarding/"
+    | "/status/$organizationSlug/$pageSlug"
     | "/$orgSlug/instance"
     | "/$orgSlug/edge"
     | "/$orgSlug/templates"
@@ -1179,6 +1210,7 @@ export interface FileRouteTypes {
     | "/$orgSlug/workspace/"
     | "/$orgSlug/data/"
     | "/$orgSlug/edge/"
+    | "/$orgSlug/monitoring/"
     | "/$orgSlug/projects/"
     | "/$orgSlug/servers/$serverId/containers"
     | "/$orgSlug/servers/new"
@@ -1194,6 +1226,7 @@ export interface FileRouteTypes {
     | "/$orgSlug/monitoring/analytics/realtime"
     | "/$orgSlug/monitoring/analytics/setup"
     | "/$orgSlug/monitoring/analytics/traffic"
+    | "/$orgSlug/monitoring/status-pages/$pageId"
     | "/$orgSlug/projects/$projectSlug/settings"
     | "/$orgSlug/projects/$projectSlug/variables"
     | "/$orgSlug/servers/$serverId/logs"
@@ -1256,6 +1289,7 @@ export interface FileRouteTypes {
     | "/onboarding/create-organization"
     | "/"
     | "/onboarding"
+    | "/status/$organizationSlug/$pageSlug"
     | "/$orgSlug/templates"
     | "/$orgSlug/terminal"
     | "/$orgSlug/projects/$projectSlug"
@@ -1280,6 +1314,7 @@ export interface FileRouteTypes {
     | "/$orgSlug/workspace"
     | "/$orgSlug/data"
     | "/$orgSlug/edge"
+    | "/$orgSlug/monitoring"
     | "/$orgSlug/projects"
     | "/$orgSlug/workspace/webhooks/inbound"
     | "/$orgSlug/data/backups/destinations"
@@ -1293,6 +1328,7 @@ export interface FileRouteTypes {
     | "/$orgSlug/monitoring/analytics/realtime"
     | "/$orgSlug/monitoring/analytics/setup"
     | "/$orgSlug/monitoring/analytics/traffic"
+    | "/$orgSlug/monitoring/status-pages/$pageId"
     | "/$orgSlug/projects/$projectSlug/settings"
     | "/$orgSlug/projects/$projectSlug/variables"
     | "/$orgSlug/servers/$serverId/logs"
@@ -1354,6 +1390,7 @@ export interface FileRouteTypes {
     | "/onboarding/"
     | "/_app/$orgSlug/_settings"
     | "/_app/$orgSlug/_shell"
+    | "/status/$organizationSlug/$pageSlug"
     | "/_app/$orgSlug/_settings/instance"
     | "/_app/$orgSlug/_shell/edge"
     | "/_app/$orgSlug/_shell/templates"
@@ -1385,6 +1422,7 @@ export interface FileRouteTypes {
     | "/_app/$orgSlug/_settings/workspace/"
     | "/_app/$orgSlug/_shell/data/"
     | "/_app/$orgSlug/_shell/edge/"
+    | "/_app/$orgSlug/_shell/monitoring/"
     | "/_app/$orgSlug/_shell/projects/"
     | "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas"
     | "/_app/$orgSlug/_shell/servers/$serverId/containers"
@@ -1401,6 +1439,7 @@ export interface FileRouteTypes {
     | "/_app/$orgSlug/_shell/monitoring/analytics/realtime"
     | "/_app/$orgSlug/_shell/monitoring/analytics/setup"
     | "/_app/$orgSlug/_shell/monitoring/analytics/traffic"
+    | "/_app/$orgSlug/_shell/monitoring/status-pages/$pageId"
     | "/_app/$orgSlug/_shell/projects/$projectSlug/settings"
     | "/_app/$orgSlug/_shell/projects/$projectSlug/variables"
     | "/_app/$orgSlug/_shell/servers/$serverId/logs"
@@ -1463,6 +1502,7 @@ export interface RootRouteChildren {
   AcceptInviteInvitationIdRoute: typeof AcceptInviteInvitationIdRoute
   OnboardingCreateOrganizationRoute: typeof OnboardingCreateOrganizationRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  StatusOrganizationSlugPageSlugRoute: typeof StatusOrganizationSlugPageSlugRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -1543,6 +1583,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/$orgSlug"
       preLoaderRoute: typeof AppOrgSlugShellLayoutRouteImport
       parentRoute: typeof AppOrgSlugLayoutRoute
+    }
+    "/status/$organizationSlug/$pageSlug": {
+      id: "/status/$organizationSlug/$pageSlug"
+      path: "/status/$organizationSlug/$pageSlug"
+      fullPath: "/status/$organizationSlug/$pageSlug"
+      preLoaderRoute: typeof StatusOrganizationSlugPageSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     "/_app/$orgSlug/_settings/instance": {
       id: "/_app/$orgSlug/_settings/instance"
@@ -1697,6 +1744,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/$orgSlug/edge/events"
       preLoaderRoute: typeof AppOrgSlugShellEdgeEventsRouteImport
       parentRoute: typeof AppOrgSlugShellEdgeLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/": {
+      id: "/_app/$orgSlug/_shell/monitoring/"
+      path: "/monitoring"
+      fullPath: "/$orgSlug/monitoring/"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringIndexRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_shell/monitoring/analytics": {
       id: "/_app/$orgSlug/_shell/monitoring/analytics"
@@ -1886,6 +1940,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/$orgSlug/monitoring/analytics/traffic"
       preLoaderRoute: typeof AppOrgSlugShellMonitoringAnalyticsTrafficRouteImport
       parentRoute: typeof AppOrgSlugShellMonitoringAnalyticsLayoutRoute
+    }
+    "/_app/$orgSlug/_shell/monitoring/status-pages/$pageId": {
+      id: "/_app/$orgSlug/_shell/monitoring/status-pages/$pageId"
+      path: "/monitoring/status-pages/$pageId"
+      fullPath: "/$orgSlug/monitoring/status-pages/$pageId"
+      preLoaderRoute: typeof AppOrgSlugShellMonitoringStatusPagesPageIdRouteImport
+      parentRoute: typeof AppOrgSlugShellLayoutRoute
     }
     "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas": {
       id: "/_app/$orgSlug/_shell/projects/$projectSlug/_canvas"
@@ -2650,9 +2711,11 @@ interface AppOrgSlugShellLayoutRouteChildren {
   AppOrgSlugShellWorkspaceSecretProvidersRoute: typeof AppOrgSlugShellWorkspaceSecretProvidersRoute
   AppOrgSlugShellWorkspaceSshKeysRoute: typeof AppOrgSlugShellWorkspaceSshKeysRoute
   AppOrgSlugShellDataIndexRoute: typeof AppOrgSlugShellDataIndexRoute
+  AppOrgSlugShellMonitoringIndexRoute: typeof AppOrgSlugShellMonitoringIndexRoute
   AppOrgSlugShellProjectsIndexRoute: typeof AppOrgSlugShellProjectsIndexRoute
   AppOrgSlugShellDataBackupsDestinationsRoute: typeof AppOrgSlugShellDataBackupsDestinationsRoute
   AppOrgSlugShellDataBackupsSchedulesRoute: typeof AppOrgSlugShellDataBackupsSchedulesRoute
+  AppOrgSlugShellMonitoringStatusPagesPageIdRoute: typeof AppOrgSlugShellMonitoringStatusPagesPageIdRoute
   AppOrgSlugShellWorkspaceGitProviderIdRoute: typeof AppOrgSlugShellWorkspaceGitProviderIdRoute
   AppOrgSlugShellDataBackupsIndexRoute: typeof AppOrgSlugShellDataBackupsIndexRoute
   AppOrgSlugShellWorkspaceGitIndexRoute: typeof AppOrgSlugShellWorkspaceGitIndexRoute
@@ -2682,11 +2745,14 @@ const AppOrgSlugShellLayoutRouteChildren: AppOrgSlugShellLayoutRouteChildren = {
     AppOrgSlugShellWorkspaceSecretProvidersRoute,
   AppOrgSlugShellWorkspaceSshKeysRoute: AppOrgSlugShellWorkspaceSshKeysRoute,
   AppOrgSlugShellDataIndexRoute: AppOrgSlugShellDataIndexRoute,
+  AppOrgSlugShellMonitoringIndexRoute: AppOrgSlugShellMonitoringIndexRoute,
   AppOrgSlugShellProjectsIndexRoute: AppOrgSlugShellProjectsIndexRoute,
   AppOrgSlugShellDataBackupsDestinationsRoute:
     AppOrgSlugShellDataBackupsDestinationsRoute,
   AppOrgSlugShellDataBackupsSchedulesRoute:
     AppOrgSlugShellDataBackupsSchedulesRoute,
+  AppOrgSlugShellMonitoringStatusPagesPageIdRoute:
+    AppOrgSlugShellMonitoringStatusPagesPageIdRoute,
   AppOrgSlugShellWorkspaceGitProviderIdRoute:
     AppOrgSlugShellWorkspaceGitProviderIdRoute,
   AppOrgSlugShellDataBackupsIndexRoute: AppOrgSlugShellDataBackupsIndexRoute,
@@ -2733,6 +2799,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteInvitationIdRoute: AcceptInviteInvitationIdRoute,
   OnboardingCreateOrganizationRoute: OnboardingCreateOrganizationRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  StatusOrganizationSlugPageSlugRoute: StatusOrganizationSlugPageSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

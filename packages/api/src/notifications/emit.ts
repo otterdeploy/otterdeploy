@@ -30,6 +30,7 @@ import type { OrganizationId } from "@otterdeploy/shared/id";
  *   - service.down / service.up (src/system-health/down-watch.ts), the
  *     desired-vs-actual pass: a resource whose deployment reads `running`
  *     with no container behind it
+ *   - check.down / check.degraded / check.recovered (src/check-runner)
  *   - host.pressure    (src/metrics/sampler.ts)
  *   - cert.renewed     (src/edge-logs/cert-promote.ts)
  *   - ssh.rotated, audit.anomaly, edge.probe

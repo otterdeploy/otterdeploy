@@ -39,6 +39,7 @@ import {
   Key02Icon,
   PackageIcon,
   PlusSignIcon,
+  PulseIcon,
   ServerStack01Icon,
   Settings01Icon,
   ShieldKeyIcon,
@@ -188,6 +189,15 @@ export const OPERATIONAL_NAV: readonly NavManifestGroup[] = [
           "bandwidth",
           "latency",
         ],
+      },
+      {
+        // One destination with the four monitoring surfaces as tabs (checks,
+        // status pages, incidents, maintenance), the way Edge folds its
+        // facets: four sidebar rows for one subject would read as noise.
+        title: "Monitoring",
+        to: "/$orgSlug/monitoring",
+        icon: PulseIcon,
+        keywords: ["uptime", "checks", "status page", "incidents", "maintenance"],
       },
       {
         title: "Edge",

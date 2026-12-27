@@ -7,6 +7,7 @@
 import { startBackupScheduler } from "@otterdeploy/api/backups";
 import { desiredEdgeRevision, startEdgeWatch } from "@otterdeploy/api/caddy";
 import { claimEdgeOwnership, requestEdgeSync } from "@otterdeploy/api/caddy/edge-sync";
+import { startCheckRunner } from "@otterdeploy/api/check-runner";
 import { startEphemeralDbSweeper } from "@otterdeploy/api/ephemeral-db";
 import { startPreviewReaper } from "@otterdeploy/api/git/preview-reaper";
 import { startDataFolderSweep } from "@otterdeploy/api/lib/data-folder-sweep";
@@ -177,6 +178,10 @@ export function startBackgroundServices(): () => void {
   // exist. This is the periodic desired-vs-actual pass that catches what both
   // miss: a resource whose deployment says `running` with nothing running.
   start("service-down-watch", startServiceDownWatch);
+
+  // Health checks (Monitoring): runs each organization's checks on schedule and
+  // keeps the history their uptime is read from.
+  start("check-runner", startCheckRunner);
 
   // Edge-threat scan: flags client IPs hammering an org's domains with
   // scanner-style probes (/.env, /actuator, *.php, ?cmd=…) and emits

@@ -15,6 +15,9 @@
  *              servers, registries, routes): RBAC-governed so it can be
  *              tightened with a custom role, but NO org/member administration
  *              and no data-plane writes (database `write`) or key minting.
+ *              Members configure monitoring (checks, incidents, maintenance,
+ *              status-page drafts) but never publish a page or see who
+ *              subscribed to one.
  */
 import { createAccessControl } from "better-auth/plugins/access";
 import {
@@ -74,6 +77,16 @@ export const statements = {
   // Interactive container shells are a distinct high-risk capability. Do not
   // infer shell access from the ability to deploy or update a service.
   terminal: ["open"],
+  // Monitoring control plane: checks,
+  // incidents, maintenance windows and status-page DRAFTS (name, components,
+  // domains). Operational work, so members hold both actions.
+  monitoring: ["read", "update"],
+  // The two status-page actions with an audience outside the organization.
+  // `publish` puts a page (and every incident it carries) on the public
+  // internet; `subscribers` reads and edits the people who gave the page their
+  // email address. Both are admin/owner only, and because every API key is
+  // capped at the member role (authz/api-key-scope.ts) no key can hold them.
+  statusPage: ["publish", "subscribers"],
   // Kept in the statement catalog while platform endpoints migrate to the
   // dedicated installation-principal middleware. No organization role grants
   // these actions: organization ownership must never imply host authority.
@@ -112,6 +125,8 @@ export const member = ac.newRole({
   // credentials, and can't add/remove providers.
   vaultProvider: ["read"],
   terminal: ["open"],
+  // Configure monitoring; publishing and the subscriber list stay admin/owner.
+  monitoring: ["read", "update"],
 });
 
 /** Everything except deleting the org. */
@@ -133,6 +148,8 @@ export const admin = ac.newRole({
   mesh: ["create", "read", "update", "delete"],
   vaultProvider: ["create", "read", "update", "delete"],
   terminal: ["open"],
+  monitoring: ["read", "update"],
+  statusPage: ["publish", "subscribers"],
 });
 
 /** Full control. */
@@ -154,6 +171,8 @@ export const owner = ac.newRole({
   mesh: ["create", "read", "update", "delete"],
   vaultProvider: ["create", "read", "update", "delete"],
   terminal: ["open"],
+  monitoring: ["read", "update"],
+  statusPage: ["publish", "subscribers"],
 });
 
 export const roles = { member, admin, owner };

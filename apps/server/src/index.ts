@@ -53,6 +53,7 @@ import {
   githubManifestCallbackHandler,
   githubWebhookHandler,
   inboundWebhookHandler,
+  publicStatusPageHandler,
   terminalWebSocketHandler,
   withCanonicalDeviceOrigin,
 } from "./handlers";
@@ -387,6 +388,11 @@ app.post("/api/webhooks/github", githubWebhookHandler);
 // per-endpoint HMAC signature + optional IP allowlist, verified in the
 // handler; rides the same /api/webhooks/** identify exclusion as GitHub's.
 app.post("/api/webhooks/in/:token", inboundWebhookHandler);
+// Public status pages (Monitoring). Anonymous by design: the handler serves
+// only a page that is both public and published, and only the allowlisted
+// projection (packages/api/src/routers/monitoring/public.ts). Rides the
+// /api/public/** identify exclusion.
+app.get("/api/public/status/:organizationSlug/:pageSlug", publicStatusPageHandler);
 app.get("/api/integrations/github/install/callback", githubInstallCallbackHandler);
 app.get("/api/integrations/github/manifest/callback", githubManifestCallbackHandler);
 

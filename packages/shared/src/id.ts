@@ -105,6 +105,20 @@ export const ID_PREFIX = {
   analyticsEventDefinition: "aevd",
   analyticsFunnel: "afun",
   onboarding: "onb",
+  // monitoring control plane: checks,
+  // status pages with their components/domains/subscribers, incidents with an
+  // append-only update timeline, maintenance windows. `probeObservation` is
+  // reserved for the otterd probe runtime's results so an incident can name the
+  // observation that opened it before that runtime exists.
+  healthCheck: "chk",
+  probeObservation: "obs",
+  statusPage: "stp",
+  statusPageComponent: "spc",
+  statusPageDomain: "spd",
+  statusPageSubscriber: "sps",
+  incident: "inc",
+  incidentUpdate: "incu",
+  maintenanceWindow: "mtw",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIX)[keyof typeof ID_PREFIX];
@@ -401,6 +415,15 @@ export const idSchema: IdSchemaMap = {
   analyticsSession: zId(ID_PREFIX.analyticsSession),
   analyticsEventDefinition: zId(ID_PREFIX.analyticsEventDefinition),
   analyticsFunnel: zId(ID_PREFIX.analyticsFunnel),
+  healthCheck: zId(ID_PREFIX.healthCheck),
+  probeObservation: zId(ID_PREFIX.probeObservation),
+  statusPage: zId(ID_PREFIX.statusPage),
+  statusPageComponent: zId(ID_PREFIX.statusPageComponent),
+  statusPageDomain: zId(ID_PREFIX.statusPageDomain),
+  statusPageSubscriber: zId(ID_PREFIX.statusPageSubscriber),
+  incident: zId(ID_PREFIX.incident),
+  incidentUpdate: zId(ID_PREFIX.incidentUpdate),
+  maintenanceWindow: zId(ID_PREFIX.maintenanceWindow),
 };
 
 /**

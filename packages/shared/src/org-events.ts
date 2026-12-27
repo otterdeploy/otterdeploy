@@ -22,7 +22,7 @@
  */
 
 /** Surfaces that resync: the event names them, the client refetches. */
-export const ORG_STREAM_COLLECTIONS = ["activity", "inbox", "servers"] as const;
+export const ORG_STREAM_COLLECTIONS = ["activity", "inbox", "monitoring", "servers"] as const;
 
 export type OrgStreamCollection = (typeof ORG_STREAM_COLLECTIONS)[number];
 

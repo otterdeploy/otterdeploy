@@ -1,5 +1,6 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
+import { ORG_STREAM_COLLECTIONS } from "@otterdeploy/shared/org-events";
 import * as z from "zod";
 
 import { proxyRouteSchema } from "../project/contract";
@@ -98,7 +99,7 @@ const dataConnectionEventRowSchema = z.object({
 const orgCollectionEventSchema = z.discriminatedUnion("op", [
   z.object({
     protocol: z.literal(1),
-    collection: z.enum(["activity", "inbox", "servers"]),
+    collection: z.enum(ORG_STREAM_COLLECTIONS),
     scope: orgScopeSchema,
     op: z.literal("resync"),
   }),
