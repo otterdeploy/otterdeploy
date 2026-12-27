@@ -39,11 +39,13 @@ const metricExporter = new OTLPMetricExporter({
 const sdk = new NodeSDK({
   resource,
   traceExporter,
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: metricExporter,
-    // Export metrics every 30 seconds
-    exportIntervalMillis: 30000,
-  }),
+  metricReaders: [
+    new PeriodicExportingMetricReader({
+      exporter: metricExporter,
+      // Export metrics every 30 seconds
+      exportIntervalMillis: 30000,
+    }),
+  ],
   instrumentations: [
     getNodeAutoInstrumentations({
       // Disable fs instrumentation to reduce noise
