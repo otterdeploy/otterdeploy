@@ -28,6 +28,7 @@ const endpoint: InboundEndpoint = {
   createdAt: new Date(0),
   updatedAt: new Date(0),
   $synced: true,
+  $hasPendingWrites: false,
   $origin: "remote",
   $key: id,
   $collectionId: "inbound",
