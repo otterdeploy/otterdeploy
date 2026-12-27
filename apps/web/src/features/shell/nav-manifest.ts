@@ -197,15 +197,7 @@ export const OPERATIONAL_NAV: readonly NavManifestGroup[] = [
         title: "Monitoring",
         to: "/$orgSlug/monitoring",
         icon: PulseIcon,
-        keywords: [
-          "uptime",
-          "checks",
-          "status page",
-          "incidents",
-          "maintenance",
-          "health",
-          "probe",
-        ],
+        keywords: ["uptime", "checks", "status page", "incidents", "maintenance"],
       },
       {
         title: "Edge",

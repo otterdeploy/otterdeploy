@@ -11,7 +11,15 @@
  * `kind` + `id` identify; `label` is for people; `project` is the slug the
  * client needs to route to a service (a resource id alone has no URL).
  */
-export type InboxSubjectKind = "server" | "service" | "backup" | "edge" | "account" | "check";
+export const INBOX_SUBJECT_KINDS = [
+  "server",
+  "service",
+  "backup",
+  "edge",
+  "account",
+  "check",
+] as const;
+export type InboxSubjectKind = (typeof INBOX_SUBJECT_KINDS)[number];
 
 export interface InboxSubject {
   kind: InboxSubjectKind;
@@ -19,15 +27,6 @@ export interface InboxSubject {
   label: string;
   project?: string;
 }
-
-const KINDS: readonly InboxSubjectKind[] = [
-  "server",
-  "service",
-  "backup",
-  "edge",
-  "account",
-  "check",
-];
 
 /** The `data` keys the subject occupies. Readers hide them from detail views. */
 export const SUBJECT_DATA_KEYS = [
@@ -66,12 +65,12 @@ export function decodeSubject(
   const id = str(data.subjectId);
   const label = str(data.subjectLabel);
   if (kind === null || id === null || label === null) return null;
-  if (!KINDS.some((k) => k === kind)) return null;
+  if (!INBOX_SUBJECT_KINDS.some((k) => k === kind)) return null;
   const project = str(data.subjectProject);
   return { kind: kindOf(kind), id, label, ...(project ? { project } : {}) };
 }
 
 /** Narrow a validated string to the union without an assertion. */
 function kindOf(value: string): InboxSubjectKind {
-  return KINDS.find((k) => k === value) ?? "account";
+  return INBOX_SUBJECT_KINDS.find((k) => k === value) ?? "account";
 }

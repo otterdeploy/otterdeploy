@@ -6,6 +6,7 @@
  */
 import { oc } from "@orpc/contract";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
+import { INBOX_SUBJECT_KINDS } from "@otterdeploy/shared/inbox-subject";
 import * as z from "zod";
 
 import { projectRefs } from "../../authz/project-refs";
@@ -99,7 +100,7 @@ const inboxItemSchema = z.object({
 });
 
 const inboxSubjectSchema = z.object({
-  kind: z.enum(["server", "service", "backup", "edge", "account"]),
+  kind: z.enum(INBOX_SUBJECT_KINDS),
   id: z.string(),
   label: z.string(),
   project: z.string().optional(),

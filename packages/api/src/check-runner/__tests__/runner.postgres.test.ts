@@ -13,7 +13,9 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const emitted = vi.hoisted(() => ({ events: [] as { eventId: string; title: string }[] }));
+const emitted = vi.hoisted((): { events: { eventId: string; title: string }[] } => ({
+  events: [],
+}));
 vi.mock("../../notifications/emit", () => ({
   emitPlatformEvent: async (event: { eventId: string; title: string }) => {
     emitted.events.push({ eventId: event.eventId, title: event.title });

@@ -165,6 +165,7 @@ export function InboxLink({
         <Link
           to="/$orgSlug/monitoring"
           params={{ orgSlug }}
+          search={{ tab: "checks" }}
           className={className}
           onClick={onClick}
         >
