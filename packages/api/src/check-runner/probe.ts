@@ -20,7 +20,7 @@ import {
   resolveEgressAddresses,
 } from "@otterdeploy/shared/egress-policy";
 import { type CheckProtocol, type CheckState } from "@otterdeploy/shared/monitoring";
-import { withTimeout } from "@otterdeploy/shared/promise";
+import { TimeoutError, withTimeout } from "@otterdeploy/shared/promise";
 import { Temporal } from "@otterdeploy/shared/temporal";
 import { Result } from "better-result";
 import { resolve4, resolve6 } from "node:dns/promises";
@@ -66,6 +66,9 @@ function portOf(url: URL): number {
   return url.protocol === "https:" ? 443 : 80;
 }
 
+/** Nothing came back in time. */
+class NoAnswerError extends Error {}
+
 /** Reject after `timeoutMs`, whatever the socket does or fails to report. */
 function withDeadline<T>(
   timeoutMs: number,
@@ -81,10 +84,7 @@ function withDeadline<T>(
       end();
       dispose?.();
     };
-    const timer = setTimeout(
-      () => finish(() => reject(new Error(`No answer within ${timeoutMs / 1000}s`))),
-      timeoutMs,
-    );
+    const timer = setTimeout(() => finish(() => reject(new NoAnswerError())), timeoutMs);
     dispose = run({
       ok: (value) => finish(() => resolve(value)),
       fail: (error) => finish(() => reject(error)),
@@ -263,6 +263,12 @@ function run(input: ProbeTarget, policy: ProbePolicy): Promise<ProbeOutcome> {
   }
 }
 
+/** Every way an attempt can run out of time: ours, the request's, or the name lookup's. */
+const ranOutOfTime = (error: Error): boolean =>
+  error instanceof NoAnswerError ||
+  error instanceof TimeoutError ||
+  (error instanceof EgressPolicyError && /timed out/i.test(error.message));
+
 /** Run one attempt. Never throws: a failure is an outcome with its reason. */
 export async function probe(input: ProbeTarget, policy: ProbePolicy): Promise<ProbeOutcome> {
   const result = await Result.tryPromise({
@@ -275,6 +281,9 @@ export async function probe(input: ProbeTarget, policy: ProbePolicy): Promise<Pr
   return {
     state: refused ? "unknown" : "down",
     latencyMs: null,
-    message: result.error.message.slice(0, 300),
+    // The limit somebody set, not what was left of it when this step began.
+    message: ranOutOfTime(result.error)
+      ? `No answer within ${input.timeoutMs / 1_000}s`
+      : result.error.message.slice(0, 300),
   };
 }
