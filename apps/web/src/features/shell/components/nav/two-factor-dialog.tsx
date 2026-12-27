@@ -95,14 +95,11 @@ export function TwoFactorDialog({
       return res.data;
     },
     onSuccess: (data) => {
-      setTotpURI(data?.totpURI ?? "");
-      // Same structural narrowing as the session user above: the client
-      // response type doesn't guarantee `backupCodes`, so verify the shape.
-      const codesRaw: unknown =
-        data && typeof data === "object" && "backupCodes" in data ? data.backupCodes : undefined;
-      setBackupCodes(
-        Array.isArray(codesRaw) ? codesRaw.filter((c): c is string => typeof c === "string") : null,
-      );
+      // This dialog only ever asks for an authenticator app ("totp", the
+      // default); only that method answers with a secret and backup codes.
+      const setup = data?.method === "totp" ? data : null;
+      setTotpURI(setup?.totpURI ?? "");
+      setBackupCodes(setup?.backupCodes ?? null);
       // The server just attached a 2FA secret to the user record: refetch the
       // session in the background so its user object can't go stale mid-flow.
       void refreshSession();

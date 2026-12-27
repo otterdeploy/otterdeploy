@@ -16,9 +16,9 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.6.35",
-    "@better-auth/passkey": "1.6.35",
-    "@better-auth/sso": "1.6.35",
+    "@better-auth/api-key": "1.7.30",
+    "@better-auth/passkey": "1.7.30",
+    "@better-auth/sso": "1.7.30",
     "@otterdeploy/db": "workspace:*",
     "@otterdeploy/email": "workspace:*",
     "@otterdeploy/env": "workspace:*",

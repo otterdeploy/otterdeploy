@@ -34,6 +34,8 @@ export const projectSchema = createSelectSchema(project)
     lastManifestAppliedAt: true,
     // Import bookkeeping, read only by the platform import.
     importedFrom: true,
+    // better-auth's internal seat counter.
+    memberCount: true,
   })
   .extend({
     id: projectIdField,

@@ -55,12 +55,19 @@ async function twoFactorRow(userId: string) {
   return row;
 }
 
+/** Turn on the authenticator-app method and return what it hands the user. */
+async function enableTotp(headers: Headers) {
+  const enabled = await auth.api.enableTwoFactor({ body: { password: PASSWORD }, headers });
+  if (enabled.method !== "totp") throw new Error(`expected totp, got ${enabled.method}`);
+  return enabled;
+}
+
 describe("enabling two-factor auth", () => {
   it("creates the two_factor row with a zero failure count", async () => {
     const owner = await signUp("two-factor-enable");
     const headers = await signIn(owner.email);
 
-    const enabled = await auth.api.enableTwoFactor({ body: { password: PASSWORD }, headers });
+    const enabled = await enableTotp(headers);
 
     expect(enabled.totpURI).toContain("otpauth://totp/");
     expect(enabled.backupCodes.length).toBeGreaterThan(0);
@@ -73,7 +80,7 @@ describe("enabling two-factor auth", () => {
   it("counts a wrong sign-in code against the account", async () => {
     const owner = await signUp("two-factor-wrong-code");
     const headers = await signIn(owner.email);
-    const { totpURI } = await auth.api.enableTwoFactor({ body: { password: PASSWORD }, headers });
+    const { totpURI } = await enableTotp(headers);
     const secret = secretFromUri(totpURI);
 
     // Confirm the authenticator with a right code, so 2FA is on for sign-in.
