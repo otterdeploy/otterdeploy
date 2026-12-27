@@ -78,7 +78,9 @@ dashboard that binds `0.0.0.0` and still refuses connections.
     `nftables`): host-wide, blocks a banned IP at the packet level
     regardless of destination port (SSH included). Runs as a systemd
     service outside any container (upstream ships no container image, and it
-    needs to own the host's nftables).
+    needs to own the host's nftables). On the primary it hooks both `input`
+    and `forward`: without `nftables_hooks` the bouncer only covers `input`,
+    which never sees traffic to a published container port.
 - **Docker itself** is the reason layer 1 needs the `DOCKER-USER` guard
   in addition to the `input` chain: dockerd manipulates iptables/nftables
   DIRECTLY for published container ports (DNAT into `FORWARD` via its own
@@ -88,6 +90,10 @@ dashboard that binds `0.0.0.0` and still refuses connections.
   control-plane ports are different: dockerd binds them itself as plain
   host listeners, so `INPUT`-chain rules correctly gate them, no
   `DOCKER-USER` involvement needed there.
+  Docker recreates `DOCKER-USER` empty after a reboot, so on the primary
+  `otterdeploy-docker-guard.service` puts the guard back whenever
+  `docker.service` starts. Disabling that unit turns the guard off for good;
+  `install.sh update` respects it.
 - **The operator's own firewall (ufw/firewalld)**, if already active, wins
   outright: `provision_host_firewall` / `installHostFirewall` detect it and
   skip installing nftables alongside it (narrated, `firewallStatus:

@@ -2,23 +2,24 @@
  * The subnet a project's overlay network is created on.
  *
  * Docker keeps two default address pools that know nothing of each other: the
- * daemon's local pool (`default-address-pools` in daemon.json; the installer
- * sets 10.0.0.0/8) for bridges, and the swarm's pool (`--default-addr-pool` at
- * `swarm init`, 10.0.0.0/8 unless given) for overlays. With both on 10.0.0.0/8
- * the swarm hands an overlay a /24 a local bridge already holds, the network is
- * created, and every task on it is refused with "invalid pool request: Pool
- * overlaps with other one on this address space" (moby/moby#50011). The
- * swarm's pool cannot be changed after `swarm init`, so an
- * overlay is given an explicit subnet instead, from a range outside both
- * defaults and free of every network the daemon already knows.
+ * daemon's local pool (`default-address-pools` in daemon.json) for bridges, and
+ * the swarm's pool (`--default-addr-pool` at `swarm init`, 10.0.0.0/8 unless
+ * given) for overlays. The installer sets them apart (172.20.0.0/14 and
+ * 10.200.0.0/16), but older installs have both on 10.0.0.0/8. There the swarm
+ * hands an overlay a /24 a local bridge already holds, the network is created,
+ * and every task on it is refused with "invalid pool request: Pool overlaps
+ * with other one on this address space" (moby/moby#50011). The swarm's pool
+ * cannot be changed after `swarm init`, so an overlay is given an explicit
+ * subnet instead, from a range outside both defaults and free of every network
+ * the daemon already knows.
  */
 
 /** Overlay subnets come from here: the one RFC 1918 block outside every
- *  default Docker draws from. Not the installer's local pool or the swarm's
- *  pool (both 10.0.0.0/8), and not Docker's stock local pools (172.17-172.31
- *  as /16s, 192.168.0.0/16 as /20s), which a host without the installer's
- *  daemon.json (a joined worker) still uses. 256 overlays; past that the
- *  swarm allocates, as before. */
+ *  default Docker draws from. Not the installer's local and swarm pools
+ *  (172.20.0.0/14 and 10.200.0.0/16; both 10.0.0.0/8 on older installs), and
+ *  not Docker's stock local pools (172.17-172.31 as /16s, 192.168.0.0/16 as
+ *  /20s), which a host without the installer's daemon.json (a joined worker)
+ *  still uses. 256 overlays; past that the swarm allocates, as before. */
 export const OVERLAY_SUBNET_BASE = "172.16.0.0/16";
 const OVERLAY_SUBNET_SIZE = 24;
 

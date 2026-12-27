@@ -59,8 +59,8 @@
 #   OTTERDEPLOY_SWAP_SIZE     swapfile size           (default: sized from RAM, e.g. 4G)
 #   OTTERDEPLOY_SWAP_FILE     swapfile path           (default /swapfile)
 #   OTTERDEPLOY_DRY_RUN       true | false            (default false) — preview, change nothing
-#   DOCKER_ADDRESS_POOL_BASE  overlay address pool    (default 10.0.0.0/8)
-#   DOCKER_ADDRESS_POOL_SIZE  overlay subnet size     (default 24)
+#   DOCKER_ADDRESS_POOL_BASE  bridge address pool     (default 172.20.0.0/14)
+#   DOCKER_ADDRESS_POOL_SIZE  bridge subnet size      (default 24)
 
 set -Eeuo pipefail   # -E so the ERR trap is inherited into functions
 
@@ -127,7 +127,12 @@ DRY_RUN="${OTTERDEPLOY_DRY_RUN:-false}"
 ASSUME_YES="${OTTERDEPLOY_YES:-false}"   # -y/--yes: skip the interactive prompts
 VERBOSE="${OTTERDEPLOY_VERBOSE:-false}"  # -v/--verbose: mirror the full log to the terminal
 
-DOCKER_ADDRESS_POOL_BASE="${DOCKER_ADDRESS_POOL_BASE:-10.0.0.0/8}"
+# Docker's bridge pool and the swarm's overlay pool are allocated separately and
+# never see each other, so they must not share a range: with both on 10.0.0.0/8
+# the `ingress` network failed to come back after a Docker restart. Both also
+# stay clear of the ranges the platform picks from itself: 172.16.0.0/16
+# (packages/api/src/swarm/overlay-subnet.ts) and otterd's 172.24.0.0/13.
+DOCKER_ADDRESS_POOL_BASE="${DOCKER_ADDRESS_POOL_BASE:-172.20.0.0/14}"
 DOCKER_ADDRESS_POOL_SIZE="${DOCKER_ADDRESS_POOL_SIZE:-24}"
 
 REQUIRED_PORTS="80 443 $CONTROL_PLANE_PORT"   # Caddy edge (80/443) + control-plane UI (3000)
@@ -699,9 +704,35 @@ JSON
 # The platform self-inits Swarm on boot, but doing it here lets overlay
 # networking and the address pool settle before first start. Harmless under the
 # default (plain-docker) runtime.
+
+# Do two IPv4 CIDRs share an address? Compare both under the shorter prefix.
+cidrs_overlap() {
+  local IFS=. bits="${1#*/}" x=0 y=0 octet
+  if [ "${2#*/}" -lt "$bits" ]; then bits="${2#*/}"; fi
+  for octet in ${1%/*}; do x=$((x * 256 + octet)); done
+  for octet in ${2%/*}; do y=$((y * 256 + octet)); done
+  [ $((x >> (32 - bits))) -eq $((y >> (32 - bits))) ]
+}
+
+# The swarm's pool: the first range the daemon's own pools leave free. A host
+# that keeps a 10.0.0.0/8 pool from an older install gets the second one.
+swarm_address_pool() {
+  local pools candidate pool clash
+  pools="$($SUDO docker info --format '{{range .DefaultAddressPools}}{{.Base}} {{end}}' 2>/dev/null || true)"
+  for candidate in 10.200.0.0/16 172.16.0.0/16; do
+    clash=false
+    for pool in $pools; do
+      case "$pool" in *:*) continue ;; esac   # IPv6
+      if cidrs_overlap "$candidate" "$pool"; then clash=true; fi
+    done
+    if [ "$clash" = false ]; then printf '%s' "$candidate"; return 0; fi
+  done
+  return 0
+}
+
 ensure_swarm() {
   step "Ensuring Docker Swarm is initialized"
-  if dry; then say "   + would run docker swarm init --advertise-addr <primary-ip> if not already active"; return; fi
+  if dry; then say "   + would run docker swarm init --advertise-addr <primary-ip> --default-addr-pool <range outside Docker's own pool> if not already active"; return; fi
   # Read the field directly rather than `docker info | grep -q` — see
   # detect_swarm_peer_ips for why that pipeline lies under pipefail.
   if [ "$($SUDO docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)" = "active" ]; then
@@ -713,8 +744,17 @@ ensure_swarm() {
   [ -z "$addr" ] && addr="$(primary_ip)"
   [ -z "$addr" ] && addr="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
   [ -z "$addr" ] && addr="$(detect_public_host)"
-  $SUDO docker swarm init --advertise-addr "$addr" >/dev/null 2>&1 \
-    && { say " - Swarm initialized (advertise-addr $addr)"; chip "swarm active"; } \
+  # Fixed for the life of the swarm, so it has to be right here.
+  local pool pool_args=""
+  pool="$(swarm_address_pool)"
+  if [ -n "$pool" ]; then
+    pool_args="--default-addr-pool $pool --default-addr-pool-mask-length 24"
+  else
+    warn "Docker's address pool covers every range otterdeploy would give the swarm, so cluster networks may overlap local ones. Set DOCKER_ADDRESS_POOL_BASE to a smaller range before adding servers."
+  fi
+  # shellcheck disable=SC2086
+  $SUDO docker swarm init --advertise-addr "$addr" $pool_args >/dev/null 2>&1 \
+    && { say " - Swarm initialized (advertise-addr $addr, address pool ${pool:-default})"; chip "swarm active"; } \
     || warn "Swarm init skipped/failed — the platform will retry on startup."
 }
 
@@ -901,6 +941,9 @@ CROWDSEC_FIREWALL_BOUNCER_KEY=$crowdsec_firewall_bouncer_key"
   trusted_proxies="$(keep_or TRUSTED_PROXIES "$(detect_trusted_proxies)")"
   pool_line="$(env_value BRANCH_ZFS_POOL)"   # set later by provision_branching
   local deploy_runtime=docker otterd_env_lines="OTTERDEPLOY_RUNTIME=docker"
+  # Swarm is switched on by hand in .env (docs/designs/runtime.md), and added
+  # servers depend on it: a re-run must not turn it back into plain Docker.
+  if [ "$(env_value DEPLOY_RUNTIME)" = swarm ]; then deploy_runtime=swarm; fi
   if otterd_mode; then
     deploy_runtime=otterd
     otterd_env_lines="OTTERDEPLOY_RUNTIME=otterd
@@ -1140,6 +1183,10 @@ provision_branching() {
 # ufw/firewalld is already active — we don't fight an operator's existing
 # choice — or when nftables can't be installed.
 OTTERDEPLOY_NFT_RULESET=/etc/nftables-otterdeploy.conf
+DOCKER_USER_GUARD_SCRIPT=/etc/otterdeploy/docker-user-guard.sh
+DOCKER_USER_GUARD_UNIT=otterdeploy-docker-guard.service   # also named in uninstall.sh
+SYSTEMD_UNIT_DIR=/etc/systemd/system
+BOUNCER_CONFIG=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
 
 # "Is another firewall manager already in charge here?" Capture-then-match
 # rather than `cmd | grep -q`: under pipefail a match makes grep close the pipe
@@ -1257,24 +1304,65 @@ docker_user_guard_present() {
   case "$rules" in *otterdeploy-guard*) return 0 ;; *) return 1 ;; esac
 }
 
+# The rule lives in a script so the live install and every boot run the same
+# one: Docker recreates DOCKER-USER empty after a reboot, and the unit puts the
+# guard back each time docker.service starts.
 install_docker_user_guard() {
-  if ! $SUDO nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
-    say " - DOCKER-USER chain not present (Docker not started?): guard skipped, re-run once Docker is up"
-    return 0
+  $SUDO mkdir -p "$(dirname "$DOCKER_USER_GUARD_SCRIPT")"
+  write_file "$DOCKER_USER_GUARD_SCRIPT" <<EOF
+#!/bin/sh
+# Written by otterdeploy's install.sh; run by $DOCKER_USER_GUARD_UNIT.
+if ! nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
+  echo " - DOCKER-USER chain not present (Docker not started?): guard skipped"
+  exit 0
+fi
+nft -a list chain ip filter DOCKER-USER | awk '/otterdeploy-guard/{print \$NF}' \\
+  | while read -r h; do nft delete rule ip filter DOCKER-USER handle "\$h"; done
+nft insert rule ip filter DOCKER-USER ct status dnat meta l4proto tcp ct original proto-dst != "{ $(edge_tcp_ports) }" ct state new counter drop comment "otterdeploy-guard"
+EOF
+  $SUDO sh "$DOCKER_USER_GUARD_SCRIPT"
+
+  command -v systemctl >/dev/null 2>&1 || return 0
+  write_file "$SYSTEMD_UNIT_DIR/$DOCKER_USER_GUARD_UNIT" <<EOF
+[Unit]
+Description=otterdeploy guard on Docker's published ports (DOCKER-USER)
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh $DOCKER_USER_GUARD_SCRIPT
+
+[Install]
+WantedBy=docker.service
+EOF
+  $SUDO chmod 644 "$SYSTEMD_UNIT_DIR/$DOCKER_USER_GUARD_UNIT"
+  $SUDO systemctl daemon-reload >/dev/null 2>&1 || true
+  $SUDO systemctl enable --now "$DOCKER_USER_GUARD_UNIT" >/dev/null 2>&1 \
+    || warn "The guard on Docker's published ports is active, but could not be set to return after a reboot. Check: systemctl status $DOCKER_USER_GUARD_UNIT"
+}
+
+# Did this installer put the guard here, and is it still wanted? A live rule or
+# the unit says so. So does our own nftables table: before the unit existed, a
+# reboot dropped the guard but kept the table, both being installed together.
+# Disabling the unit is how an operator turns the guard off for good.
+docker_user_guard_installed() {
+  if have_file "$SYSTEMD_UNIT_DIR/$DOCKER_USER_GUARD_UNIT"; then
+    $SUDO systemctl is-enabled --quiet "$DOCKER_USER_GUARD_UNIT" 2>/dev/null
+    return
   fi
-  $SUDO nft -a list chain ip filter DOCKER-USER 2>/dev/null | awk '/otterdeploy-guard/{print $NF}' \
-    | while read -r h; do $SUDO nft delete rule ip filter DOCKER-USER handle "$h"; done
-  $SUDO nft insert rule ip filter DOCKER-USER ct status dnat meta l4proto tcp ct original proto-dst != "{ $(edge_tcp_ports) }" ct state new counter drop comment "otterdeploy-guard"
+  docker_user_guard_present || $SUDO nft list table inet otterdeploy >/dev/null 2>&1
 }
 
 # `install.sh update` skips host setup, so on its own it would leave a host
 # installed before od-ckrq with the unscoped guard that drops container egress
-# (od-v1cu). Refresh the guard there too, but ONLY where one is already
-# present: a host that opted out of the firewall, or runs ufw/firewalld, never
+# (od-v1cu). Refresh the guard there too, but ONLY where one was already
+# installed: a host that opted out of the firewall, or runs ufw/firewalld, never
 # had one and must not gain one from an update.
 refresh_docker_user_guard() {
   command -v nft >/dev/null 2>&1 || return 0
-  docker_user_guard_present || return 0
+  docker_user_guard_installed || return 0
   if dry; then
     say "   + would replace the DOCKER-USER guard with the published-ports-only rule"
     return 0
@@ -1301,6 +1389,7 @@ provision_host_firewall() {
     say "     swarm ports 2377/7946/4789 stay peer-scoped (current swarm members, if any joined already)"
     otterd_mode && say "     otterd runtime: $OTTERD_CP_PORT/tcp (node sessions) and $OTTERD_MESH_UDP/udp (node mesh)"
     say "   + would insert a DOCKER-USER guard dropping inbound traffic to published ports outside { $(edge_tcp_ports) }"
+    say "   + would enable $DOCKER_USER_GUARD_UNIT, which puts the guard back after a reboot"
     say "   + would skip entirely if ufw/firewalld is already active"
     return
   fi
@@ -1392,6 +1481,114 @@ provision_host_firewall() {
 # the HOST-SIDE systemd bouncer that key is for; only nodes added later
 # (provision-firewall.ts) got one. Mirrors that same script almost exactly —
 # it just runs locally instead of over SSH.
+
+# stdin: the current config; stdout: the same config on our LAPI and key, with
+# everything else kept. A missing `nftables_hooks` means "input" only, which
+# never sees traffic forwarded to a published container port. The key goes
+# through the environment, not argv, where `ps` would show it.
+render_bouncer_config() {
+  BOUNCER_URL="$1" BOUNCER_KEY="$2" awk '
+    /^mode:/           { mode = 1 }
+    /^nftables_hooks:/ { hooks = 1 }
+    /^api_url:/        { if (!url++) print "api_url: " ENVIRON["BOUNCER_URL"]; next }
+    /^api_key:/        { if (!key++) print "api_key: " ENVIRON["BOUNCER_KEY"]; next }
+    { print }
+    END {
+      if (!mode)  print "mode: nftables"
+      if (!url)   print "api_url: " ENVIRON["BOUNCER_URL"]
+      if (!key)   print "api_key: " ENVIRON["BOUNCER_KEY"]
+      if (!hooks) print "nftables_hooks:\n  - input\n  - forward"
+    }'
+}
+
+# Does this config (stdin) also filter forwarded traffic? Only an operator's
+# own settings can say no: the installer never removes a hook list it finds.
+bouncer_covers_forward() {
+  awk '
+    /^mode:/ && !/nftables/ { iptables = 1 }
+    /^[^ \t#-]/ { hooks = /^nftables_hooks:/; chains = /^iptables_(v4_)?chains:/ }
+    hooks  && !/^[ \t]*#/ && /forward/             { nft = 1 }
+    chains && !/^[ \t]*#/ && /FORWARD|DOCKER-USER/ { ipt = 1 }
+    END { exit !(iptables ? ipt : nft) }'
+}
+
+# Point the installed bouncer at our LAPI, then really restart it: `enable
+# --now` leaves a running service on its old key, which the LAPI refuses, and
+# its block list silently stops updating.
+configure_native_bouncer() {
+  local lapi_url="$1" key="$2" had_config="$3" old="" new
+  $SUDO mkdir -p "$(dirname "$BOUNCER_CONFIG")"
+  if have_file "$BOUNCER_CONFIG"; then
+    old="$(read_file "$BOUNCER_CONFIG")"
+  fi
+  new="$(printf '%s\n' "${old:-mode: nftables
+update_frequency: 10s
+log_mode: file
+log_dir: /var/log/
+log_level: info}" | render_bouncer_config "$lapi_url" "$key")"
+  if [ "$new" != "$old" ]; then
+    if [ "$had_config" = true ] && [ -n "$old" ]; then
+      $SUDO cp -p "$BOUNCER_CONFIG" "$BOUNCER_CONFIG.bak-$DATE"
+      say " - Previous bouncer config saved as $BOUNCER_CONFIG.bak-$DATE"
+      if [ "$(printf '%s\n' "$old" | grep -E '^api_(url|key):' || true)" != "$(printf '%s\n' "$new" | grep -E '^api_(url|key):' || true)" ]; then
+        warn "The CrowdSec firewall bouncer already on this host now takes its block list from otterdeploy's CrowdSec. Its other settings are unchanged; the previous config is $BOUNCER_CONFIG.bak-$DATE."
+      fi
+    fi
+    printf '%s\n' "$new" | write_file "$BOUNCER_CONFIG"
+  fi
+  $SUDO chmod 600 "$BOUNCER_CONFIG"
+  if ! printf '%s\n' "$new" | bouncer_covers_forward; then
+    warn "The CrowdSec firewall bouncer on this host has its own hook list, which skips traffic forwarded to containers, so banned IPs still reach published ports. Add 'forward' to nftables_hooks (or DOCKER-USER to iptables_chains) in $BOUNCER_CONFIG and restart crowdsec-firewall-bouncer."
+  fi
+
+  # The restart below drops the loaded block list, so give the LAPI (possibly
+  # just recreated by `compose up`) a moment to be ready to serve it again.
+  local tries=0
+  until curl -s -m 5 -o /dev/null "${lapi_url%/}/health"; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 15 ]; then
+      warn "LAPI $lapi_url not reachable yet — normal if the crowdsec container is still starting; the bouncer service retries on its own."
+      break
+    fi
+    sleep 2
+  done
+
+  # Stop and start rather than restart: a start over leftover tables failed
+  # with "operation not supported". Only the bouncer's own two tables go, and
+  # not under `set-only`, where the operator owns them.
+  $SUDO systemctl enable crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+  $SUDO systemctl stop crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+  if [ -z "$( { printf '%s\n' "$new"; read_file "$BOUNCER_CONFIG.local"; } | grep -E '^[[:space:]]+set-only:[[:space:]]*(true|yes|on)' || true)" ]; then
+    $SUDO nft delete table ip crowdsec >/dev/null 2>&1 || true
+    $SUDO nft delete table ip6 crowdsec6 >/dev/null 2>&1 || true
+  fi
+  $SUDO systemctl start crowdsec-firewall-bouncer >/dev/null 2>&1 || true
+  if $SUDO systemctl is-active crowdsec-firewall-bouncer >/dev/null 2>&1; then
+    say " - Native firewall bouncer active (LAPI $lapi_url)"
+  else
+    warn "crowdsec-firewall-bouncer did not start — check: systemctl status crowdsec-firewall-bouncer"
+  fi
+}
+
+native_bouncer_lapi_url() {
+  local bind; bind="$(env_value CROWDSEC_LAPI_BIND)"
+  printf 'http://%s:8080/' "${bind:-127.0.0.1}"
+}
+
+# `install.sh update`: bring a bouncer this installer set up (its config holds
+# our key, and it is still enabled) onto the current settings. Any other
+# bouncer, and a host without one, is left alone.
+refresh_native_bouncer() {
+  local key
+  key="$(env_value CROWDSEC_FIREWALL_BOUNCER_KEY)"
+  if [ "$FIREWALL" != "true" ] || [ -z "$key" ]; then return 0; fi
+  command -v crowdsec-firewall-bouncer >/dev/null 2>&1 || return 0
+  [ "$(read_file "$BOUNCER_CONFIG" | sed -n 's/^api_key: //p')" = "$key" ] || return 0
+  $SUDO systemctl is-enabled --quiet crowdsec-firewall-bouncer 2>/dev/null || return 0
+  if dry; then say "   + would refresh and restart the native CrowdSec firewall bouncer"; return 0; fi
+  configure_native_bouncer "$(native_bouncer_lapi_url)" "$key" true
+}
+
 provision_native_bouncer() {
   step "Installing native CrowdSec firewall bouncer (host-level enforcement)"
   if [ "$FIREWALL" != "true" ]; then
@@ -1402,14 +1599,13 @@ provision_native_bouncer() {
     say "   + would install crowdsec-firewall-bouncer-nftables and point it at the local LAPI"
     return
   fi
-  local key lapi_bind lapi_url
+  local key had_config=false   # a config from before the package's own default
   key="$(env_value CROWDSEC_FIREWALL_BOUNCER_KEY)"
   if [ -z "$key" ]; then
     say " - No CROWDSEC_FIREWALL_BOUNCER_KEY in $ENV_FILE — skipping"
     return
   fi
-  lapi_bind="$(env_value CROWDSEC_LAPI_BIND)"; [ -z "$lapi_bind" ] && lapi_bind="127.0.0.1"
-  lapi_url="http://$lapi_bind:8080/"
+  if have_file "$BOUNCER_CONFIG"; then had_config=true; fi
   if ! command -v crowdsec-firewall-bouncer >/dev/null 2>&1; then
     if ! command -v apt-get >/dev/null 2>&1 && [ "$OS_FAMILY" != "rhel" ]; then
       warn "crowdsec-firewall-bouncer has no package for this distro ($OS_PRETTY) — install it manually: https://docs.crowdsec.net/u/bouncers/firewall"
@@ -1431,26 +1627,7 @@ provision_native_bouncer() {
     warn "crowdsec-firewall-bouncer install failed — the Caddy-edge bouncer (BOUNCER_KEY_caddy) still protects HTTP traffic; host-level enforcement is missing."
     return
   fi
-  run $SUDO mkdir -p /etc/crowdsec/bouncers
-  $SUDO tee /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml >/dev/null <<BOUNCER_EOF
-mode: nftables
-update_frequency: 10s
-log_mode: file
-log_dir: /var/log/
-log_level: info
-api_url: $lapi_url
-api_key: $key
-BOUNCER_EOF
-  $SUDO chmod 600 /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
-  if ! curl -s -m 5 -o /dev/null "${lapi_url%/}health"; then
-    warn "LAPI $lapi_url not reachable yet — normal if the crowdsec container is still starting; the bouncer service retries on its own."
-  fi
-  $SUDO systemctl enable --now crowdsec-firewall-bouncer >/dev/null 2>&1 || true
-  if $SUDO systemctl is-active crowdsec-firewall-bouncer >/dev/null 2>&1; then
-    say " - Native firewall bouncer active (LAPI $lapi_url)"
-  else
-    warn "crowdsec-firewall-bouncer did not start — check: systemctl status crowdsec-firewall-bouncer"
-  fi
+  configure_native_bouncer "$(native_bouncer_lapi_url)" "$key" "$had_config"
 }
 
 # `install.sh firewall-rollback` — the documented, tested-by-inspection
@@ -1471,6 +1648,7 @@ firewall_rollback() {
   say ""
   say "The DOCKER-USER guard rule (if inserted) is left in place by design — it's independent of"
   say "the otterdeploy table. To remove it too:"
+  say "  sudo systemctl disable --now $DOCKER_USER_GUARD_UNIT   # or it returns with Docker"
   say "  sudo nft -a list chain ip filter DOCKER-USER   # find the handle tagged 'otterdeploy-guard'"
   say "  sudo nft delete rule ip filter DOCKER-USER handle <N>"
 }
@@ -1628,6 +1806,7 @@ update_stack() {
   provision_build_sandbox_apparmor
   start_stack
   wait_for_health
+  refresh_native_bouncer
   phase_end
   report_notes
   tsay ""

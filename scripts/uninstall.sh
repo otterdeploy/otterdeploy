@@ -26,7 +26,7 @@
 #
 # ALWAYS removed (this is what "uninstall otterdeploy" means): the compose stack,
 # every provisioned container (label otterdeploy.managed), the otterdeploy
-# networks, and the ghcr.io/otterdeploy/* images.
+# networks, the DOCKER-USER guard, and the ghcr.io/otterdeploy/* images.
 
 set -Eeuo pipefail
 
@@ -160,6 +160,14 @@ sh_ "docker rm -f \$(docker ps -aq --filter label=$MANAGED) 2>/dev/null || true"
 step "Removing networks"
 sh_ "docker network rm \$(docker network ls -q --filter label=$MANAGED) 2>/dev/null || true"
 sh_ "docker network ls --format '{{.Name}}' | grep -E '^${NETWORK}\$|^otterdeploy(-|_)' | xargs -r -n1 docker network rm 2>/dev/null || true"
+
+# ── 3b. published-port guard ──────────────────────────────────────────────────
+# Left behind, it would keep dropping whatever Docker publishes here next.
+step "Removing the DOCKER-USER guard"
+run $SUDO systemctl disable --now otterdeploy-docker-guard.service 2>/dev/null || true
+run $SUDO rm -f /etc/systemd/system/otterdeploy-docker-guard.service /etc/otterdeploy/docker-user-guard.sh
+run $SUDO systemctl daemon-reload 2>/dev/null || true
+sh_ "nft -a list chain ip filter DOCKER-USER 2>/dev/null | awk '/otterdeploy-guard/{print \$NF}' | xargs -r -n1 nft delete rule ip filter DOCKER-USER handle 2>/dev/null || true"
 
 # ── 4. volumes ────────────────────────────────────────────────────────────────
 if ! $KEEP_VOLUMES; then

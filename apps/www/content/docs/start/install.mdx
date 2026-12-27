@@ -94,10 +94,11 @@ Every tunable is an environment variable. The ones you're most likely to touch:
 | `OTTERDEPLOY_DRY_RUN` | `false` | Print what would happen, change nothing |
 | `OTTERDEPLOY_YES` | `false` | Skip the interactive prompts |
 
-Docker's overlay address pool is configurable too, via
-`DOCKER_ADDRESS_POOL_BASE` (default `10.0.0.0/8`) and
-`DOCKER_ADDRESS_POOL_SIZE` (default `24`): worth setting if `10/8` collides
-with your own network.
+Docker's address pool for local networks is configurable too, via
+`DOCKER_ADDRESS_POOL_BASE` (default `172.20.0.0/14`) and
+`DOCKER_ADDRESS_POOL_SIZE` (default `24`): worth setting if `172.20/14`
+collides with your own network. Swarm overlay networks get a separate range,
+`10.200.0.0/16`.
 
 Preview the whole run before committing to it:
 
