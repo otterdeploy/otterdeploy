@@ -2,11 +2,9 @@
  * A statement may run for as long as its own deadline allows; the connection
  * pool must never be the thing that cuts it short (od-8r7r).
  *
- * Bun.SQL's `idleTimeout` and `maxLifetime` are not what their names suggest:
- * both are timers on the connection that fire while a statement is still
- * running on it, failing it with "Idle timeout reached" / "Max lifetime
- * timeout reached". The first describe pins that driver behaviour, so the day
- * Bun changes it this file says so. The second runs a statement longer than
+ * Before Bun 1.5, Bun.SQL's `idleTimeout` and `maxLifetime` fired while a
+ * statement was still running on the connection and failed it. The first
+ * describe pins that they no longer do. The second runs a statement longer than
  * the 20 s idle timeout the control-plane pool used to set, through the real
  * `@otterdeploy/db` client: rollup rebuilds, reports and maintenance
  * statements legitimately run that long.
@@ -36,13 +34,13 @@ async function sleepThrough(options: {
   }
 }
 
-describe("Bun.SQL connection timers abort a running statement", () => {
-  it("idleTimeout fires mid-statement", async () => {
-    expect(await sleepThrough({ idleTimeout: 1 })).toMatch(/idle timeout/i);
+describe("Bun.SQL connection timers leave a running statement alone", () => {
+  it("idleTimeout does not fire mid-statement", async () => {
+    expect(await sleepThrough({ idleTimeout: 1 })).toBe("completed");
   });
 
-  it("maxLifetime fires mid-statement", async () => {
-    expect(await sleepThrough({ maxLifetime: 1 })).toMatch(/max lifetime/i);
+  it("maxLifetime does not fire mid-statement", async () => {
+    expect(await sleepThrough({ maxLifetime: 1 })).toBe("completed");
   });
 
   it("with both disabled the statement completes", async () => {
