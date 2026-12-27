@@ -31,6 +31,22 @@ otterdeploy add database postgres --engine postgres
 Provisioning reports live progress (image pull, then provision) rather than a
 spinner that resolves into either "ready" or nothing.
 
+## Which server it runs on
+
+With more than one server, a database runs on the server you choose when you
+create it, and stays there. The dashboard shows the choice before you create
+it; in a manifest it is the
+[`server` field](/docs/reference/manifest#which-server-a-database-runs-on).
+Choose nothing and it goes on the control plane.
+
+A database is always tied to one machine because its data is on that machine's
+disk. If the server goes down, the database waits for it instead of starting
+empty somewhere else.
+
+Databases created before Otterdeploy did this may be **Not pinned**, which
+**Settings → Placement** shows. Choose the server it runs on now: it is pinned
+without a restart.
+
 ## Connecting a service
 
 Don't paste a connection string. Reference the database and let the resolver

@@ -30,11 +30,19 @@ import type { RequestLogger } from "evlog";
 
 import { db } from "@otterdeploy/db";
 import { resource } from "@otterdeploy/db/schema/project";
-import { hasPrefix, ID_PREFIX, type ProjectId, type ResourceId } from "@otterdeploy/shared/id";
+import {
+  hasPrefix,
+  ID_PREFIX,
+  type OrganizationId,
+  type ProjectId,
+  type ResourceId,
+} from "@otterdeploy/shared/id";
+import { Result } from "better-result";
 import { eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 
 import { PLATFORM } from "../../../constants";
+import { resolveDefaultDatabaseServer } from "../../../lib/database-home";
 import { getEngineAdapter } from "../../../swarm/database-engines";
 import { projectNetworkName } from "../../../swarm/network-name";
 import { createServiceRecord, getServiceRecord } from "../../service/queries";
@@ -53,7 +61,7 @@ export interface CloneOutcome {
 
 export async function executeClone(
   plan: ClonePlan,
-  ctx: { projectId: ProjectId; projectSlug: string },
+  ctx: { projectId: ProjectId; projectSlug: string; organizationId: OrganizationId },
   log: RequestLogger,
 ): Promise<CloneOutcome> {
   const created: CloneOutcome["created"] = [];
@@ -189,7 +197,7 @@ async function cloneService(
 async function cloneDatabase(
   record: NonNullable<Awaited<ReturnType<typeof getDatabaseResourceRecord>>>,
   targetName: string,
-  ctx: { projectId: ProjectId; projectSlug: string },
+  ctx: { projectId: ProjectId; projectSlug: string; organizationId: OrganizationId },
 ): Promise<CloneOutcome["created"][number]> {
   // A fresh password, never the source's. Sharing credentials means one leak
   // compromises both, and rotating either breaks the other.
@@ -207,6 +215,14 @@ async function cloneDatabase(
     resourceName: targetName,
     password,
   });
+
+  // Beside the original when that one is pinned, else wherever any new
+  // database goes. The copy is a database too: it must not first start on
+  // whichever machine the scheduler picks.
+  const placement = record.resource.placementServerId
+    ? Result.ok(record.resource.placementServerId)
+    : await resolveDefaultDatabaseServer(ctx.organizationId);
+  if (placement.isErr()) throw placement.error;
 
   const createdRecord = await createDatabaseResourceRecord({
     projectId: ctx.projectId,
@@ -232,14 +248,8 @@ async function cloneDatabase(
     // Config the operator chose carries over; identity and secrets do not.
     extraEnv: record.database.extraEnv ?? {},
     extensions: record.database.extensions ?? [],
+    placementServerId: placement.value,
   });
-
-  if (record.resource.placementServerId) {
-    await db
-      .update(resource)
-      .set({ placementServerId: record.resource.placementServerId })
-      .where(eq(resource.id, createdRecord.resource.id));
-  }
 
   return {
     resourceId: createdRecord.resource.id,

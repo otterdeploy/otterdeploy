@@ -90,6 +90,10 @@ export interface ResourceFormState {
    *  The NAME (not the id) is what the manifest declares, so it stays
    *  portable across installs. */
   hostName: string | null;
+  /** Database-only: machine a dedicated database runs on, by server name. Null
+   *  = not picked, which the create resolves to the control plane. Separate
+   *  from `pinnedServerName`, which belongs to a service's Placement step. */
+  databaseServerName: string | null;
   /** Cap on this database's connections when it shares a server. Null =
    *  uncapped. Meaningless on a dedicated server, where the whole budget is
    *  already its own. */
@@ -138,5 +142,6 @@ export const resourceDefaults: ResourceFormState = {
   publicEnabled: false,
   extensions: [],
   hostName: null,
+  databaseServerName: null,
   connectionLimit: null,
 };

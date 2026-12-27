@@ -54,7 +54,9 @@ export function StepResources({ isDb }: StepResourcesProps) {
 
       {!isDb && <ReplicasSection />}
 
-      {isSwarm === true && <PlacementSection />}
+      {/* A database picks its machine on the Version step: it runs one copy, so
+          none of these strategies apply to it. */}
+      {!isDb && isSwarm === true && <PlacementSection />}
 
       <Card className="mt-3.5 rounded-md bg-muted py-3.5">
         <CardContent className="px-3.5">

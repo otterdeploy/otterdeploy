@@ -15,6 +15,7 @@ import type { ResourceFormState } from "../schemas";
 import type { PublicHostPreview } from "../use-public-host-preview";
 
 import { buildSummary, type RepoDetection } from "../build-defaults";
+import { type DatabaseServerOption, selectedDatabaseServer } from "../database-servers";
 import { dataMountFor } from "../engine-traits";
 import { domainsFromPorts } from "../to-manifest";
 import { selfSignedGeneratedHost } from "./edge-tls";
@@ -135,6 +136,17 @@ function resolveServiceDomains(
   return (domainsFromPorts(values.ports, derivedHost) ?? []).map((d) => d.domain);
 }
 
+/** The machine a database's data will be on. Undefined when there is only one,
+ *  and inside a shared server, where it is wherever that server is. */
+function resolveDatabaseServer(
+  values: ResourceFormState,
+  servers: readonly DatabaseServerOption[],
+): string | undefined {
+  if (values.hostName !== null || servers.length === 0) return undefined;
+  const selected = selectedDatabaseServer(servers, values.databaseServerName);
+  return selected?.label ?? "Not chosen. Pick one on the Version step.";
+}
+
 /** Derive every value the Review JSX renders from the live form state.
  *  Pulling this out of the render prop keeps that callback under the
  *  cyclomatic-complexity cap. */
@@ -144,6 +156,8 @@ export function buildReviewModel(
   preview: PublicHostPreview | null,
   /** What `git.inspectRepo` found, so the Build row names the real builder. */
   detection: RepoDetection = { framework: null, dockerfile: null },
+  /** Servers a database could go on; empty when there is no choice. */
+  databaseServers: readonly DatabaseServerOption[] = [],
 ) {
   const derivedHost = preview?.fqdn ?? null;
   const { name, version, replicas } = values;
@@ -202,6 +216,7 @@ export function buildReviewModel(
     extensions,
     extensionLabels,
     compose,
+    server: isDb ? resolveDatabaseServer(values, databaseServers) : undefined,
     mountTarget: isDb ? dataMountFor(kind.id, dbImage) : null,
   };
 }

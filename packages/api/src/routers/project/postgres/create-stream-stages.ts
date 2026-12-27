@@ -77,6 +77,7 @@ export async function* persistDbRecordStage(
       extensions: ctx.extensions,
       extraEnv: ctx.extraEnv,
       hostResourceId: ctx.hostResourceId,
+      placementServerId: ctx.placementServerId,
       connectionLimit: ctx.connectionLimit,
     });
   } catch (error) {
@@ -203,7 +204,7 @@ export async function* provisionStage(
       {
         engine: ctx.engine,
         resourceId,
-        // Honour a pin set before the first deploy. Stateful: an unresolvable
+        // The pin written with the row. Stateful: an unresolvable
         // target throws instead of starting the engine on the wrong node
         // against an empty volume.
         placementNodeId: (await resolvePlacementForResource({ resourceId, stateful: true })).nodeId,

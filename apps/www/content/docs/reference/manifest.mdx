@@ -241,6 +241,33 @@ engine-specific keys are rejected.
 
 Engines: `postgres`, `redis`, `mariadb`, `mongodb`, `clickhouse`.
 
+### Which server a database runs on
+
+On a cluster, `server` names the machine by its name on the Servers page:
+
+```json
+{
+  "postgres": { "engine": "postgres", "version": "18", "server": "worker-1" }
+}
+```
+
+A database's data stays on the machine it first starts on, so every database is
+pinned to one server when it is created:
+
+- Without `server`, that is the control plane, the machine Otterdeploy itself
+  runs on. If the control plane takes no workloads and there are several other
+  servers, the database is skipped until you name one.
+- A name this install doesn't have is skipped with an error. So is a server
+  other than the control plane when the install doesn't run on Swarm.
+- `server` can't be combined with `host`. A database inside another database's
+  server lives on the machine that server runs on.
+
+**Changing `server` later never moves the data.** The change shows up as
+pending, and applying it is refused. To move a database, back it up, change its
+server under **Settings → Placement**, then restore the backup. The one change
+that does apply is naming the machine the database already runs on: that pins
+an unpinned database without restarting it.
+
 ## Environments
 
 Overrides that deep-merge onto the base:

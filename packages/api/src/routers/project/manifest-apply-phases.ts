@@ -165,6 +165,7 @@ export async function runDatabaseUpdates(
         currentPublicEnabled: ctx.current.databases[change.name]?.publicEnabled ?? false,
         currentHost: ctx.current.databases[change.name]?.host ?? null,
         declaredHost: "host" in spec ? spec.host : undefined,
+        currentServer: ctx.current.databases[change.name]?.server ?? null,
         log: ctx.log,
       });
     }),

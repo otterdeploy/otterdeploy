@@ -44,6 +44,7 @@ export const postgresResourceRouter = {
         organizationId: context.activeOrganizationId,
         name: input.name,
         hostResourceId: input.hostResourceId,
+        placementServerId: input.placementServerId,
         engine: input.engine,
       });
       if (validation.isErr()) {
@@ -55,6 +56,10 @@ export const postgresResourceRouter = {
         throw matchError(validation.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           PostgresResourceConflictError: () => errors.CONFLICT(),
+          UnknownPlacementServerError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          HostedDatabasePlacementError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          DatabaseServerRequiredError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          PlacementNeedsSwarmError: (e) => errors.PLACEMENT_UNSUPPORTED({ message: e.message }),
           // This route's input carries no environment, so a create here always
           // lands in main and cannot name a foreign one. Mapped for the type's
           // sake, as the not-found it would be.
@@ -71,6 +76,7 @@ export const postgresResourceRouter = {
           projectId: input.projectId,
           organizationId: context.activeOrganizationId,
           host: validation.value.host,
+          placementServerId: validation.value.placementServerId,
           connectionLimit: input.connectionLimit ?? null,
           project: validation.value.project,
         },

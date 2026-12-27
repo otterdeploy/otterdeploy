@@ -83,7 +83,7 @@ export function DatabasePlacementCard({
           toast.success(
             result.restarted
               ? "Placement applied. Database restarting."
-              : "Placement saved. It applies on the first deploy.",
+              : "Placement saved. Nothing restarted.",
           );
         },
         onError: (err: unknown) => {
@@ -113,7 +113,7 @@ export function DatabasePlacementCard({
             <div className="mt-0.5 text-[11px] text-muted-foreground">
               {resource.placementServerId
                 ? "It will not fail over. If this machine goes down the database waits rather than starting elsewhere without its data."
-                : "The scheduler may start this database on any machine. If it ever moves, it starts with empty storage. Pin it to the machine it runs on now."}
+                : "The scheduler may start this database on any machine. If it ever moves, it starts with empty storage. Pin it to the machine it runs on now: nothing restarts."}
             </div>
           </div>
           <Select

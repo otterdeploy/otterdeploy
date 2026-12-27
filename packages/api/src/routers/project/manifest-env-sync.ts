@@ -13,10 +13,14 @@
  * All of it is best-effort. A failure here must never fail the mutation that
  * already succeeded.
  */
+import type { EnvironmentId, ServerId } from "@otterdeploy/shared/id";
+
 import type { Manifest } from "../../stack/manifest";
 
 import { isSecretSentinel, parseRefs } from "../../stack/manifest";
+import { getServerInOrg } from "../server/queries";
 import { loadManifest, saveManifest, type ProjectScope } from "./manifest";
+import { resolveProjectEnvironmentScope } from "./queries/environment-scope";
 
 /**
  * Keep the saved manifest truthful after a live public-toggle on a database.
@@ -78,6 +82,39 @@ export async function syncManifestDatabaseExtraEnv(
     manifest: {
       ...manifest,
       databases: { ...manifest.databases, [name]: { ...entry, extraEnv } },
+    },
+    expectedVersion: row.value.version,
+  });
+}
+
+/**
+ * Same back-sync for a declared `server`, after an operator pins, moves or
+ * unpins a database. Without it a deliberate move leaves the manifest naming
+ * the old machine: a pending change no apply will ever carry out.
+ *
+ * Main environment only. The base entry is what every environment inherits, so
+ * a move in staging must not rewrite where production's copy says it lives.
+ */
+export async function syncManifestDatabaseServer(
+  scope: ProjectScope,
+  database: { name: string; environmentId: EnvironmentId | null },
+  serverId: ServerId | null,
+): Promise<void> {
+  const row = await loadManifest(scope);
+  if (row.isErr()) return;
+  const manifest = row.value.manifest;
+  const entry = manifest?.databases?.[database.name];
+  if (!manifest || !entry || entry.server === undefined) return;
+  const environment = await resolveProjectEnvironmentScope(scope.projectId, database.environmentId);
+  if (!environment?.isMain) return;
+  const server = serverId
+    ? await getServerInOrg({ serverId, organizationId: scope.organizationId })
+    : undefined;
+  if (entry.server === server?.name) return;
+  await saveManifest(scope, {
+    manifest: {
+      ...manifest,
+      databases: { ...manifest.databases, [database.name]: { ...entry, server: server?.name } },
     },
     expectedVersion: row.value.version,
   });

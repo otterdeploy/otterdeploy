@@ -114,6 +114,7 @@ async function submitWizard(
       // engines mid-wizard is dropped here rather than staged into a
       // manifest its schema would reject.
       hostName: payload.kindId === "redis" ? null : payload.hostName,
+      serverName: payload.databaseServerName,
       connectionLimit: payload.kindId === "redis" ? null : payload.connectionLimit,
       ...sizing,
     });

@@ -301,6 +301,9 @@ export interface DatabaseSpecInput {
   /** Name of the server this database runs inside, or null for a dedicated
    *  container. Engines that can't host tenants ignore it. */
   hostName: string | null;
+  /** Machine to run on, by server name. Ignored inside a shared server, which
+   *  decides that for every database in it. */
+  serverName: string | null;
   connectionLimit: number | null;
   presetId: string;
   customCpu: number;
@@ -318,17 +321,20 @@ export interface DatabaseSpecInput {
  */
 export function buildDatabaseSpec(input: DatabaseSpecInput): DatabaseSpec {
   const resources = resourcesFromForm(input.presetId, input.customCpu, input.customMem);
+  // Redis can't be hosted, so a stale pick must not cost it its own server.
+  const hostName = input.engine === "redis" ? null : input.hostName;
   const base = {
     ...(input.publicEnabled ? { publicEnabled: true } : {}),
     ...(resources ? { resources } : {}),
     ...(input.version ? { version: input.version } : {}),
+    ...(input.serverName && !hostName ? { server: input.serverName } : {}),
   };
   // Only the engines whose manifest variant accepts them. Redis has no
   // isolated-tenant model, so its schema carries neither key and spreading
   // them in would fail validation rather than being ignored.
   const hosted = {
-    ...(input.hostName ? { host: input.hostName } : {}),
-    ...(input.hostName && input.connectionLimit ? { connectionLimit: input.connectionLimit } : {}),
+    ...(hostName ? { host: hostName } : {}),
+    ...(hostName && input.connectionLimit ? { connectionLimit: input.connectionLimit } : {}),
   };
   // Exhaustive per-engine branches: each returns with a literal discriminant,
   // which is what lets the union type check without a cast.
