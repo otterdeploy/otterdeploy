@@ -38,14 +38,14 @@ export const DB_CONNECT_TIMEOUT_SECONDS = 5;
 export const DB_STATEMENT_TIMEOUT_MS = 300_000;
 
 /**
- * Bun.SQL's connection timers are disabled on purpose (od-8r7r). Both
- * `idleTimeout` and `maxLifetime` fire while a statement is still running on
- * the connection and fail it ("Idle timeout reached", "Max lifetime timeout
- * reached"), so with the old 20 s / 30 min values any statement over 20 s
- * failed, and any statement in flight when its connection turned 30 minutes
- * old failed too. Statements are bounded by `statement_timeout` and the
- * request deadline instead; packages/api's db-long-statement.postgres.test.ts
- * pins both the driver behaviour and this pool.
+ * Bun.SQL's connection timers are disabled on purpose (od-8r7r). Before Bun
+ * 1.5 both `idleTimeout` and `maxLifetime` fired while a statement was still
+ * running on the connection and failed it, so any statement over 20 s died, and
+ * so did any in flight when its connection turned 30 minutes old. Bun 1.5 no
+ * longer does that, but this pool needs neither timer: statements are bounded
+ * by `statement_timeout` and the request deadline. packages/api's
+ * db-long-statement.postgres.test.ts pins both the driver behaviour and this
+ * pool.
  */
 const client = new SQL({
   url: env.DATABASE_URL,
