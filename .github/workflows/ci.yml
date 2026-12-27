@@ -45,7 +45,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
       # Turbo's local cache. Keyed on the lockfile + the turbo config so a
       # dependency or pipeline change busts it.
@@ -391,7 +391,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
       # fallow resolves imports through the real dependency tree. Without
       # node_modules every workspace import reads as unresolved and the counts
@@ -462,7 +462,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
       - name: Install
         run: bun install --frozen-lockfile
