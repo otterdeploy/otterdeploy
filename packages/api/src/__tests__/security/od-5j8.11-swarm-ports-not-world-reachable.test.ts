@@ -136,8 +136,8 @@ describe("[od-5j8.11] DOCKER-USER guard: Docker-published ports cannot bypass po
   });
 
   test("skips gracefully (never fails) when DOCKER-USER doesn't exist yet", () => {
-    expect(guard).toContain("if sudo nft list chain ip filter DOCKER-USER");
-    expect(guard).toContain("Guard skipped");
+    expect(guard).toContain("if ! nft list chain ip filter DOCKER-USER");
+    expect(guard).toContain("guard skipped");
   });
 });
 

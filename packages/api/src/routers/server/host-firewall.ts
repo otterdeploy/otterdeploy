@@ -120,6 +120,12 @@ export function renderNftablesRuleset(opts: HostFirewallOptions): string {
  *  a re-run instead of stacking duplicate rules. */
 export const DOCKER_USER_GUARD_COMMENT = "otterdeploy-guard";
 
+/** Same script, unit name and paths as scripts/install.sh uses on the primary,
+ *  so a host has one guard whichever side installed it. */
+const DOCKER_USER_GUARD_SCRIPT = "/etc/otterdeploy/docker-user-guard.sh";
+const DOCKER_USER_GUARD_UNIT = "otterdeploy-docker-guard.service";
+const DOCKER_USER_GUARD_UNIT_PATH = `/etc/systemd/system/${DOCKER_USER_GUARD_UNIT}`;
+
 /**
  * Defense-in-depth: drop any NEW forwarded (i.e. Docker-published-port)
  * connection to a port other than 80/443, in Docker's own `DOCKER-USER`
@@ -144,16 +150,51 @@ export const DOCKER_USER_GUARD_COMMENT = "otterdeploy-guard";
  * let `-p 8081:80` through (80 is listed) and dropped a host port published
  * onto a listed container port. Same rule as scripts/install.sh's
  * install_docker_user_guard.
+ *
+ * The rule lives in a script so the live install and every boot run the same
+ * one: Docker recreates DOCKER-USER empty after a reboot, and the systemd unit
+ * puts the guard back each time docker.service starts. Disabling the unit is
+ * how an operator turns the guard off for good, so a re-run leaves it off.
  */
 export function dockerUserGuardScript(sudo = ""): string {
   const S = sudo ? `${sudo} ` : "";
   return [
-    `if ${S}nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then`,
-    `  ${S}nft -a list chain ip filter DOCKER-USER 2>/dev/null | awk '/${DOCKER_USER_GUARD_COMMENT}/{print $NF}' | while read -r h; do ${S}nft delete rule ip filter DOCKER-USER handle "$h"; done`,
-    `  ${S}nft insert rule ip filter DOCKER-USER ct status dnat meta l4proto tcp ct original proto-dst != { ${dedupe(EDGE_TCP_PORTS).join(", ")} } ct state new counter drop comment "${DOCKER_USER_GUARD_COMMENT}"`,
-    '  echo "DOCKER-USER guard installed"',
+    `if [ -f ${DOCKER_USER_GUARD_UNIT_PATH} ] && ! ${S}systemctl is-enabled --quiet ${DOCKER_USER_GUARD_UNIT} 2>/dev/null; then`,
+    `  echo "DOCKER-USER guard left off: ${DOCKER_USER_GUARD_UNIT} is disabled on this host. Turn it on with: systemctl enable --now ${DOCKER_USER_GUARD_UNIT}"`,
     "else",
-    '  echo "DOCKER-USER chain not present yet (Docker not started?). Guard skipped, re-run after Docker is up"',
+    `${S}mkdir -p /etc/otterdeploy`,
+    `${S}tee ${DOCKER_USER_GUARD_SCRIPT} >/dev/null <<'OTTERDEPLOY_GUARD_EOF'`,
+    "#!/bin/sh",
+    `# Written by otterdeploy; run by ${DOCKER_USER_GUARD_UNIT}.`,
+    "if ! nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then",
+    '  echo "DOCKER-USER chain not present (Docker not started?): guard skipped"',
+    "  exit 0",
+    "fi",
+    `nft -a list chain ip filter DOCKER-USER | awk '/${DOCKER_USER_GUARD_COMMENT}/{print $NF}' \\`,
+    '  | while read -r h; do nft delete rule ip filter DOCKER-USER handle "$h"; done',
+    `nft insert rule ip filter DOCKER-USER ct status dnat meta l4proto tcp ct original proto-dst != { ${dedupe(EDGE_TCP_PORTS).join(", ")} } ct state new counter drop comment "${DOCKER_USER_GUARD_COMMENT}"`,
+    "OTTERDEPLOY_GUARD_EOF",
+    `${S}sh ${DOCKER_USER_GUARD_SCRIPT}`,
+    "if command -v systemctl >/dev/null 2>&1; then",
+    `${S}tee ${DOCKER_USER_GUARD_UNIT_PATH} >/dev/null <<'OTTERDEPLOY_UNIT_EOF'`,
+    "[Unit]",
+    "Description=otterdeploy guard on Docker's published ports (DOCKER-USER)",
+    "After=docker.service",
+    "PartOf=docker.service",
+    "",
+    "[Service]",
+    "Type=oneshot",
+    "RemainAfterExit=yes",
+    `ExecStart=/bin/sh ${DOCKER_USER_GUARD_SCRIPT}`,
+    "",
+    "[Install]",
+    "WantedBy=docker.service",
+    "OTTERDEPLOY_UNIT_EOF",
+    `${S}chmod 644 ${DOCKER_USER_GUARD_UNIT_PATH}`,
+    `${S}systemctl daemon-reload >/dev/null 2>&1 || true`,
+    `${S}systemctl enable --now ${DOCKER_USER_GUARD_UNIT} >/dev/null 2>&1 \\`,
+    `  || echo "warning: the DOCKER-USER guard is active, but could not be set to return after a reboot. Check: systemctl status ${DOCKER_USER_GUARD_UNIT}"`,
+    "fi",
     "fi",
   ].join("\n");
 }

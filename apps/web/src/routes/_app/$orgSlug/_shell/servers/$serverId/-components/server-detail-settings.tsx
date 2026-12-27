@@ -51,7 +51,7 @@ function FirewallControl({ server }: { server: Server }) {
         size="sm"
         variant="outline"
         className="h-7"
-        disabled={reapply.isPending || server.firewallStatus === "unsupported"}
+        disabled={reapply.isPending}
         onClick={() => reapply.mutate({ id: server.id })}
       >
         {reapply.isPending ? "Applying…" : "Re-apply"}

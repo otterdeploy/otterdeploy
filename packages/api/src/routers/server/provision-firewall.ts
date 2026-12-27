@@ -54,14 +54,98 @@ async function registerNodeBouncer(name: string): Promise<string | null> {
 /** Exit code the script uses for "not an apt distro" (narrated, non-fatal). */
 export const UNSUPPORTED_DISTRO_EXIT = 90;
 
+const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+
+/**
+ * Reading and rewriting the bouncer's config. Same functions as
+ * scripts/install.sh (which does this for the primary): change them together.
+ *
+ * `render_bouncer_config` takes the current config on stdin and prints it on
+ * our LAPI and key, everything else kept. A missing `nftables_hooks` means
+ * "input" only, which never sees traffic forwarded to a published container
+ * port. The key goes through the environment, not argv, where `ps` shows it.
+ *
+ * `bouncer_covers_forward` says whether a config also filters that forwarded
+ * traffic. Only an operator's own hook list can say no: it is never edited.
+ */
+const BOUNCER_CONFIG_FUNCTIONS = String.raw`render_bouncer_config() {
+  BOUNCER_URL="$1" BOUNCER_KEY="$2" awk '
+    /^mode:/           { mode = 1 }
+    /^nftables_hooks:/ { hooks = 1 }
+    /^api_url:/        { if (!url++) print "api_url: " ENVIRON["BOUNCER_URL"]; next }
+    /^api_key:/        { if (!key++) print "api_key: " ENVIRON["BOUNCER_KEY"]; next }
+    { print }
+    END {
+      if (!mode)  print "mode: nftables"
+      if (!url)   print "api_url: " ENVIRON["BOUNCER_URL"]
+      if (!key)   print "api_key: " ENVIRON["BOUNCER_KEY"]
+      if (!hooks) print "nftables_hooks:\n  - input\n  - forward"
+    }'
+}
+bouncer_covers_forward() {
+  awk '
+    /^mode:/ && !/nftables/ { iptables = 1 }
+    /^[^ \t#-]/ { hooks = /^nftables_hooks:/; chains = /^iptables_(v4_)?chains:/ }
+    hooks  && !/^[ \t]*#/ && /forward/             { nft = 1 }
+    chains && !/^[ \t]*#/ && /FORWARD|DOCKER-USER/ { ipt = 1 }
+    END { exit !(iptables ? ipt : nft) }'
+}`;
+
+/** Write the config: only our URL and key change, and what was there before
+ *  this run is backed up. Every run mints a new key (registerNodeBouncer), so
+ *  only a changed URL means the host's own bouncer was taken over. */
+const WRITE_BOUNCER_CONFIG = String.raw`$S mkdir -p /etc/crowdsec/bouncers
+old="$($S cat "$BOUNCER_CONFIG" 2>/dev/null || true)"
+[ -n "$old" ] || old="mode: nftables
+update_frequency: 10s
+log_mode: file
+log_dir: /var/log/
+log_level: info"
+new="$(printf '%s\n' "$old" | render_bouncer_config "$lapi_url" "$key")"
+if [ "$new" != "$old" ]; then
+  if [ "$had_config" = true ]; then
+    backup="$BOUNCER_CONFIG.bak-$(date +%Y%m%d-%H%M%S)"
+    $S cp -p "$BOUNCER_CONFIG" "$backup"
+    echo "previous bouncer config saved as $backup"
+    if [ "$(printf '%s\n' "$old" | grep '^api_url:' || true)" != "api_url: $lapi_url" ]; then
+      echo "warning: the CrowdSec firewall bouncer already on this host now takes its block list from otterdeploy's CrowdSec. Its other settings are unchanged."
+    fi
+  fi
+  printf '%s\n' "$new" | $S tee "$BOUNCER_CONFIG" >/dev/null
+fi
+$S chmod 600 "$BOUNCER_CONFIG"
+if ! printf '%s\n' "$new" | bouncer_covers_forward; then
+  echo "warning: the CrowdSec firewall bouncer on this host has its own hook list, which skips traffic forwarded to containers, so banned IPs still reach published ports. Add 'forward' to nftables_hooks (or DOCKER-USER to iptables_chains) in $BOUNCER_CONFIG and restart crowdsec-firewall-bouncer."
+fi`;
+
+/** `enable --now` leaves a running service on its old key, which the LAPI
+ *  refuses, and its block list silently stops updating. Stop and start rather
+ *  than restart: a start over leftover tables failed with "operation not
+ *  supported". Only the bouncer's own two tables go, and not under `set-only`,
+ *  where the operator owns them. */
+const RESTART_BOUNCER = String.raw`$S systemctl enable crowdsec-firewall-bouncer
+$S systemctl stop crowdsec-firewall-bouncer || true
+if [ -z "$( { printf '%s\n' "$new"; $S cat "$BOUNCER_CONFIG.local" 2>/dev/null || true; } | grep -E '^[[:space:]]+set-only:[[:space:]]*(true|yes|on)' || true)" ]; then
+  $S nft delete table ip crowdsec >/dev/null 2>&1 || true
+  $S nft delete table ip6 crowdsec6 >/dev/null 2>&1 || true
+fi
+$S systemctl start crowdsec-firewall-bouncer || true
+$S systemctl is-active crowdsec-firewall-bouncer`;
+
 /** The remote install script. Values are control-plane-generated (hex key,
- *  ip-derived URL), embedded via a quoted heredoc so the shell never expands
- *  them. Exported for tests. */
+ *  ip-derived URL) and single-quoted, so the shell never expands them.
+ *  Exported for tests. */
 export function firewallBouncerInstallScript(apiUrl: string, apiKey: string, sudo: string): string {
   return [
     "set -e",
     `S="${sudo}"`,
     `if ! command -v apt-get >/dev/null 2>&1; then echo "no apt on this host, install crowdsec-firewall-bouncer manually"; exit ${UNSUPPORTED_DISTRO_EXIT}; fi`,
+    "BOUNCER_CONFIG=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml",
+    `lapi_url=${shellQuote(apiUrl)}`,
+    `key=${shellQuote(apiKey)}`,
+    BOUNCER_CONFIG_FUNCTIONS,
+    // Asked before the install: the package brings a default config of its own.
+    'had_config=false; if $S test -f "$BOUNCER_CONFIG"; then had_config=true; fi',
     "if ! command -v crowdsec-firewall-bouncer >/dev/null 2>&1; then",
     "\t. /etc/os-release",
     // packagecloud publishes no dist for Ubuntu releases newer than noble:
@@ -70,21 +154,10 @@ export function firewallBouncerInstallScript(apiUrl: string, apiKey: string, sud
     "\tcurl -s https://packagecloud.io/install/repositories/crowdsec/crowdsec/script.deb.sh | $S env $PC_ENV bash",
     "\t$S apt-get install -y crowdsec-firewall-bouncer-nftables",
     "fi",
-    "$S mkdir -p /etc/crowdsec/bouncers",
-    "$S tee /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml >/dev/null <<'OTTERDEPLOY_EOF'",
-    "mode: nftables",
-    "update_frequency: 10s",
-    "log_mode: file",
-    "log_dir: /var/log/",
-    "log_level: info",
-    `api_url: ${apiUrl}`,
-    `api_key: ${apiKey}`,
-    "OTTERDEPLOY_EOF",
-    "$S chmod 600 /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml",
+    WRITE_BOUNCER_CONFIG,
     // Reachability probe: non-fatal, but the single most likely footgun.
     `if ! curl -s -m 5 -o /dev/null "${apiUrl.replace(/\/$/, "")}/health"; then echo "warning: LAPI ${apiUrl} not reachable from this node: set CROWDSEC_LAPI_BIND on the manager to an address this node can dial"; fi`,
-    "$S systemctl enable --now crowdsec-firewall-bouncer",
-    "$S systemctl is-active crowdsec-firewall-bouncer",
+    RESTART_BOUNCER,
     'echo "firewall bouncer running"',
   ].join("\n");
 }
