@@ -14,6 +14,7 @@ import type { ParsedCompose, ParsedComposeService } from "./types";
 
 import { resolveExtends } from "./extends";
 import { isObj, normalizeService, type Obj } from "./normalize";
+import { unsupportedTopLevel } from "./unsupported";
 
 class ComposeParseError extends Error {
   /** 1-based line of the YAML syntax error, when the parser reports one. */
@@ -110,8 +111,7 @@ export function parseCompose(
       new ComposeParseError(`Service "${invalid.name}" must declare an \`image\` or a \`build\``),
     );
   }
-  if (doc.secrets) warnings.push("top-level `secrets` are not supported yet");
-  if (doc.configs) warnings.push("top-level `configs` are not supported yet");
+  warnings.push(...unsupportedTopLevel(doc));
 
   return Result.ok({
     name: typeof doc.name === "string" ? doc.name : null,

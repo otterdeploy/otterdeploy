@@ -69,6 +69,8 @@ export interface ParsedComposeService {
   build: ParsedBuild | null;
   command: string[] | null;
   entrypoint: string[] | null;
+  /** Who the container runs as (`root`, `1000:1000`), null for the image's own. */
+  user: string | null;
   /** `environment` entries that carry a value (`KEY=value`, `KEY: value`). */
   env: Record<string, string>;
   /**

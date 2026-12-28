@@ -90,6 +90,7 @@ export function LiveComposeFileTab({
       stack={files}
       saving={save.isPending}
       redeploy={redeploy}
+      dockerSocketGranted={stack.data.dockerSocketGranted}
       onSave={async (payload) => {
         const stored = await save.mutateAsync({ ...input, ...payload });
         return stackFilesOf({ ...stored, composeContent: stored.composeContent ?? "" });

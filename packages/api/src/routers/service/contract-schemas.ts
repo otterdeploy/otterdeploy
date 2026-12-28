@@ -82,6 +82,8 @@ export const serviceSchema = z.object({
   imageDigest: z.string().nullable(),
   command: z.array(z.string()).nullable(),
   entrypoint: z.array(z.string()).nullable(),
+  /** Who the container runs as; null = the image's own user. */
+  user: z.string().nullable(),
   replicas: z.number().int().nonnegative(),
   // Non-null = paused (scaled to zero via service.pause); holds the replica
   // count service.resume restores. Null = not paused.

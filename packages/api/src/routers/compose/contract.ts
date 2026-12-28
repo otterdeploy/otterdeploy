@@ -271,7 +271,12 @@ export const composeContract = {
         files: z.array(z.object({ path: z.string(), content: z.string() })).optional(),
       }),
     )
-    .output(composeDetailSchema),
+    .output(
+      composeDetailSchema.extend({
+        /** What the saved file asks for and does not get. */
+        warnings: z.array(z.string()),
+      }),
+    ),
 
   // Grant (or revoke) the host's Docker socket to ONE stack. The
   // socket is root on the host and every tenant on it, so this is an

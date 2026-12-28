@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c5663b50-af3d-4bcf-a767-45b73996345d",
+  "prevIds": [
+    "70923047-a6b9-4c1a-88d4-a34fae7fc6e5"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "service_resource",
+        "container_user"
+      ],
+      "writes": [
+        "s|col|public.service_resource.container_user",
+        "n|col|public.service_resource.container_user",
+        "e|col|public.service_resource.container_user"
+      ],
+      "reads": [
+        "n|tbl|public.service_resource",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_resource",
+        "name": "container_user",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

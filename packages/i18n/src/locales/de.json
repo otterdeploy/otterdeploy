@@ -1869,6 +1869,8 @@
       "line": "Zeile {{line}}",
       "unsaved_one": "Nicht gespeicherte Änderungen in 1 Datei",
       "unsaved_other": "Nicht gespeicherte Änderungen in {{count}} Dateien",
+      "moreWarnings_one": "und 1 weitere",
+      "moreWarnings_other": "und {{count}} weitere",
       "outdated": "Diese Datei wurde anderswo gespeichert, nachdem du mit der Bearbeitung begonnen hast. Speichern ersetzt diese Version.",
       "savedNotLive": "Gespeichert, läuft noch nicht",
       "converted": "Als einzeiliges JSON oder YAML gespeichert, hier als lesbares YAML angezeigt. Speichern, um es so zu behalten.",

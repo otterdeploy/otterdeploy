@@ -69,6 +69,7 @@ export function composeServiceToSpec(
     image: ctx.image,
     command: svc.command,
     entrypoint: svc.entrypoint,
+    user: svc.user,
     env: ctx.resolvedEnv,
     replicas: svc.replicas,
     restart: toRestart(svc.restart),

@@ -12,13 +12,11 @@ import type {
   ParsedComposeService,
   ParsedEnvFile,
   ParsedHealthcheck,
-  ParsedMount,
   ParsedPort,
   ParsedResources,
   ParsedRestart,
 } from "./types";
 
-import { allowedHostBindPaths, isGrantableHostBind } from "../../lib/host-binds";
 import { splitCommandString } from "./command-string";
 
 /** A mapping node in the parsed compose YAML tree. YAML parses to the same
@@ -30,6 +28,8 @@ export const isObj: (v: unknown) => v is Obj = isJsonObject;
 import { parseEnvironment } from "./kv-list";
 import { normalizeLabels } from "./labels";
 import { normalizeStop } from "./stop-signal";
+import { unsupportedInService } from "./unsupported";
+import { normalizeVolumes } from "./volumes";
 
 export function normalizeService(name: string, svc: Obj, warnings: string[]): ParsedComposeService {
   const deploy = isObj(svc.deploy) ? svc.deploy : {};
@@ -37,6 +37,7 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     isObj(deploy.resources) && isObj(deploy.resources.limits) ? deploy.resources.limits : {};
 
   if (svc.profiles) warnings.push(`service "${name}": \`profiles\` ignored`);
+  warnings.push(...unsupportedInService(name, svc));
   const environment = parseEnvironment(svc.environment);
 
   return {
@@ -45,6 +46,7 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     build: normalizeBuild(svc.build),
     command: toExecArray(svc.command),
     entrypoint: toExecArray(svc.entrypoint),
+    user: normalizeUser(svc.user),
     env: environment.values,
     passthroughEnv: environment.passthrough,
     envFile: normalizeEnvFile(svc.env_file),
@@ -59,6 +61,12 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     dependsOn: toNameList(svc.depends_on),
     labels: normalizeLabels(svc.labels),
   };
+}
+
+/** `user: root`, `"1000:1000"`, or a bare number. */
+function normalizeUser(v: unknown): string | null {
+  if (typeof v === "number") return String(v);
+  return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
 function normalizeBuild(v: unknown): ParsedBuild | null {
@@ -120,6 +128,9 @@ function normalizePorts(v: unknown, service: string, warnings: string[]): Parsed
     if (isObj(entry)) {
       const target = Number(entry.target);
       if (!Number.isFinite(target)) continue;
+      if (entry.host_ip) {
+        warnings.push(`service "${service}": host IP of port ${target} ignored (ingress only)`);
+      }
       const published = entry.published != null ? Number(entry.published) : undefined;
       out.push({
         target,
@@ -176,80 +187,6 @@ function parsePortString(raw: string, service: string, warnings: string[]): Pars
   };
 }
 
-/**
- * Warn when a bind names a host path the platform will not mount.
- *
- * A denied bind used to disappear in silence: the stack applied "successfully"
- * and the container then failed for a reason that pointed at the image rather
- * than at us (Dozzle: "Could not connect to any Docker Engine"). The mount is
- * still dropped. This only makes the drop say so, at parse time, where the
- * wizard already renders warnings.
- */
-function warnUnmountableBind(mount: ParsedMount, service: string, warnings: string[]): void {
-  if (mount.type !== "bind" || !mount.source?.startsWith("/")) return;
-  // A listed path is still not mounted until an installation administrator
-  // grants it to this stack. The parser has no stack, so it cannot
-  // know whether that grant exists; it says what the grant is instead.
-  const head = `service "${service}": host path "${mount.source}"`;
-  warnings.push(
-    isGrantableHostBind(mount.source)
-      ? `${head} is mounted only after an installation administrator grants this stack ` +
-          `access to it. It is root on the host.`
-      : `${head} is not mounted. Compose stacks are confined to their own files. Host paths ` +
-          `an installation administrator can grant a stack: ${allowedHostBindPaths().join(", ")}`,
-  );
-}
-
-function normalizeVolumes(v: unknown, service: string, warnings: string[]): ParsedMount[] {
-  if (!Array.isArray(v)) return [];
-  const out: ParsedMount[] = [];
-  for (const entry of v) {
-    if (isObj(entry)) {
-      const target = typeof entry.target === "string" ? entry.target : null;
-      if (!target) continue;
-      const type = entry.type === "bind" || entry.type === "tmpfs" ? entry.type : "volume";
-      // Bind sources (host paths) are recorded as-is; the deploy-time compiler
-      // resolves them against the materialized stack tree (see reconcile-map),
-      // or mounts them for real when the path is allowlisted (lib/host-binds).
-      const mount: ParsedMount = {
-        type,
-        ...(typeof entry.source === "string" ? { source: entry.source } : {}),
-        target,
-        readOnly: entry.read_only === true,
-      };
-      warnUnmountableBind(mount, service, warnings);
-      out.push(mount);
-      continue;
-    }
-    if (typeof entry !== "string") continue;
-    const mount = parseVolumeString(entry);
-    if (!mount) continue;
-    warnUnmountableBind(mount, service, warnings);
-    out.push(mount);
-  }
-  return out;
-}
-
-/** "source:target[:ro]" | "/target" (anonymous). A source starting with "/" or
- *  "." is a host bind (resolved to the materialized stack dir at deploy); else
- *  a named volume. */
-function parseVolumeString(raw: string): ParsedMount | null {
-  const parts = raw.split(":");
-  if (parts.length === 1) {
-    return { type: "volume", target: parts[0] ?? raw, readOnly: false };
-  }
-  const source = parts[0] ?? "";
-  const target = parts[1] ?? "";
-  const mode = parts[2];
-  const isBind = source.startsWith("/") || source.startsWith(".");
-  return {
-    type: isBind ? "bind" : "volume",
-    source,
-    target,
-    readOnly: mode === "ro",
-  };
-}
-
 function normalizeHealthcheck(v: unknown): ParsedHealthcheck | null {
   if (!isObj(v)) return null;
   if (v.disable === true) return { test: [], disable: true };
@@ -302,7 +239,8 @@ function normalizeRestart(top: unknown, policy: unknown): ParsedRestart {
   }
   if (top === "always") return "always";
   if (top === "unless-stopped") return "unless-stopped";
-  if (top === "on-failure") return "on-failure";
+  // `on-failure:5` as well; its limit is reported in ./unsupported.ts.
+  if (typeof top === "string" && /^on-failure(:|$)/.test(top)) return "on-failure";
   if (top === "no") return "no";
   return "always";
 }

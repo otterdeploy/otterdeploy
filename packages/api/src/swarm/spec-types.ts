@@ -38,6 +38,7 @@ export type SwarmContainerSpec = {
   /** Docker spec: ContainerSpec.Command = ENTRYPOINT, ContainerSpec.Args = CMD. */
   Command?: string[];
   Args?: string[];
+  User?: string;
   Healthcheck?: SwarmHealthcheck;
   Mounts?: Array<SpecMount | SwarmTmpfsMount>;
   /** Files the swarm brings to the task (./shipped-files.ts). */

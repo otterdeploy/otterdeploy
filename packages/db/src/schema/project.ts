@@ -702,6 +702,9 @@ export const serviceResource = pgTable(
     // keeps a volume, so a database finishes its checkpoint).
     // Seeded from a compose file's `stop_grace_period`.
     stopGracePeriodMs: integer("stop_grace_period_ms"),
+    // Who the container runs as (compose `user`): a name or id the image knows,
+    // `uid:gid` included. Null = the image's own USER.
+    containerUser: text("container_user"),
     // The signal that asks the process to stop (compose `stop_signal`). Null =
     // the image's own STOPSIGNAL (Postgres: SIGINT), else SIGTERM.
     stopSignal: text("stop_signal"),

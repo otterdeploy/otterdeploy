@@ -5,6 +5,7 @@ import { readableComposeFile } from "@otterdeploy/api/stack/compose/format";
  * are tested without a browser.
  */
 import { parseCompose } from "@otterdeploy/api/stack/compose/parse";
+import { withoutGrantNotices } from "@otterdeploy/api/stack/compose/volumes";
 import { detectComposeFilename } from "@otterdeploy/shared/compose";
 
 import type { CodeProblem } from "@/shared/components/code-editor/code-editor";
@@ -83,6 +84,15 @@ export function composeProblem(text: string): CodeProblem | null {
       .replace(/ at line \d+,? column \d+$/, ""),
     line: parsed.error.line ?? null,
   };
+}
+
+/** What this compose file asks for and does not get, in the words the deploy
+ *  log uses. Empty while the file cannot be read at all. */
+export function composeWarnings(text: string, dockerSocketGranted: boolean): string[] {
+  const parsed = parseCompose(text);
+  if (parsed.isErr()) return [];
+  const { warnings } = parsed.value;
+  return [...new Set(dockerSocketGranted ? withoutGrantNotices(warnings) : warnings)];
 }
 
 /** A staged stack's file tree with a save applied to it. */
