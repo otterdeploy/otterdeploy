@@ -145,7 +145,8 @@ async function stack(services?: string[]) {
             .where(eq(deployment.resourceId, id))
             .orderBy(asc(deployment.createdAt))
         ).map((row) => row.status);
-      return { stack: await statuses(resourceId), service: await statuses(service?.id ?? "res_") };
+      if (!service) throw new Error("the stack has no service");
+      return { stack: await statuses(resourceId), service: await statuses(service.id) };
     },
   };
 }
