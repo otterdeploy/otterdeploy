@@ -3,7 +3,7 @@
  * Adapter only: pure diff logic lives in stack/manifest/diff.ts.
  */
 
-import type { ProjectId, ResourceId } from "@otterdeploy/shared/id";
+import type { ProjectId, ResourceId, ServerId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { gitRepo } from "@otterdeploy/db/schema/git";
@@ -16,6 +16,7 @@ import {
   serviceResource,
 } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
+import { server } from "@otterdeploy/db/schema/server";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type {
@@ -270,6 +271,12 @@ export async function loadCurrentState(
     ),
   );
 
+  const serverNames = await resolveServerNames(
+    databaseRows.flatMap((row) =>
+      row.resource.placementServerId ? [row.resource.placementServerId] : [],
+    ),
+  );
+
   const databases: Record<string, CurrentDatabase> = {};
   for (const row of databaseRows) {
     databases[row.resource.name] = {
@@ -280,6 +287,9 @@ export async function loadCurrentState(
       extraEnv: row.database.extraEnv,
       host: row.database.hostResourceId
         ? (hostNames.get(row.database.hostResourceId) ?? null)
+        : null,
+      server: row.resource.placementServerId
+        ? (serverNames.get(row.resource.placementServerId) ?? null)
         : null,
     };
   }
@@ -301,5 +311,17 @@ async function resolveHostNames(hostIds: ResourceId[]): Promise<Map<string, stri
     .select({ id: resource.id, name: resource.name })
     .from(resource)
     .where(inArray(resource.id, unique));
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+/** Server names for a set of placement ids, keyed by id. The manifest names a
+ *  machine, the row holds its id. */
+async function resolveServerNames(serverIds: ServerId[]): Promise<Map<string, string>> {
+  const unique = [...new Set(serverIds)];
+  if (unique.length === 0) return new Map();
+  const rows = await db
+    .select({ id: server.id, name: server.name })
+    .from(server)
+    .where(inArray(server.id, unique));
   return new Map(rows.map((row) => [row.id, row.name]));
 }

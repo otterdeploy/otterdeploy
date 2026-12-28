@@ -31,7 +31,6 @@ export {
   createDatabaseResourceRecord,
   getDatabaseResourceByProjectAndName,
   getDatabaseResourceRecord,
-  getHostForRuntime,
   listDatabaseResourceRecords,
   setDatabaseResourceExtensions,
   setDatabaseResourceExtraEnv,
@@ -42,6 +41,7 @@ export {
   type DatabaseResourceRecord,
 } from "./postgres-resource";
 
+export { getHostForRuntime } from "./database-host";
 export { setDatabaseResourceExtraEnvAt } from "./database-env";
 
 export {

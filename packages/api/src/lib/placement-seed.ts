@@ -61,7 +61,7 @@ export class PlacementNeedsSwarmError extends TaggedError("PlacementNeedsSwarmEr
 
 /** The bootstrap row's address: the machine otterdeploy itself runs on (see
  *  `bootstrapLocalhostIfMissing`). */
-const CONTROL_PLANE_HOST = "127.0.0.1";
+export const CONTROL_PLANE_HOST = "127.0.0.1";
 
 /**
  * Can the active runtime actually start a workload on this server?

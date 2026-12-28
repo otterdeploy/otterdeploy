@@ -24,6 +24,7 @@ import { dropTenant } from "../../database-hosting";
 import { destroySwarmDatabase } from "../../runtime/db";
 import { ManifestApplySkipError } from "./errors";
 import { manifestExtensions } from "./manifest-apply-databases";
+import { resolveManifestPlacement } from "./manifest-apply-placement";
 import { lookupDatabaseId } from "./manifest-apply-support";
 import { createPostgresResourceStream, validatePostgresCreate } from "./postgres/create-stream";
 import { ensurePersistedExtensionsLive } from "./postgres/extensions";
@@ -78,10 +79,10 @@ async function drainCreateStream(
 
 /**
  * Everything that must hold before a row is written: the project exists, the
- * name is free in this environment, and — when the manifest declares one — the
- * server named actually exists and can take this engine.
+ * name is free in this environment, and the shared server (`host`) or machine
+ * (`server`) the manifest names actually exists and can take this engine.
  *
- * Both failures are SKIPS with a readable reason rather than throws: an apply
+ * Every failure is a SKIP with a readable reason rather than a throw: an apply
  * reconciles many resources, and one unusable database entry must not abort
  * the others.
  */
@@ -109,12 +110,22 @@ async function preflight(
     );
   }
 
+  // A server this install does not have is a skip, exactly as for a service.
+  const placement = await resolveManifestPlacement({
+    serverName: args.spec.server,
+    organizationId: args.organizationId,
+    resource: "database",
+    name: args.name,
+  });
+  if (placement.isErr()) return Result.err(placement.error);
+
   const validation = await validatePostgresCreate({
     projectId: args.projectId,
     organizationId: args.organizationId,
     name: args.name,
     environmentId: args.environmentId,
     hostResourceId,
+    placementServerId: placement.value,
     engine: args.spec.engine,
   });
   if (validation.isErr()) {
@@ -134,7 +145,7 @@ export async function createDatabase(
 ): Promise<Result<{ name: string }, ManifestApplySkipError>> {
   const preflighted = await preflight(args);
   if (preflighted.isErr()) return Result.err(preflighted.error);
-  const { project, host } = preflighted.value;
+  const { project, host, placementServerId } = preflighted.value;
 
   // Reuse the password minted when the database was staged (shown in the
   // pending panel), so the connection details the operator copied pre-deploy
@@ -164,6 +175,7 @@ export async function createDatabase(
       extensions: manifestExtensions(args.spec),
       extraEnv: args.spec.extraEnv ?? {},
       host,
+      placementServerId,
       connectionLimit: "connectionLimit" in args.spec ? (args.spec.connectionLimit ?? null) : null,
       project,
     },

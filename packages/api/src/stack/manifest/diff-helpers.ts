@@ -277,6 +277,7 @@ export type DatabaseSummary = {
   version?: string;
   publicEnabled?: boolean;
   extraEnvKeys?: string[];
+  server?: string;
 };
 
 export function summarizeService(s: ServiceManifest): ServiceSummary {
@@ -305,6 +306,7 @@ export function summarizeDatabase(d: DatabaseManifest): DatabaseSummary {
   const summary: DatabaseSummary = {};
   if ("version" in d && d.version) summary.version = d.version;
   if (d.publicEnabled) summary.publicEnabled = true;
+  if (d.server) summary.server = d.server;
   if (d.extraEnv && Object.keys(d.extraEnv).length > 0) {
     summary.extraEnvKeys = Object.keys(d.extraEnv);
   }

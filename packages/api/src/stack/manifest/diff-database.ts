@@ -14,6 +14,31 @@ import type { DatabaseManifest } from "./schema";
 
 import { diffEnv, summarizeDatabase } from "./diff-helpers";
 
+/** The shared server it is inside (`host`), or the machine its volume is on
+ *  (`server`). Both are where its data is, so neither is ever changed by an
+ *  apply: the difference is staged for the operator to see. */
+function diffWhereItLives(desired: DatabaseManifest, current: CurrentDatabase): FieldChanges {
+  const fieldChanges: FieldChanges = {};
+  // Where a database LIVES is create-time only. Re-homing it means copying its
+  // data between servers, which an apply must never do as a side effect of a
+  // one-line manifest edit — so the change is staged (the operator can see the
+  // drift) and refused at apply with an explanation. Absent, as everywhere
+  // else here, means "not manifest-managed", not "move it back".
+  const desiredHost = "host" in desired ? (desired.host ?? null) : null;
+  if (desiredHost !== null && desiredHost !== current.host) {
+    fieldChanges.host = { from: current.host, to: desiredHost };
+  }
+
+  // The machine its volume is on. Declared-only like the rest: an omitted
+  // `server` leaves the pin alone. Unlike a service's, it IS diffed, because a
+  // manifest that names one machine while the data sits on another is worth
+  // seeing. Apply never moves the database (manifest-apply-databases.ts).
+  if (desired.server !== undefined && desired.server !== current.server) {
+    fieldChanges.server = { from: current.server, to: desired.server };
+  }
+  return fieldChanges;
+}
+
 // ── Database diff ──────────────────────────────────────────────────────
 
 export function diffDatabase(
@@ -50,15 +75,7 @@ export function diffDatabase(
     fieldChanges.previews = { from: current.previewBranching, to: desired.previews };
   }
 
-  // Where a database LIVES is create-time only. Re-homing it means copying its
-  // data between servers, which an apply must never do as a side effect of a
-  // one-line manifest edit — so the change is staged (the operator can see the
-  // drift) and refused at apply with an explanation. Absent, as everywhere
-  // else here, means "not manifest-managed", not "move it back".
-  const desiredHost = "host" in desired ? (desired.host ?? null) : null;
-  if (desiredHost !== null && desiredHost !== current.host) {
-    fieldChanges.host = { from: current.host, to: desiredHost };
-  }
+  Object.assign(fieldChanges, diffWhereItLives(desired, current));
 
   // Same declared-only convention as publicEnabled: an absent extraEnv means
   // the live env editor owns the keys. Diffing an absent map as `{}` used to

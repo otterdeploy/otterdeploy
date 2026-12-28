@@ -5,15 +5,24 @@ import type { DatabaseEngine } from "@otterdeploy/shared/database-engines";
  * Caddy proxy-route bookkeeping. Read/delete are handled generically in
  * resources.ts. The per-stage implementations live in ./create-stream-stages.
  */
-import type { EnvironmentId, ResourceId, ProjectId } from "@otterdeploy/shared/id";
+import type { EnvironmentId, ResourceId, ProjectId, ServerId } from "@otterdeploy/shared/id";
 import type { RequestLogger } from "evlog";
 
 import { Result } from "better-result";
 
 import type { HostRow } from "../../../database-hosting";
+import type {
+  PlacementNeedsSwarmError,
+  UnknownPlacementServerError,
+} from "../../../lib/placement-seed";
 import type { ProjectRef } from "../../scopes";
 
 import { DatabaseHostingError, resolveHostForTenant } from "../../../database-hosting";
+import {
+  type DatabaseServerRequiredError,
+  type HostedDatabasePlacementError,
+  resolveNewDatabaseServer,
+} from "../../../lib/database-home";
 import { PostgresResourceConflictError, ProjectNotFoundError } from "../errors";
 import {
   getDatabaseResourceByProjectAndName,
@@ -71,6 +80,9 @@ export type CreatePostgresProgress =
 export interface PostgresCreateValidation {
   project: { id: ProjectId; slug: string };
   host: HostRow | null;
+  /** Machine the database is pinned to: the one asked for, else the default
+   *  (lib/database-home.ts). Null for a hosted database. */
+  placementServerId: ServerId | null;
 }
 
 /**
@@ -86,6 +98,8 @@ export async function validatePostgresCreate(
     /** Shared server to carve this database out of, if any. Resolved here so
      *  a bad host is a pre-flight refusal rather than a half-created row. */
     hostResourceId?: ResourceId | null;
+    /** Machine to run on. Omitted, the default is chosen here. */
+    placementServerId?: string | null;
     engine?: DatabaseEngine;
   },
 ): Promise<
@@ -95,6 +109,10 @@ export async function validatePostgresCreate(
     | PostgresResourceConflictError
     | DatabaseHostingError
     | ResourceEnvironmentNotFoundError
+    | UnknownPlacementServerError
+    | PlacementNeedsSwarmError
+    | HostedDatabasePlacementError
+    | DatabaseServerRequiredError
   >
 > {
   const project = await getProjectInOrg({
@@ -121,13 +139,25 @@ export async function validatePostgresCreate(
     return Result.err(new PostgresResourceConflictError({ name: input.name }));
   }
 
+  const placement = await resolveNewDatabaseServer({
+    name: input.name,
+    serverId: input.placementServerId,
+    hosted: Boolean(input.hostResourceId),
+    organizationId: input.organizationId,
+  });
+  if (placement.isErr()) return Result.err(placement.error);
+  const base = {
+    project: { id: project.id, slug: project.slug },
+    placementServerId: placement.value,
+  };
+
   // The host is resolved BEFORE anything is written down, so an unusable
   // server (wrong engine, itself a tenant, an engine that can't host) is a
   // refusal the operator reads in the wizard rather than a database row whose
   // provisioning fails halfway through.
   const hostResourceId = input.hostResourceId;
   if (!hostResourceId) {
-    return Result.ok({ project: { id: project.id, slug: project.slug }, host: null });
+    return Result.ok({ ...base, host: null });
   }
   const resolved = await Result.tryPromise({
     try: () =>
@@ -143,7 +173,7 @@ export async function validatePostgresCreate(
   });
   if (resolved.isErr()) return Result.err(resolved.error);
 
-  return Result.ok({ project: { id: project.id, slug: project.slug }, host: resolved.value });
+  return Result.ok({ ...base, host: resolved.value });
 }
 
 /**
@@ -184,6 +214,9 @@ export async function* createPostgresResourceStream(
      *  host that is itself a tenant, and an engine that can't host at all —
      *  so by the time the stream sees it, it is known-good. */
     host?: HostRow | null;
+    /** Resolved by validatePostgresCreate, like `host`. Required, so a caller
+     *  cannot start an engine without having decided where its data lives. */
+    placementServerId: ServerId | null;
     /** Cap on the tenant's concurrent connections (shared-server only). */
     connectionLimit?: number | null;
     /** Output of validatePostgresCreate so we don't re-fetch the project. */
