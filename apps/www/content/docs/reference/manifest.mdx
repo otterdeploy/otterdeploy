@@ -124,6 +124,24 @@ RUN echo "$SOURCE_COMMIT" > /app/version
 - The Dockerfiles of a compose stack deployed from git get them too, unless the
   compose file sets the same name under `build.args`.
 
+#### Variables in a compose file
+
+`image`, `command`, `entrypoint`, `environment`, `healthcheck` and `build.args`
+read variables with [Compose's own
+syntax](https://docs.docker.com/reference/compose-file/interpolation/), from the
+stack's variables and then the project's:
+
+| In the file | Becomes |
+| --- | --- |
+| `${NAME}` or `$NAME` | The variable's value |
+| `${NAME:-text}` | `text` when it is unset or empty (`${NAME-text}`: only when unset) |
+| `${NAME:+text}` | `text` when it is set and not empty |
+| `$$` | One literal `$`. Write `$$(pwd)` or `$$HOME` for the container's shell |
+
+One difference: a `$NAME` that is set nowhere stays as written, where Compose
+makes it blank. A `${NAME}` that is set nowhere is blank, as in Compose, except
+in a healthcheck, where it stays for the container to fill in.
+
 #### Build args in a compose stack
 
 A service with `build:` in its compose file is built with the args listed under

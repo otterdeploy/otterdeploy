@@ -76,10 +76,13 @@ export const composeRouter = {
       // `${VAR}` refs the file uses, the wizard prompts the user to fill these.
       // `inProject` lets it say which names the project already uses: the new
       // stack keeps its own value and leaves the project's alone.
-      vars: collectVarRefs(parsed.value).map((ref) => ({
-        ...ref,
-        inProject: projectKeys.has(ref.name),
-      })),
+      vars: collectVarRefs(parsed.value)
+        .filter((ref) => !ref.bare)
+        .map((ref) => ({
+          name: ref.name,
+          default: ref.default,
+          inProject: projectKeys.has(ref.name),
+        })),
       // Resolve `${VAR:-default}` in the image so the preview shows the real
       // ref (project vars aren't loaded here, so only defaults apply).
       services: summarizeCompose(parsed.value).map((s) => ({
