@@ -1,5 +1,6 @@
+import type { RequestLogger } from "evlog";
+
 import { Docker } from "@otterdeploy/docker";
-import { createError, type RequestLogger } from "evlog";
 
 import type { RegistryLogin } from "../lib/registry-login";
 import type { SpecMount } from "./file-mounts";

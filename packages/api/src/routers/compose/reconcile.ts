@@ -311,22 +311,19 @@ export async function reconcileStackServices(
   deployed += rollout.deployed;
   failed.push(...rollout.failed);
 
-  // Remove services the file no longer declares: tear down swarm + routes +
-  // the resource row (cascade-drops its sidecar/env/ports/deployments).
-  for (const [serviceName, row] of existingByName) {
-    if (desired.has(serviceName) || ctx.overtaken?.aborted) continue;
-    progress(`Service ${serviceName}: removed (no longer in the compose file).`);
-    await Result.tryPromise({
-      try: () => runtime().destroy({ serviceName }, log),
-      catch: (e) => e,
-    });
-    await deleteProxyRoutesByResource(row.resource.id);
-    await deleteResourceById(row.resource.id);
+  // A newer deploy of this stack removes what ITS file no longer declares.
+  if (!ctx.overtaken?.aborted) {
+    const undeclared = [...existingByName].filter(([serviceName]) => !desired.has(serviceName));
+    for (const [serviceName, row] of undeclared) {
+      progress(`Service ${serviceName}: removed (no longer in the compose file).`);
+      await removeService({ serviceName, resourceId: row.resource.id }, log);
+    }
   }
 
   return { deployed, failed };
 }
 
+<<<<<<< HEAD
 /** Pass 1.4, part two: the children's variables follow the file. A failure
  *  leaves them as they are, which is no reason not to deploy. */
 async function followEnvOf(
@@ -352,6 +349,20 @@ async function followEnvOf(
   if (followed.isErr()) {
     progress(`Variables were not brought in line with the file: ${followed.error.message}`);
   }
+=======
+/** Tear down swarm + routes + the resource row (cascade-drops its
+ *  sidecar/env/ports/deployments). */
+async function removeService(
+  row: { serviceName: string; resourceId: ResourceId },
+  log?: RequestLogger,
+): Promise<void> {
+  await Result.tryPromise({
+    try: () => runtime().destroy({ serviceName: row.serviceName }, log),
+    catch: (e) => e,
+  });
+  await deleteProxyRoutesByResource(row.resourceId);
+  await deleteResourceById(row.resourceId);
+>>>>>>> fix/compose-redeploy-overtakes
 }
 
 /**
@@ -367,12 +378,5 @@ export async function removeStackServices(
     .from(resource)
     .innerJoin(serviceResource, eq(serviceResource.resourceId, resource.id))
     .where(eq(serviceResource.stackId, stackResourceId));
-  for (const row of rows) {
-    await Result.tryPromise({
-      try: () => runtime().destroy({ serviceName: row.serviceName }, log),
-      catch: (e) => e,
-    });
-    await deleteProxyRoutesByResource(row.resourceId);
-    await deleteResourceById(row.resourceId);
-  }
+  for (const row of rows) await removeService(row, log);
 }

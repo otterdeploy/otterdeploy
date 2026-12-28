@@ -19,6 +19,23 @@ export interface EnvFollowPlan {
   kept: string[];
 }
 
+type Fate = "set" | "remove" | "kept" | "nothing";
+
+/** One variable the service has. */
+function fateOfRow(row: EnvRow, now: string | undefined, before: string | undefined): Fate {
+  if (row.sealed) return "kept";
+  if (row.value === now) return "nothing";
+  if (before === undefined || row.value !== before) return "kept";
+  return now === undefined ? "remove" : "set";
+}
+
+/** One the service lacks: new in the file, or deleted here. Without a record
+ *  the two cannot be told apart. */
+function fateOfMissing(recorded: boolean, now?: string, before?: string): Fate {
+  if (now === undefined) return "nothing";
+  return recorded && before === undefined ? "set" : "kept";
+}
+
 export function planEnvFollow(input: {
   file: Readonly<Record<string, string>>;
   /** Null when it was never recorded and cannot be told: then nothing that
@@ -26,26 +43,21 @@ export function planEnvFollow(input: {
   base: Readonly<Record<string, string>> | null;
   rows: readonly EnvRow[];
 }): EnvFollowPlan {
-  const { file, base } = input;
+  const { file } = input;
+  const base = input.base ?? {};
+  const recorded = input.base !== null;
   const rows = new Map(input.rows.map((row) => [row.key, row]));
   const plan: EnvFollowPlan = { set: [], remove: [], kept: [] };
-  for (const key of new Set([...Object.keys(file), ...Object.keys(base ?? {})])) {
+  for (const key of new Set([...Object.keys(file), ...Object.keys(base)])) {
     const now = file[key];
-    const before = base?.[key];
+    const before = base[key];
+    // The file says what it said last time: nothing to bring along.
+    if (recorded && now === before) continue;
     const row = rows.get(key);
-    // Nothing new from the file, or the service has it already.
-    if ((base && now === before) || (row && !row.sealed && row.value === now)) continue;
-    if (!row) {
-      // Never in the file before: a new variable. Otherwise it was deleted
-      // here, and a key the file dropped as well needs nothing.
-      if (base && before === undefined && now !== undefined) plan.set.push({ key, value: now });
-      else if (now !== undefined) plan.kept.push(key);
-    } else if (!row.sealed && before !== undefined && row.value === before) {
-      if (now === undefined) plan.remove.push(key);
-      else plan.set.push({ key, value: now });
-    } else {
-      plan.kept.push(key);
-    }
+    const fate = row ? fateOfRow(row, now, before) : fateOfMissing(recorded, now, before);
+    if (fate === "set" && now !== undefined) plan.set.push({ key, value: now });
+    if (fate === "remove") plan.remove.push(key);
+    if (fate === "kept") plan.kept.push(key);
   }
   return plan;
 }

@@ -35,34 +35,51 @@ export async function replaceSpec(
 ): Promise<boolean> {
   const service = docker.services.getService(serviceId);
   for (let attempt = 1; ; attempt++) {
-    const inspected = await service.inspect();
-    if (inspected.isErr()) throw inspected.error;
-    const { Version, Spec, UpdateStatus } = inspected.value;
-    const version = Version?.Index;
-    if (version === undefined) {
-      throw createError({
-        message: "Swarm service has no Version; cannot update",
-        status: 500,
-        why: "Docker Swarm did not return a Version index for the existing service",
-      });
-    }
+    const { version, spec, updating } = await currentState(service);
     if (await control.outdated?.()) throw new OutdatedSpecError(newSpec.Name);
-    if (UpdateStatus?.State === "updating" && Spec) {
-      // Whatever it answers, the next look says what the service is now: taken
-      // back, or finished in the meantime.
-      await service.update({ ...asUpdate(version, Spec), rollback: "previous" });
-      const taken = await service.inspect();
-      if (taken.isOk() && taken.value.UpdateStatus?.State !== "updating") continue;
-    }
+    if (updating && (await takeBack(service, version, spec))) continue;
     // `authconfig` rides along on UPDATE too, not just create. A rolling
     // update pulls the image again on whichever node takes the new task, so
     // omitting it here would authenticate the first deploy and then fail every
     // one after it.
     const updated = await service.update({ version, ...newSpec });
-    if (updated.isOk()) return Spec?.Mode?.Replicated?.Replicas !== 0;
+    if (updated.isOk()) return spec.Mode?.Replicated?.Replicas !== 0;
     const raced = updated.error.message.includes("update out of sequence");
     if (!raced || attempt >= WRITE_ATTEMPTS) throw updated.error;
   }
+}
+
+type SwarmService = ReturnType<Docker["services"]["getService"]>;
+
+async function currentState(service: SwarmService) {
+  const inspected = await service.inspect();
+  if (inspected.isErr()) throw inspected.error;
+  const { Version, Spec, UpdateStatus } = inspected.value;
+  if (Version?.Index === undefined) {
+    throw createError({
+      message: "Swarm service has no Version; cannot update",
+      status: 500,
+      why: "Docker Swarm did not return a Version index for the existing service",
+    });
+  }
+  return {
+    version: Version.Index,
+    spec: Spec ?? {},
+    updating: UpdateStatus?.State === "updating",
+  };
+}
+
+/** Undo an unfinished update. False when it is still under way, because there
+ *  was nothing to go back to: then it is written over. */
+async function takeBack(
+  service: SwarmService,
+  version: number,
+  spec: ServiceSpec,
+): Promise<boolean> {
+  // Whatever this answers, the next look says what the service is now: taken
+  // back, or finished in the meantime.
+  await service.update({ ...asUpdate(version, spec), rollback: "previous" });
+  return !(await currentState(service)).updating;
 }
 
 /** With `rollback=previous` the engine ignores the body and restores the
