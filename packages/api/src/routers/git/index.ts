@@ -7,6 +7,7 @@ import { matchError } from "better-result";
 import { and, eq } from "drizzle-orm";
 
 import { orgScopedProcedure, requirePermission } from "../..";
+import { scopedProjectIds } from "../../authz/api-key-scope";
 import {
   buildManifestRequest,
   disconnectGithubInstallation,
@@ -21,6 +22,7 @@ import {
   sanitizeReturnTo,
   signInstallState,
 } from "../../git";
+import { reportPush } from "../../git/report-push";
 import { syncRepos } from "../../git/repos";
 import { inspectEnvFiles, inspectRepoTree, listRepoBranches } from "./inspect";
 import { connectPublicRepo } from "./public-repos";
@@ -41,6 +43,31 @@ import {
 // owners only, and no API key (keys are capped at the member role). Reads stay
 // on `orgScopedProcedure`.
 export const gitRouter = {
+  reportPush: requirePermission({ push: ["report"] }).git.reportPush.handler(
+    async ({ input, context, errors }) => {
+      const reported = await reportPush({
+        organizationId: context.activeOrganizationId,
+        projectIds: scopedProjectIds(context.apiKey),
+        repository: input.repository,
+        branch: input.branch.replace(/^refs\/heads\//, ""),
+        commit: input.commit,
+        before: input.before,
+      });
+      context.log.set({
+        target: { type: "gitPush", id: `${input.repository}@${input.commit}` },
+        push: { branch: input.branch, services: reported.unwrapOr([]).length },
+      });
+      if (reported.isErr()) {
+        throw matchError(reported.error, {
+          RepositoryNotFollowedError: (e) => errors.NOT_FOUND({ message: e.message }),
+          CommitNotOnBranchError: (e) => errors.COMMIT_NOT_ON_BRANCH({ message: e.message }),
+          PushNotAcceptedError: (e) => errors.TRY_AGAIN({ message: e.message }),
+        });
+      }
+      return { services: reported.value };
+    },
+  ),
+
   list: orgScopedProcedure.git.list.handler(async ({ context }) => {
     return listProvidersForOrg(context.activeOrganizationId);
   }),

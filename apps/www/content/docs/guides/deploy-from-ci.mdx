@@ -1,0 +1,103 @@
+---
+title: Deploy on push without a public address
+seoTitle: Deploy on push from CI on a private network
+description: Report pushes to Otterdeploy from a CI job on your own network, with an API key that can do nothing else, when GitHub's webhook cannot reach it.
+---
+
+[Push to deploy](/docs/guides/services#push-to-deploy) normally starts with a
+webhook, so GitHub has to be able to reach your control plane. If yours is only
+on a private network, let a CI job on that network report the push instead.
+Otterdeploy then does what it does for a webhook: it builds that exact commit
+for every service that follows the branch.
+
+Nothing has to reach the control plane from the internet. The control plane
+still needs to reach GitHub, to clone the code and to check what was reported.
+
+## 1. Make a key that can only do this
+
+```bash
+otterdeploy tokens create --name ci-pushes \
+  --scope push:report --project my-project --expires 365d
+```
+
+Repeat `--project` for each project the repository deploys. A key with
+`push:report` alone can report pushes and call nothing else: it can't read your
+projects, variables or deployments, or change anything. In the dashboard it is
+**Push reports** when you create an API key.
+
+## 2. Report each push
+
+Save the key as the repository secret `OTTERDEPLOY_PUSH_KEY` and your control
+plane's private address as the variable `OTTERDEPLOY_URL`, for example
+`https://deploy.internal.example.com`. Then run this on a self-hosted runner
+that can reach it:
+
+```yaml
+name: Deploy
+on:
+  push:
+    branches: [main]
+
+jobs:
+  report-push:
+    runs-on: self-hosted
+    permissions: {}
+    steps:
+      - name: Tell Otterdeploy
+        env:
+          URL: ${{ vars.OTTERDEPLOY_URL }}
+          KEY: ${{ secrets.OTTERDEPLOY_PUSH_KEY }}
+          BODY: >-
+            {
+              "repository": ${{ toJSON(github.repository) }},
+              "branch": ${{ toJSON(github.ref_name) }},
+              "commit": ${{ toJSON(github.sha) }},
+              "before": ${{ toJSON(github.event.before) }}
+            }
+        run: |
+          curl --fail-with-body --silent --show-error --retry 5 --retry-delay 10 \
+            -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            --data "$BODY" "$URL/api/reference/git/pushes"
+```
+
+<Callout type="warn" title="Keep it to pushes">
+  Don't run this job for `pull_request`. On a self-hosted runner, that lets
+  code nobody has reviewed run on your network. Use a runner group limited to
+  this repository.
+</Callout>
+
+Any other CI works too: it is one `POST` with `repository`, `branch` and the
+full 40-character `commit`. `before`, the commit the branch pointed at
+previously, is optional. It lets
+[`watchPatterns`](/docs/reference/manifest#builds) skip services the push didn't
+touch; without it, everything on the branch is built.
+
+## What comes back
+
+The job succeeds when the push was processed. The answer lists each service
+that follows the branch:
+
+| `outcome` | |
+| --- | --- |
+| `deploying` | A build of this commit was started |
+| `duplicate` | This commit is already deployed or being built |
+| `outdated` | A newer commit of the branch is deployed already |
+| `unchanged` | The push touched nothing the service watches |
+
+| Status | Meaning |
+| --- | --- |
+| `404` | No service in the key's projects builds from that repository |
+| `422` | The commit isn't on that branch, according to GitHub |
+| `503` | GitHub or the build queue couldn't be reached. `curl` retries this by itself |
+
+Reporting the same push twice starts one build, so the job is safe to re-run.
+If the build itself failed, running the job again tries it again.
+
+## Limits
+
+- **Pull request previews are not started this way.** They have to be opened,
+  updated and closed with the pull request, which one report per push can't do,
+  and they build unreviewed code. They still need the webhook.
+- Compose stacks don't deploy on push, here or with the webhook.
+- Use the webhook or this, not both. A push that arrives both ways can be built
+  twice.
