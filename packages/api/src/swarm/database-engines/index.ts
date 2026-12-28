@@ -61,7 +61,9 @@ export interface DatabaseEngineAdapter {
    *  (user / pass / db). Returned as `KEY=value` strings, ready to splice
    *  into ContainerSpec.Env after the user's extraEnv. */
   buildEnv(input: { username: string; password: string; databaseName: string }): string[];
-  /** Optional ContainerSpec.Command override. Used by engines that pass
+  /** What the image's entrypoint is given to run, in place of the image's CMD
+   *  (swarm `Args`, docker `Cmd`): never a replacement for the entrypoint,
+   *  which sets the engine up first. Used by engines that pass
    *  auth via command-line flags rather than env (e.g. redis-server
    *  --requirepass), or server settings that only exist at start
    *  (postgres `-c shared_preload_libraries`). `image` is the resolved

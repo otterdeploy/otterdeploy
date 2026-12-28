@@ -58,7 +58,11 @@ export function buildDatabaseSpec(input: ProvisionSwarmDatabaseInput, networkNam
         Image: image,
         Labels: otterdeployLabels,
         Env: [...userEnv, ...identityEnv, ...mount.env],
-        ...(command ? { Command: command } : {}),
+        // Swarm's `Args` is what `docker run` and Compose call the command. Its
+        // `Command` would REPLACE the image's entrypoint, the script that
+        // initializes the data directory, applies the identity envs above and
+        // drops from root to the engine's own user.
+        ...(command ? { Args: command } : {}),
         Mounts: [
           {
             Type: "volume" as const,
