@@ -213,11 +213,6 @@ export async function placeFiles<T extends FilesSpec>(
   };
 }
 
-function secretNamesIn(spec: { TaskTemplate?: Record<string, unknown> } | undefined): string {
-  // Only ever searched for names that are hashes, so the JSON will do.
-  return JSON.stringify(spec?.TaskTemplate ?? {});
-}
-
 /**
  * Remove the service's secrets that neither its spec nor its previous one
  * names: the swarm goes back to the previous spec when an update fails, and
@@ -235,8 +230,9 @@ export async function dropUnusedFiles(
     if (serviceId) {
       const inspected = await docker.services.getService(serviceId).inspect();
       if (inspected.isErr()) throw inspected.error;
+      // Only ever searched for names that are hashes, so the JSON will do.
       const { Spec, PreviousSpec } = inspected.value;
-      inUse = secretNamesIn(Spec) + secretNamesIn(PreviousSpec);
+      inUse = JSON.stringify([Spec, PreviousSpec]);
     }
     for (const [name, id] of secrets) {
       if (!inUse.includes(name)) await docker.secrets.getSecret(id).remove();
