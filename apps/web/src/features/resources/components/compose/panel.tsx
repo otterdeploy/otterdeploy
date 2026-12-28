@@ -70,6 +70,9 @@ interface ComposeResourcePanelProps {
     /** Draft only: the staged compose YAML, so Overview/Compose/Variables can
      *  show what is about to deploy instead of an empty panel. */
     composeContent?: string | null;
+    /** Draft only: the staged files beside it, and which one is the compose. */
+    composePath?: string | null;
+    files?: Array<{ path: string; content: string }>;
     /** Draft only: staged stack variables, editable before the first deploy. */
     stageEnv?: Record<string, string>;
   };
@@ -160,14 +163,11 @@ export function ComposeResourcePanel({
   const openMember = (resourceId: string) =>
     openResource(resourceId, { keepTab: true, replace: true });
 
-  // The raw compose file (inline source) for the read-only viewer. Skipped
-  // while pending: there's no resourceId yet to fetch it by.
-  const fileQuery = useQuery(
+  // Warm the file, so the Compose tab opens on it instead of on a skeleton. A
+  // staged stack has no row to fetch yet.
+  useQuery(
     orpc.compose.get.queryOptions({
-      input: {
-        projectId: resource.projectId,
-        resourceId: resource.resourceId,
-      },
+      input: { projectId: resource.projectId, resourceId: resource.resourceId },
       enabled: !pending,
     }),
   );
@@ -184,7 +184,12 @@ export function ComposeResourcePanel({
 
   const redeploy = useMutation({
     ...orpc.compose.redeploy.mutationOptions(),
-    onSuccess: () => {
+    onSuccess: (deploy) => {
+      // A refused redeploy is an answer, not a transport error.
+      if (!deploy.ok) {
+        toast.error("Failed to redeploy", { description: deploy.error ?? undefined });
+        return;
+      }
       toast.success("Redeploying stack", {
         description: "Track progress in the Deployments tab.",
       });
@@ -192,6 +197,9 @@ export function ComposeResourcePanel({
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to redeploy"),
   });
+
+  const redeployStack = () =>
+    redeploy.mutate({ projectId: resource.projectId, resourceId: resource.resourceId });
 
   // The panel closes the moment the operator confirms, and the graph node
   // carries the teardown from there (marked `deleting`, gone when the resource
@@ -225,14 +233,7 @@ export function ComposeResourcePanel({
         source={resource.source}
         logoBrand={resource.logoBrand}
         onClose={onClose}
-        onRedeploy={() =>
-          pending
-            ? applyStaged.mutate()
-            : redeploy.mutate({
-                projectId: resource.projectId,
-                resourceId: resource.resourceId,
-              })
-        }
+        onRedeploy={() => (pending ? applyStaged.mutate() : redeployStack())}
         draft={pending}
         redeploying={pending ? applyStaged.isPending : redeploy.isPending}
         crumb={crumb}
@@ -260,9 +261,12 @@ export function ComposeResourcePanel({
         projectSlug={projectSlug}
         focus={focus}
         onOpenMember={openMember}
-        draftContent={draftContent}
-        fileLoading={fileQuery.isLoading}
-        fileContent={fileQuery.data?.composeContent}
+        draft={{
+          composeContent: draftContent,
+          composePath: resource.composePath,
+          files: resource.files,
+        }}
+        redeploy={{ run: redeployStack, pending: redeploy.isPending }}
         onDelete={({ keepVolumes }) => {
           markDeleting(resource.projectId, [nodeKey]);
           onClose();

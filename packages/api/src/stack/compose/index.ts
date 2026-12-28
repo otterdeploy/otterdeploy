@@ -3,6 +3,7 @@
  * raw compose file; this module turns it into the platform's normal shapes.
  * See docs/designs/compose.md.
  */
+export { readableComposeEntry, readableComposeFile } from "./format";
 export { createComposeHostLabel, resolveComposeKeyAlias } from "./hostname";
 export { parseCompose } from "./parse";
 export { summarizeCompose } from "./summary";

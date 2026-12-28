@@ -10,12 +10,13 @@
  */
 
 import type { ProjectId, ProjectSlug } from "@otterdeploy/shared/id";
-import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 
 import { useId, useMemo } from "react";
 
 import { useSelector } from "@tanstack/react-form";
 import { useTranslation } from "react-i18next";
+
+import type { CodeProblem } from "@/shared/components/code-editor/code-editor";
 
 import { Input } from "@/shared/components/ui/input";
 
@@ -33,6 +34,11 @@ import { RepoPicker } from "./steps/repo-picker";
 import { useBindingSummary } from "./steps/source-binding";
 import { BranchPicker } from "./steps/source-pickers";
 import { usePublicHostPreview } from "./use-public-host-preview";
+
+function parseProblem(preview: Preview | null): CodeProblem | null {
+  if (!preview || preview.valid) return null;
+  return { message: preview.error ?? "Invalid YAML", line: preview.errorLine };
+}
 
 /** "Paste file" / "From repo". Rendered only when no template prefilled the
  *  content: a template IS the source, so switching away only discards it. */
@@ -188,7 +194,6 @@ export function ComposeInlineFields({
   form,
   projectId,
   fileInput,
-  editorRef,
   parseContent,
   parsing,
   preview,
@@ -197,7 +202,6 @@ export function ComposeInlineFields({
   form: ComposeForm;
   projectId: ProjectId;
   fileInput: React.RefObject<HTMLInputElement | null>;
-  editorRef: React.RefObject<ReactCodeMirrorRef | null>;
   parseContent: (value: string) => Promise<string | undefined>;
   parsing: boolean;
   preview: Preview | null;
@@ -278,7 +282,7 @@ export function ComposeInlineFields({
       <ComposeFilePanel
         form={form}
         fileInput={fileInput}
-        editorRef={editorRef}
+        problem={parseProblem(preview)}
         parseContent={parseContent}
         hasPrefill={hasPrefill}
       />

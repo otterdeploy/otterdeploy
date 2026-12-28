@@ -1,16 +1,13 @@
 /**
- * Parse hook for the Compose wizard: owns the live preview state, pushes
- * CodeMirror diagnostics for parse errors, and seeds the variables editor
+ * Parse hook for the Compose wizard: owns the live preview state and seeds the variables editor
  * from the file's `${VAR}` refs. Split out of compose-wizard.tsx to keep
  * that file under the line caps.
  */
 
 import type { ProjectId } from "@otterdeploy/shared/id";
-import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 
 import { useState } from "react";
 
-import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
 import { collectFileVarRefs } from "@otterdeploy/api/routers/compose/env";
 import { randomBase64, randomSecret } from "@otterdeploy/shared/crypto";
 import { autofillValue, classifyEnvVar, isSecretKey } from "@otterdeploy/shared/env-var-kind";
@@ -151,7 +148,6 @@ function seedDomains(form: ComposeForm, frontHost: string | null): void {
 
 export function useComposeParse(
   projectId: ProjectId,
-  editorRef: React.RefObject<ReactCodeMirrorRef | null>,
   form: ComposeForm,
   /** Wire formats declared by the template this stack came from, keyed by
    *  variable name. Empty for a hand-pasted compose file. */
@@ -163,35 +159,14 @@ export function useComposeParse(
 ) {
   const [preview, setPreview] = useState<Preview | null>(null);
 
-  // Push the parse result onto the editor as a CodeMirror diagnostic. Red
-  // gutter marker + underline + hover message on the offending line. Called
-  // right after the parse, so the editor view + its content are in sync.
-  const applyDiagnostics = (res: Preview | null) => {
-    const view = editorRef.current?.view;
-    if (!view) return;
-    const diagnostics: Diagnostic[] = [];
-    if (res && !res.valid && res.errorLine) {
-      const lineNo = Math.min(Math.max(res.errorLine, 1), view.state.doc.lines);
-      const line = view.state.doc.line(lineNo);
-      diagnostics.push({
-        from: line.from,
-        to: line.to,
-        severity: "error",
-        message: res.error ?? "Invalid YAML",
-      });
-    }
-    view.dispatch(setDiagnostics(view.state, diagnostics));
-  };
-
   // Debounced async parse, run by TanStack Form's `onChangeAsync` on the
-  // `content` field, no hand-rolled debounce/query/effect. Stores the preview,
-  // updates the editor diagnostics, and returns a field error when invalid so
+  // `content` field, no hand-rolled debounce/query/effect. Stores the preview
+  // (whose error the editor marks on its line), and returns a field error when invalid so
   // the form itself knows the compose can't be deployed.
   const parseContent = async (value: string): Promise<string | undefined> => {
     const trimmed = value.trim();
     if (!trimmed) {
       setPreview(null);
-      applyDiagnostics(null);
       return undefined;
     }
     const res = await orpc.compose.parse.call({ projectId, content: trimmed }).catch(() => null);
@@ -208,11 +183,9 @@ export function useComposeParse(
         warnings: [],
       };
       setPreview(fail);
-      applyDiagnostics(fail);
       return message;
     }
     setPreview(res);
-    applyDiagnostics(res);
     seedExposure(form, res, exposed);
     // The public FQDN this stack will publish at, resolved by the SAME server
     // chain the expose path walks, so an address we seed is the address the

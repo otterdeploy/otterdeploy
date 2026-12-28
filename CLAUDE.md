@@ -161,6 +161,20 @@ table, filter bar or drawer.
   `docs/gap-audit-data-table-openstatus.md` records the review, the goals and every
   decision behind the design.
 
+## Editing files (code editors)
+
+Every surface that edits a file or a block of config uses
+`apps/web/src/shared/components/code-editor/` (`CodeEditor`, `DotenvEditor`). Do not mount
+CodeMirror on a page or hand-roll a textarea with a gutter.
+
+- **Height is the component's job.** `sizing="fill"` takes the room its container has (a panel
+  tab opts in with `fill: true` on its `PanelTabDef`); `sizing="content"` grows between a floor
+  and a ceiling. Both scroll inside. Colours are the `--code-*` tokens in `index.css`.
+- **Compose files are formatted by one module**, `packages/api/src/stack/compose/format.ts`,
+  shared by the server and the browser. `readableComposeFile` only touches machine-written files
+  (JSON, one-line YAML) and runs on every write path; `formatComposeFile` is the explicit
+  "Format" action. Both compare the parsed file before and after and refuse to change its meaning.
+
 ## Maintenance
 
 Keep CLAUDE.md updated when:

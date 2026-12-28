@@ -11,13 +11,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 import { PostgreSQL, sql } from "@codemirror/lang-sql";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { StateField } from "@codemirror/state";
 import { EditorView, GutterMarker, gutter, keymap } from "@codemirror/view";
 import { PlayIcon } from "@hugeicons/core-free-icons";
-import { tags as t } from "@lezer/highlight";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 
+import { codeTheme } from "@/shared/components/code-editor/theme";
 import { cn } from "@/shared/lib/utils";
 
 import { splitStatements, type SqlStatement } from "../data/sql-statements";
@@ -107,55 +106,22 @@ class RunMarker extends GutterMarker {
 }
 const runMarker = new RunMarker();
 
-const editorTheme = EditorView.theme(
-  {
-    "&": { backgroundColor: "transparent", height: "100%" },
-    "&.cm-focused": { outline: "none" },
-    ".cm-scroller": {
-      fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
-      fontSize: "12.5px",
-      lineHeight: "1.7",
-    },
-    ".cm-gutters": {
-      backgroundColor: "transparent",
-      border: "none",
-      color: "var(--muted-foreground)",
-    },
-    ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 12px" },
-    ".cm-activeLineGutter": { backgroundColor: "transparent" },
-    ".cm-activeLine": {
-      backgroundColor: "color-mix(in srgb, currentColor 5%, transparent)",
-    },
-    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-      backgroundColor: "color-mix(in srgb, currentColor 16%, transparent)",
-    },
-    ".cm-run-gutter": { width: "16px" },
-    ".cm-run-marker": {
-      color: "var(--success)",
-      cursor: "pointer",
-      display: "inline-flex",
-      alignItems: "center",
-      height: "100%",
-      opacity: "0.85",
-    },
-    ".cm-run-marker:hover": { opacity: "1" },
-    ".cm-tooltip-autocomplete": { fontSize: "12px" },
+/** What this editor adds to the shared look (shared/components/code-editor). */
+const editorTheme = EditorView.theme({
+  "&": { height: "100%" },
+  ".cm-scroller": { lineHeight: "1.7" },
+  ".cm-run-gutter": { width: "16px" },
+  ".cm-run-marker": {
+    color: "var(--success)",
+    cursor: "pointer",
+    display: "inline-flex",
+    alignItems: "center",
+    height: "100%",
+    opacity: "0.85",
   },
-  { dark: true },
-);
-
-const highlightStyle = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "#ff7b72" },
-  { tag: [t.number, t.bool, t.null], color: "#79c0ff" },
-  { tag: [t.string, t.special(t.string)], color: "#7ee787" },
-  { tag: [t.typeName, t.className], color: "#ffa657" },
-  { tag: t.function(t.variableName), color: "#d2a8ff" },
-  {
-    tag: [t.lineComment, t.blockComment],
-    color: "var(--muted-foreground)",
-    fontStyle: "italic",
-  },
-]);
+  ".cm-run-marker:hover": { opacity: "1" },
+  ".cm-tooltip-autocomplete": { fontSize: "12px" },
+});
 
 export const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor(
   { value, onChange, schema, onRun, className },
@@ -199,10 +165,10 @@ export const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function Sq
 
     return [
       sql({ dialect: PostgreSQL, schema, upperCaseKeywords: false }),
-      syntaxHighlighting(highlightStyle),
       statementsField,
       runGutter,
       runKeymap,
+      codeTheme,
       editorTheme,
       EditorView.lineWrapping,
     ];

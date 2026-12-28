@@ -73,4 +73,23 @@ describe("PanelWidthProvider", () => {
     expect(out).toContain('data-x="false"');
     expect(out).toContain("body");
   });
+
+  it("gives a fill tab the pane's exact height, and only that tab", () => {
+    // An editor under an auto-height parent collapses to its number of lines.
+    const pane = (value: string) =>
+      render(
+        <PanelTabsLayout
+          tabs={[
+            { value: "overview", label: "Overview" },
+            { value: "file", label: "Compose", fill: true },
+          ]}
+          value={value}
+          onValueChange={() => {}}
+        >
+          <div>pane</div>
+        </PanelTabsLayout>,
+      );
+    expect(pane("file")).toContain("relative flex h-full flex-col");
+    expect(pane("overview")).not.toContain("relative flex h-full flex-col");
+  });
 });

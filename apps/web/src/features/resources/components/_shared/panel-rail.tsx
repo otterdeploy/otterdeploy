@@ -16,6 +16,7 @@ import { cn } from "@/shared/lib/utils";
 import type { PanelRailChild, PanelTabDef } from "./panel-tabs-layout";
 
 import { usePanelSections } from "./panel-sections";
+import { PanelTabMark } from "./panel-tab-mark";
 
 /**
  * The rail: a guide line down the left with the open item's segment lit.
@@ -112,6 +113,7 @@ export function PanelRail<T extends string>({
                   )}
                 >
                   {tab.label}
+                  <PanelTabMark mark={tab.mark} />
                   {tab.count != null && (
                     <span className="ml-auto font-mono text-[11px] text-muted-foreground">
                       {tab.count}

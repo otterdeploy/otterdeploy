@@ -39,6 +39,15 @@ const composeViewSchema = z.object({
   dockerSocketGranted: z.boolean().default(false),
 });
 
+/** One stack, with every file it is made of. Left off `list`: a stack's config
+ *  files can be large and nothing that lists stacks reads them. */
+const composeDetailSchema = composeViewSchema.extend({
+  /** Which entry of `files` is the compose file. Null for a single-file stack. */
+  composePath: z.string().nullable(),
+  /** The tree of a multi-file inline stack, compose file included. */
+  files: z.array(z.object({ path: z.string(), content: z.string() })),
+});
+
 /** Stateless parse for the wizard preview, never touches the DB. */
 const parsePreviewSchema = z.object({
   valid: z.boolean(),
@@ -113,7 +122,7 @@ export const composeContract = {
     .errors({ NOT_FOUND: sharedErrors.NOT_FOUND })
     .meta({ path: `${basePath}/{resourceId}`, tag, method: "GET" })
     .input(z.object({ projectId: projectIdField, resourceId: resourceIdField }))
-    .output(composeViewSchema),
+    .output(composeDetailSchema),
 
   create: oc
     .errors({
@@ -230,9 +239,10 @@ export const composeContract = {
     )
     .output(z.object({ ok: z.boolean() })),
 
-  // Replace the stored compose YAML of an INLINE stack, re-parse it, and keep
-  // the project manifest in lockstep. Takes effect on the next redeploy. Git
-  // stacks are rejected. Their file lives in the repo.
+  // Replace the stored compose YAML of an INLINE stack (and any of the files
+  // beside it), re-parse it, and keep the project manifest in lockstep. Takes
+  // effect on the next redeploy. JSON or one-line YAML is stored as readable
+  // YAML. Git stacks are rejected. Their file lives in the repo.
   updateContent: oc
     .errors({
       NOT_FOUND: sharedErrors.NOT_FOUND,
@@ -244,9 +254,12 @@ export const composeContract = {
         projectId: projectIdField,
         resourceId: resourceIdField,
         composeContent: z.string().min(1),
+        /** New content for files the stack already has, by path. Files left
+         *  out are kept; a path the stack does not have is refused. */
+        files: z.array(z.object({ path: z.string(), content: z.string() })).optional(),
       }),
     )
-    .output(composeViewSchema),
+    .output(composeDetailSchema),
 
   // Grant (or revoke) the host's Docker socket to ONE stack. The
   // socket is root on the host and every tenant on it, so this is an
