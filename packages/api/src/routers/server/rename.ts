@@ -16,7 +16,7 @@ import { server } from "@otterdeploy/db/schema/server";
 import { Result, TaggedError } from "better-result";
 import { eq, sql } from "drizzle-orm";
 
-import type { OrgRef } from "./handlers";
+import type { OrgRef } from "../scopes";
 import type { ServerRecord } from "./queries";
 
 import { renameServerIn } from "../project/manifest-rename-server";
