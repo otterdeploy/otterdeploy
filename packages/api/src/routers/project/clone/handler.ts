@@ -157,7 +157,11 @@ export async function cloneResources(
   if (built.isErr()) return Result.err(built.error);
   const { plan, projectSlug } = built.value;
 
-  const outcome = await executeClone(plan, { projectId: input.projectId, projectSlug }, log);
+  const outcome = await executeClone(
+    plan,
+    { projectId: input.projectId, projectSlug, organizationId: input.organizationId },
+    log,
+  );
   // The warning travels with the result too, not just the preview: a caller
   // that skipped the preview still has to be told what its copies point at.
   return Result.ok({ ...outcome, externalRefs: plan.externalRefs });

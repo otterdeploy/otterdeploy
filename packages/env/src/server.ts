@@ -312,7 +312,13 @@ export const env = createEnv({
     // sandbox the builder provisions itself (apps/builder/src/build-sandbox.ts).
     // BUILDKIT_HOST optionally points buildx's `remote` driver at an
     // operator-managed BuildKit instead; empty (the default) = the sandbox.
+    // Setting it also changes where images go: BuildKit pushes them straight
+    // to the service's image repository and nothing is loaded into this
+    // host's Docker (apps/builder/src/direct-push.ts).
     BUILDKIT_HOST: z.string().default(""),
+    // Directory on this host with ca.pem, cert.pem and key.pem, for a
+    // BUILDKIT_HOST that is tcp:// and asks for client certificates.
+    BUILDKIT_TLS_DIR: z.string().default(""),
     // Explicit single-operator opt-out: build on the unisolated host daemon.
     // Off by default so a multi-tenant install cannot silently run untrusted
     // RUN steps where an escape is host root. Only honoured when BUILDKIT_HOST

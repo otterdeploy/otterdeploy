@@ -242,13 +242,13 @@ describe("resolveServiceEnv", () => {
           id: "v1",
           serviceResourceId: "resource_api",
           key: "X",
-          value: "${{db.NONEXISTENT}}",
+          value: "${{redis.REDIS_URL}}",
         },
       ],
     });
 
     asMock(resolveResourceForPreview).mockResolvedValueOnce(
-      mockResource({ id: "resource_db", name: "db", type: "database" }),
+      mockResource({ id: "resource_db", name: "redis", type: "database" }),
     );
     asMock(getDatabaseResourceRecord).mockResolvedValueOnce(dbExports());
 
@@ -256,6 +256,11 @@ describe("resolveServiceEnv", () => {
     expect(result.isErr()).toBe(true);
     if (result.isOk()) return;
     expect(result.error._tag).toBe("RefUnknownVarError");
+    // A redis database exports DATABASE_URL too, so guessing REDIS_URL is easy.
+    // The refusal lists the real names, and none of their values.
+    expect(result.error.message).toBe(
+      "redis does not export REDIS_URL. It exports: DATABASE_URL, PGDATABASE, PGHOST, PGPASSWORD, PGPORT, PGUSER.",
+    );
   });
 
   // Two services referencing each other. Whether that's a hard error depends

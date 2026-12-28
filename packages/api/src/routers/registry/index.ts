@@ -8,8 +8,10 @@ import { omitUndefined } from "@otterdeploy/shared/object";
 
 import { orgScopedProcedure, requirePermission } from "../..";
 import { orgGhcrCapability } from "../../git/ghcr-auth";
-import { GHCR_HOST, installationPermissionUrl } from "../../git/ghcr-policy";
+import { GHCR_HOST, ghcrAccessReason, installationPermissionUrl } from "../../git/ghcr-policy";
+import { type ResolvedRegistryLogin, resolveRegistryLogin } from "../../swarm/registry-auth";
 import { isUniqueViolation } from "../project/views";
+import { proveGhcrAccess, UNTESTED_GHCR_ACCESS } from "./ghcr-proof";
 import { fetchRegistryTags, parseImageRef } from "./list-tags";
 import {
   canonicalizeHost,
@@ -17,7 +19,6 @@ import {
   deleteRegistryRecord,
   findRegistryByOrgHostUser,
   getRegistryCredentialForOrg,
-  getRegistryCredentialForOrgByHost,
   getRegistryForOrg,
   hasRegistryForHost,
   listRegistriesForOrg,
@@ -36,12 +37,16 @@ export const registryRouter = {
       orgGhcrCapability(orgId),
       hasRegistryForHost(orgId, GHCR_HOST),
     ]);
+    // A stored credential wins over derivation (see shouldDeriveGhcr), so
+    // there is nothing to prove about a login no pull will use.
+    const proof =
+      capability.available && !stored ? await proveGhcrAccess(orgId) : UNTESTED_GHCR_ACCESS;
+    const reason = ghcrAccessReason(capability.reason, proof.result);
     return {
-      available: capability.available,
-      reason: capability.reason,
+      available: reason === "ok",
+      reason,
+      testedImage: proof.image,
       accountLogin: capability.accountLogin,
-      // A stored credential wins over derivation (see shouldDeriveGhcr), so
-      // the card has to know before it claims GHCR is covered by the App.
       storedCredentialExists: stored,
       permissionUrl: installationPermissionUrl(capability),
     };
@@ -163,9 +168,9 @@ export const registryRouter = {
    * Docker Registry v2 tag listing for the wizard's tag browser. With a
    * `registryId`, the stored credential is used, but only when its host
    * matches the image's registry (sending a GHCR token to Docker Hub
-   * would be both useless and leaky). Without one, a stored credential
-   * for the image's host is auto-matched exactly like deploy-time pull
-   * auth (`resolveRegistryAuth`), falling back to anonymous. Listing
+   * would be both useless and leaky). Without one, the login is the one a
+   * deploy would pull with (`resolveRegistryLogin`): a stored credential
+   * for the image's host, else the GitHub App for ghcr.io, else none. Listing
    * failures (rate limits, private repos, unreachable hosts) come back
    * as `{ok: false, message}`: only a missing stored credential throws.
    */
@@ -184,8 +189,7 @@ export const registryRouter = {
         return failure(`"${input.image}" is not a valid image reference`);
       }
 
-      let username = "";
-      let password = "";
+      let resolved: ResolvedRegistryLogin;
       if (input.registryId !== undefined) {
         const stored = await getRegistryCredentialForOrg(
           context.activeOrganizationId,
@@ -197,28 +201,27 @@ export const registryRouter = {
             `The selected credential is for ${stored.host}, but ${input.image} lives on ${ref.host}. Pick a matching registry or anonymous pull`,
           );
         }
-        username = stored.username;
-        password = stored.password;
+        const { username, password } = stored;
+        resolved = {
+          auth: { username, password, serveraddress: stored.host },
+          login: { kind: "stored", name: stored.displayName, username },
+        };
         context.log.set({
           target: { type: "container_registry", id: input.registryId, host: stored.host },
         });
       } else {
-        const stored = await getRegistryCredentialForOrgByHost(
-          context.activeOrganizationId,
-          ref.host,
-        );
-        if (stored) {
-          username = stored.username;
-          password = stored.password;
-        }
+        resolved = await resolveRegistryLogin({
+          image: input.image,
+          organizationId: context.activeOrganizationId,
+        });
         context.log.set({ target: { type: "container_registry", host: ref.host } });
       }
 
       const result = await fetchRegistryTags({
         host: ref.host,
         repository: ref.repository,
-        username,
-        password,
+        credentials: resolved.auth,
+        login: resolved.login,
       });
       if (result.isErr()) {
         return failure(result.error.message, result.error.status);

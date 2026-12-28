@@ -25,7 +25,7 @@
               "replicas": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 10000
               },
               "ports": {
                 "type": "array",
@@ -35,7 +35,7 @@
                     "container": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 65535
                     },
                     "protocol": {
                       "type": "string",
@@ -114,22 +114,22 @@
                       "intervalMs": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       },
                       "timeoutMs": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       },
                       "retries": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 100
                       },
                       "startMs": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       }
                     },
                     "required": ["cmd"],
@@ -145,36 +145,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -191,7 +193,7 @@
                       {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 1000000
                       },
                       {
                         "type": "null"
@@ -201,12 +203,12 @@
                   "delayMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   },
                   "windowMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   }
                 },
                 "required": ["condition"],
@@ -287,7 +289,7 @@
               "replicas": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 10000
               },
               "ports": {
                 "type": "array",
@@ -297,7 +299,7 @@
                     "container": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 65535
                     },
                     "protocol": {
                       "type": "string",
@@ -376,22 +378,22 @@
                       "intervalMs": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       },
                       "timeoutMs": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       },
                       "retries": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 100
                       },
                       "startMs": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       }
                     },
                     "required": ["cmd"],
@@ -407,36 +409,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -453,7 +457,7 @@
                       {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 1000000
                       },
                       {
                         "type": "null"
@@ -463,12 +467,12 @@
                   "delayMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   },
                   "windowMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   }
                 },
                 "required": ["condition"],
@@ -551,14 +555,7 @@
                 ]
               },
               "sourceSubdir": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "build": {
                 "oneOf": [
@@ -587,14 +584,7 @@
                         "const": "dockerfile"
                       },
                       "dockerfilePath": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "dockerfileContext": {
                         "anyOf": [
@@ -642,44 +632,16 @@
                         "const": "railpack"
                       },
                       "buildCommand": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "spa": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["boolean", "null"]
                       },
                       "staticRoot": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "packageManager": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "buildRunner": {
                         "anyOf": [
@@ -693,34 +655,13 @@
                         ]
                       },
                       "turboFilter": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "turboRemoteCache": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["boolean", "null"]
                       },
                       "turboPrune": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["boolean", "null"]
                       },
                       "watchPatterns": {
                         "type": "array",
@@ -740,14 +681,7 @@
                         "const": "compose"
                       },
                       "composePath": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "watchPatterns": {
                         "type": "array",
@@ -785,7 +719,7 @@
               "replicas": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 9007199254740991
+                "maximum": 10000
               },
               "ports": {
                 "type": "array",
@@ -795,7 +729,7 @@
                     "container": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 65535
                     },
                     "protocol": {
                       "type": "string",
@@ -874,22 +808,22 @@
                       "intervalMs": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       },
                       "timeoutMs": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       },
                       "retries": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 100
                       },
                       "startMs": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 3600000
                       }
                     },
                     "required": ["cmd"],
@@ -905,36 +839,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -951,7 +887,7 @@
                       {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 1000000
                       },
                       {
                         "type": "null"
@@ -961,12 +897,12 @@
                   "delayMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   },
                   "windowMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   }
                 },
                 "required": ["condition"],
@@ -1034,14 +970,7 @@
                 "const": "upload"
               },
               "sourceSubdir": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "build": {
                 "oneOf": [
@@ -1070,14 +999,7 @@
                         "const": "dockerfile"
                       },
                       "dockerfilePath": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "dockerfileContext": {
                         "anyOf": [
@@ -1125,44 +1047,16 @@
                         "const": "railpack"
                       },
                       "buildCommand": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "spa": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["boolean", "null"]
                       },
                       "staticRoot": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "packageManager": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "buildRunner": {
                         "anyOf": [
@@ -1176,34 +1070,13 @@
                         ]
                       },
                       "turboFilter": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "turboRemoteCache": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["boolean", "null"]
                       },
                       "turboPrune": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["boolean", "null"]
                       },
                       "watchPatterns": {
                         "type": "array",
@@ -1223,14 +1096,7 @@
                         "const": "compose"
                       },
                       "composePath": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                        "type": ["string", "null"]
                       },
                       "watchPatterns": {
                         "type": "array",
@@ -1279,36 +1145,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -1328,6 +1196,10 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              },
+              "server": {
+                "type": "string",
+                "minLength": 1
               },
               "host": {
                 "type": "string",
@@ -1364,36 +1236,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -1413,6 +1287,10 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              },
+              "server": {
+                "type": "string",
+                "minLength": 1
               },
               "engine": {
                 "type": "string",
@@ -1447,36 +1325,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -1496,6 +1376,10 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              },
+              "server": {
+                "type": "string",
+                "minLength": 1
               },
               "host": {
                 "type": "string",
@@ -1526,36 +1410,38 @@
                 "properties": {
                   "cpuLimit": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "cpuReservation": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 1024
                   },
                   "memoryReservationMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "diskMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "swapMb": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   },
                   "pidsLimit": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 4194304
                   }
                 },
                 "additionalProperties": false
@@ -1575,6 +1461,10 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              },
+              "server": {
+                "type": "string",
+                "minLength": 1
               },
               "host": {
                 "type": "string",
@@ -1640,14 +1530,7 @@
                 }
               },
               "composePath": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "env": {
                 "type": "object",
@@ -1694,7 +1577,7 @@
                     "port": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 65535
                     },
                     "domain": {
                       "type": "string"
@@ -1724,54 +1607,19 @@
                 "const": "git"
               },
               "gitRepoId": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "gitRepoUrl": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "gitRef": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "composePath": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "sourceSubdir": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["string", "null"]
               },
               "env": {
                 "type": "object",
@@ -1818,7 +1666,7 @@
                     "port": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 65535
                     },
                     "domain": {
                       "type": "string"
@@ -1868,7 +1716,7 @@
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 10000
                         },
                         "ports": {
                           "type": "array",
@@ -1878,7 +1726,7 @@
                               "container": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0,
-                                "maximum": 9007199254740991
+                                "maximum": 65535
                               },
                               "protocol": {
                                 "type": "string",
@@ -1957,22 +1805,22 @@
                                 "intervalMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "timeoutMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "retries": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 100
                                 },
                                 "startMs": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 }
                               },
                               "required": ["cmd"],
@@ -1988,36 +1836,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -2034,7 +1884,7 @@
                                 {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 1000000
                                 },
                                 {
                                   "type": "null"
@@ -2044,12 +1894,12 @@
                             "delayMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             },
                             "windowMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             }
                           },
                           "required": ["condition"],
@@ -2129,7 +1979,7 @@
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 10000
                         },
                         "ports": {
                           "type": "array",
@@ -2139,7 +1989,7 @@
                               "container": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0,
-                                "maximum": 9007199254740991
+                                "maximum": 65535
                               },
                               "protocol": {
                                 "type": "string",
@@ -2218,22 +2068,22 @@
                                 "intervalMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "timeoutMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "retries": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 100
                                 },
                                 "startMs": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 }
                               },
                               "required": ["cmd"],
@@ -2249,36 +2099,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -2295,7 +2147,7 @@
                                 {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 1000000
                                 },
                                 {
                                   "type": "null"
@@ -2305,12 +2157,12 @@
                             "delayMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             },
                             "windowMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             }
                           },
                           "required": ["condition"],
@@ -2393,14 +2245,7 @@
                           ]
                         },
                         "sourceSubdir": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
+                          "type": ["string", "null"]
                         },
                         "build": {
                           "oneOf": [
@@ -2429,14 +2274,7 @@
                                   "const": "dockerfile"
                                 },
                                 "dockerfilePath": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "dockerfileContext": {
                                   "anyOf": [
@@ -2484,44 +2322,16 @@
                                   "const": "railpack"
                                 },
                                 "buildCommand": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "spa": {
-                                  "anyOf": [
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["boolean", "null"]
                                 },
                                 "staticRoot": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "packageManager": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "buildRunner": {
                                   "anyOf": [
@@ -2535,34 +2345,13 @@
                                   ]
                                 },
                                 "turboFilter": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "turboRemoteCache": {
-                                  "anyOf": [
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["boolean", "null"]
                                 },
                                 "turboPrune": {
-                                  "anyOf": [
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["boolean", "null"]
                                 },
                                 "watchPatterns": {
                                   "type": "array",
@@ -2582,14 +2371,7 @@
                                   "const": "compose"
                                 },
                                 "composePath": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "watchPatterns": {
                                   "type": "array",
@@ -2626,7 +2408,7 @@
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 10000
                         },
                         "ports": {
                           "type": "array",
@@ -2636,7 +2418,7 @@
                               "container": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0,
-                                "maximum": 9007199254740991
+                                "maximum": 65535
                               },
                               "protocol": {
                                 "type": "string",
@@ -2715,22 +2497,22 @@
                                 "intervalMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "timeoutMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "retries": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 100
                                 },
                                 "startMs": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 }
                               },
                               "required": ["cmd"],
@@ -2746,36 +2528,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -2792,7 +2576,7 @@
                                 {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 1000000
                                 },
                                 {
                                   "type": "null"
@@ -2802,12 +2586,12 @@
                             "delayMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             },
                             "windowMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             }
                           },
                           "required": ["condition"],
@@ -2875,14 +2659,7 @@
                           "const": "upload"
                         },
                         "sourceSubdir": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
+                          "type": ["string", "null"]
                         },
                         "build": {
                           "oneOf": [
@@ -2911,14 +2688,7 @@
                                   "const": "dockerfile"
                                 },
                                 "dockerfilePath": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "dockerfileContext": {
                                   "anyOf": [
@@ -2966,44 +2736,16 @@
                                   "const": "railpack"
                                 },
                                 "buildCommand": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "spa": {
-                                  "anyOf": [
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["boolean", "null"]
                                 },
                                 "staticRoot": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "packageManager": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "buildRunner": {
                                   "anyOf": [
@@ -3017,34 +2759,13 @@
                                   ]
                                 },
                                 "turboFilter": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "turboRemoteCache": {
-                                  "anyOf": [
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["boolean", "null"]
                                 },
                                 "turboPrune": {
-                                  "anyOf": [
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["boolean", "null"]
                                 },
                                 "watchPatterns": {
                                   "type": "array",
@@ -3064,14 +2785,7 @@
                                   "const": "compose"
                                 },
                                 "composePath": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
+                                  "type": ["string", "null"]
                                 },
                                 "watchPatterns": {
                                   "type": "array",
@@ -3105,7 +2819,7 @@
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 10000
                         },
                         "ports": {
                           "type": "array",
@@ -3115,7 +2829,7 @@
                               "container": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0,
-                                "maximum": 9007199254740991
+                                "maximum": 65535
                               },
                               "protocol": {
                                 "type": "string",
@@ -3194,22 +2908,22 @@
                                 "intervalMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "timeoutMs": {
                                   "type": "integer",
                                   "exclusiveMinimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 },
                                 "retries": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 100
                                 },
                                 "startMs": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 3600000
                                 }
                               },
                               "required": ["cmd"],
@@ -3225,36 +2939,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -3271,7 +2987,7 @@
                                 {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 1000000
                                 },
                                 {
                                   "type": "null"
@@ -3281,12 +2997,12 @@
                             "delayMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             },
                             "windowMs": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 3600000
                             }
                           },
                           "required": ["condition"],
@@ -3378,36 +3094,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -3427,6 +3145,10 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "server": {
+                          "type": "string",
+                          "minLength": 1
                         },
                         "host": {
                           "type": "string",
@@ -3462,36 +3184,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -3511,6 +3235,10 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "server": {
+                          "type": "string",
+                          "minLength": 1
                         },
                         "engine": {
                           "type": "string",
@@ -3544,36 +3272,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -3593,6 +3323,10 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "server": {
+                          "type": "string",
+                          "minLength": 1
                         },
                         "host": {
                           "type": "string",
@@ -3622,36 +3356,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -3671,6 +3407,10 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "server": {
+                          "type": "string",
+                          "minLength": 1
                         },
                         "host": {
                           "type": "string",
@@ -3700,36 +3440,38 @@
                           "properties": {
                             "cpuLimit": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "cpuReservation": {
                               "type": "number",
-                              "minimum": 0
+                              "minimum": 0,
+                              "maximum": 1024
                             },
                             "memoryReservationMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "diskMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "swapMb": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             },
                             "pidsLimit": {
                               "type": "integer",
                               "exclusiveMinimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 4194304
                             }
                           },
                           "additionalProperties": false
@@ -3749,6 +3491,10 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "server": {
+                          "type": "string",
+                          "minLength": 1
                         }
                       },
                       "additionalProperties": false

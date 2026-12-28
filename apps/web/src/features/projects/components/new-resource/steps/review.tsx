@@ -10,6 +10,7 @@ import { useFormContext } from "../form-context";
 import { SectionHeader } from "../form-primitives";
 import { usePublicHostPreview } from "../use-public-host-preview";
 import { useRepoDetection } from "../use-repo-detection";
+import { useDatabaseServerOptions } from "./database-server-section";
 import { buildReviewModel } from "./review-model";
 import {
   ApplyNote,
@@ -32,10 +33,11 @@ export function StepReview({ kind, projectId }: StepReviewProps) {
   const preview = usePublicHostPreview(projectId, formName);
   const detection = useRepoDetection();
   const runtime = useDeployRuntime();
+  const databaseServers = useDatabaseServerOptions();
   return (
     <form.Subscribe selector={(s) => s.values}>
       {(values) => {
-        const model = buildReviewModel(kind, values, preview, detection);
+        const model = buildReviewModel(kind, values, preview, detection, databaseServers);
 
         return (
           <>

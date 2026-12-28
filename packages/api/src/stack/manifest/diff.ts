@@ -138,6 +138,9 @@ export interface CurrentDatabase {
    *  container of its own. Carried so a manifest that declares `host` diffs
    *  as a no-op once applied, instead of restaging the same change forever. */
   host: string | null;
+  /** Name of the machine this database is pinned to, or null when it is not
+   *  pinned. Always null for a hosted database, which has no pin. */
+  server: string | null;
 }
 
 /**

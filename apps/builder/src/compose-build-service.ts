@@ -14,12 +14,14 @@ import { type ParsedBuild } from "@otterdeploy/api/stack/compose/types";
 import { Result } from "better-result";
 import { readFileSync } from "node:fs";
 
+import type { ComposePushTarget } from "./compose-push-target";
 import type { LogSink } from "./log-stream";
 import type { ServiceBuildEnv } from "./railpack-env";
 
-import { cachePathFor } from "./buildx";
+import { type BuildOutput, cachePathFor, LOAD_OUTPUT } from "./buildx";
 import { withCommitBuildArgs } from "./commit-build-args";
 import { type ComposeBuildArgs, resolveComposeBuildArgs } from "./compose-build-args";
+import { buildAndPush, pinnedImage } from "./direct-push";
 import { dockerPush } from "./docker-push";
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
@@ -71,7 +73,8 @@ function railpackEnv(serviceName: string, own: ComposeBuildArgs, sink: LogSink):
 }
 
 /** Build one compose `build:` service to its own image and push it when the
- *  stack binds an external registry. Resolves to the `:<sha>` tag. */
+ *  stack binds an external registry. Resolves to the `:<sha>` tag, pinned by
+ *  digest when a remote BuildKit pushed it. */
 export function buildComposeService(args: {
   serviceName: string;
   build: ParsedBuild;
@@ -81,6 +84,8 @@ export function buildComposeService(args: {
   projectId: string;
   imageRepository: string;
   registry: RegistryCredentialSource | null;
+  /** Set when a remote BuildKit builds this service and pushes it itself. */
+  pushTarget: ComposePushTarget | null;
   workDir: string;
   gitSha: string;
   /** The full commit being built, or null for an inline stack. */
@@ -92,61 +97,84 @@ export function buildComposeService(args: {
     const { serviceName, build, imageRepository, registry, workDir, gitSha, cacheBuilder, sink } =
       args;
     const subdir = build.context.replace(/^\.\//, "").replace(/\/$/, "");
-    const repoBase = `${imageRepository}-${serviceName}`.toLowerCase();
+    const { pushTarget } = args;
+    const repoBase =
+      pushTarget?.imageRepository ?? `${imageRepository}-${serviceName}`.toLowerCase();
     // Cache namespaced by org/project (od-48w): no stack's service cache can
     // ever collide with another tenant's; `repoBase` keeps per-service dirs
     // distinct within this project.
-    const cachePath = cacheBuilder
-      ? cachePathFor({
-          organizationId: args.organizationId,
-          projectId: args.projectId,
-          imageRepository: repoBase,
-        })
-      : null;
-
-    const image = yield* await Result.tryPromise({
-      try: () => {
-        const resolution = resolveDockerfileBuild({
-          builder: "auto",
-          dockerfilePath: build.dockerfile ?? null,
-          workDir,
-          sourceSubdir: subdir || null,
-        });
-        for (const w of resolution.warnings) sink.system(w);
-        const own = resolveComposeBuildArgs(build, args.stackVars);
-        for (const w of own.warnings) sink.system(w);
-        if (resolution.kind === "dockerfile") {
-          // Fail fast on unsupported instructions before docker runs.
-          const dockerfile = readFileSync(resolution.dockerfilePath, "utf8");
-          assertDockerfileValid(dockerfile, (m) => sink.system(m), "compose");
-          return dockerfileBuild({
-            workDir,
-            sourceSubdir: subdir || null,
-            dockerfilePath: resolution.dockerfilePath,
-            contextDir: resolution.contextDir,
-            relativePath: resolution.relativePath,
+    const cachePath =
+      cacheBuilder && !pushTarget
+        ? cachePathFor({
+            organizationId: args.organizationId,
+            projectId: args.projectId,
             imageRepository: repoBase,
-            sha: gitSha,
-            buildArgs: dockerfileArgs({ own, dockerfile, commitSha: args.commitSha, sink }),
-            secrets: own.secrets,
-            builderName: cacheBuilder,
-            cachePath,
-            sink,
-          });
-        }
-        return railpackBuild({
+          })
+        : null;
+
+    // Local and remote builds differ only in `output`, so the file's args and
+    // what the log must hide are the same for both.
+    const buildTo = (output: BuildOutput) => {
+      const resolution = resolveDockerfileBuild({
+        builder: "auto",
+        dockerfilePath: build.dockerfile ?? null,
+        workDir,
+        sourceSubdir: subdir || null,
+      });
+      for (const w of resolution.warnings) sink.system(w);
+      const own = resolveComposeBuildArgs(build, args.stackVars);
+      for (const w of own.warnings) sink.system(w);
+      if (resolution.kind === "dockerfile") {
+        // Fail fast on unsupported instructions before docker runs.
+        const dockerfile = readFileSync(resolution.dockerfilePath, "utf8");
+        assertDockerfileValid(dockerfile, (m) => sink.system(m), "compose");
+        return dockerfileBuild({
           workDir,
           sourceSubdir: subdir || null,
+          dockerfilePath: resolution.dockerfilePath,
+          contextDir: resolution.contextDir,
+          relativePath: resolution.relativePath,
           imageRepository: repoBase,
           sha: gitSha,
-          config: null,
+          buildArgs: dockerfileArgs({ own, dockerfile, commitSha: args.commitSha, sink }),
+          secrets: own.secrets,
           builderName: cacheBuilder,
           cachePath,
-          serviceEnv: railpackEnv(serviceName, own, sink),
+          output,
           sink,
         });
-      },
-      catch: (cause) => new BuildStepError({ step: `build:${serviceName}`, cause }),
+      }
+      return railpackBuild({
+        workDir,
+        sourceSubdir: subdir || null,
+        imageRepository: repoBase,
+        sha: gitSha,
+        config: null,
+        builderName: cacheBuilder,
+        cachePath,
+        serviceEnv: railpackEnv(serviceName, own, sink),
+        output,
+        sink,
+      });
+    };
+    const failed = (cause: unknown) => new BuildStepError({ step: `build:${serviceName}`, cause });
+
+    if (pushTarget) {
+      const pushed = yield* await Result.tryPromise({
+        try: () =>
+          buildAndPush({
+            registry: pushTarget.registry,
+            repository: repoBase,
+            sink,
+            build: buildTo,
+          }),
+        catch: failed,
+      });
+      return Result.ok(pinnedImage(pushed.shaTag, pushed.digest));
+    }
+    const image = yield* await Result.tryPromise({
+      try: () => buildTo(LOAD_OUTPUT),
+      catch: failed,
     });
 
     if (registry) {

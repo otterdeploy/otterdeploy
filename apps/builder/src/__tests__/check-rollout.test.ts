@@ -90,6 +90,14 @@ describe("checkRollout", () => {
     expect(writes).toEqual([]);
   });
 
+  test("a build of a paused service succeeds and says when its version starts", async () => {
+    const out = sink();
+    const verdict = await checkRollout(subject, runtime({ status: "stopped" }), false, out);
+    expect(verdict.isOk()).toBe(true);
+    expect(writes).toEqual([]);
+    expect(out.lines.at(-1)).toContain("starts when it resumes");
+  });
+
   test("a rolled-back rollout fails with the runtime's reason and restores the previous image", async () => {
     const out = sink();
     const reason = "new version failed its healthcheck; the previous version keeps serving";

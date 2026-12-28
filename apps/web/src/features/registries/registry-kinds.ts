@@ -71,7 +71,7 @@ export const REGISTRY_KIND_META: Record<RegistryKind, RegistryKindMeta> = {
     hostPlaceholder: "ghcr.io",
     usernamePlaceholder: "github-username",
     passwordHint:
-      "Use a GitHub PAT with read:packages (plus write:packages to push) as the password.",
+      "Use a personal access token (classic) with read:packages (plus write:packages to push) as the password. GitHub's registry supports no other token.",
   },
   gitlab: {
     kind: "gitlab",

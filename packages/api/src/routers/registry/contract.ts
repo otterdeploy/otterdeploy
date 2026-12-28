@@ -136,19 +136,29 @@ const listTagsOutput = z.object({
 });
 
 /**
- * Whether the org can reach GHCR through its GitHub App, and whether it still
- * needs to say yes to the packages permission.
+ * Whether the org can read private images on GHCR through its GitHub App.
  *
- * `available` is what decides if the derived entry is drawn. `reason` only
- * ever drives copy — see `decideGhcrCapability`, which explains why a stale
- * permissions snapshot must not gate the auth path.
+ * `available` is true only when that was seen to work, on one of the
+ * organization's own private images (`testedImage`). `not-readable`: ghcr.io
+ * refused the App that image. `unproven`: there was no private image to try it
+ * on. In both, a personal access token (classic) with `read:packages`, stored
+ * for ghcr.io, is what GitHub supports.
  *
  * `permissionUrl` is where an owner goes to approve the updated permissions.
  * Null when there is nothing to approve, or when we cannot construct it.
  */
 const ghcrCapabilitySchema = z.object({
   available: z.boolean(),
-  reason: z.enum(["ok", "no-app", "no-installation", "missing-packages-permission"]),
+  reason: z.enum([
+    "ok",
+    "no-app",
+    "no-installation",
+    "missing-packages-permission",
+    "not-readable",
+    "unproven",
+  ]),
+  /** The private image the answer comes from, or null when none was tried. */
+  testedImage: z.string().nullable(),
   /** The GitHub account the App is installed on, for copy ("as @acme"). */
   accountLogin: z.string().nullable(),
   /** True when a stored ghcr.io credential exists, which takes precedence. */

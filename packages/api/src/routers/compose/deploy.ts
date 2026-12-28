@@ -35,6 +35,7 @@ import { type ComposeRecord, getComposeRecord, stackHostBindGrants } from "./que
 import { reconcileStackServices } from "./reconcile";
 import { stageGitStackBinds } from "./repo-binds";
 import { loadStackInterpolationVars, shadowedProjectKeysNotes } from "./stack-env";
+import { stackServiceImage } from "./stack-image";
 import { resolveVaultInProjectVars } from "./vault-project-vars";
 
 class ComposeDeployError extends Error {
@@ -246,7 +247,7 @@ export async function deployCompose(
   // too, not just env). A service with no image yet hasn't been built.
   const builtImages = record.compose.builtImages;
   const resolveImage = (svc: { name: string; image: string | null }) => {
-    const raw = svc.image ?? builtImages[svc.name] ?? null;
+    const raw = stackServiceImage(svc, builtImages[svc.name]);
     return raw ? interpolate(raw, projectVars) : null;
   };
   const unbuilt = parsed.value.services.filter((s) => !resolveImage(s));

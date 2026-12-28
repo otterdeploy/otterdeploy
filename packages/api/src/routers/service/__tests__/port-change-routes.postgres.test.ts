@@ -50,6 +50,9 @@ vi.mock("../../../runtime", async (importOriginal) => {
   return { ...actual, runtime: () => driver };
 });
 
+// A roll asks the image's registry first. No test may wait on Docker Hub.
+vi.mock("../../registry/image-probe", () => ({ probeImage: async () => "readable" }));
+
 vi.mock("../../../caddy/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../caddy/client")>()),
   adaptCaddyfile: async () => ({ ok: true, json: {} }),

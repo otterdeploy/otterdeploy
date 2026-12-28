@@ -4,7 +4,7 @@
  * resolution, container/volume names) and builds the early hand-off resource
  * view. Pulled out of the stages so each file stays readable.
  */
-import type { EnvironmentId, ProjectId, ResourceId } from "@otterdeploy/shared/id";
+import type { EnvironmentId, ProjectId, ResourceId, ServerId } from "@otterdeploy/shared/id";
 
 import { DATABASE_ENGINES, type DatabaseEngine } from "@otterdeploy/shared/database-engines";
 import {
@@ -56,6 +56,8 @@ export interface CreateStreamInput {
    *  container of its own. Resolved and validated by the caller
    *  (`resolveHostForTenant`) so the context builder can trust it. */
   host?: HostRow | null;
+  /** Machine to pin to, resolved by the caller (`resolveNewDatabaseServer`). */
+  placementServerId?: ServerId | null;
   /** Cap on the tenant's concurrent connections. Only meaningful with `host`:
    *  a dedicated server's connections are already its own. */
   connectionLimit?: number | null;
@@ -73,6 +75,7 @@ export interface CreateContext {
    *  the boot-log tail and the volume entirely. */
   host: HostRow | null;
   hostResourceId: ResourceId | null;
+  placementServerId: ServerId | null;
   connectionLimit: number | null;
   adapter: DatabaseEngineAdapter;
   extensions: string[];
@@ -223,6 +226,7 @@ export async function prepareCreateContext(input: CreateStreamInput): Promise<Cr
     engine,
     host,
     hostResourceId: host?.resourceId ?? null,
+    placementServerId: input.placementServerId ?? null,
     connectionLimit: input.connectionLimit ?? null,
     adapter,
     extensions,

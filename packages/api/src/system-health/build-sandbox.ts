@@ -15,7 +15,7 @@ import * as z from "zod";
 import type { HealthRecommendation } from "./host-health";
 
 export const buildSandboxStatusSchema = z.object({
-  state: z.enum(["ready", "failed", "unisolated"]),
+  state: z.enum(["ready", "failed", "unisolated", "operator"]),
   reason: z.string().nullable(),
   image: z.string(),
   checkedAt: z.string(),
@@ -55,6 +55,19 @@ export function buildSandboxRecommendations(
         title: "Builds run without tenant isolation",
         detail:
           "BUILDER_ALLOW_UNISOLATED is set, so builds run on the host Docker daemon. A Dockerfile build there can reach the host. Only use this on a single-operator install that builds trusted code.",
+        action: null,
+      },
+    ];
+  }
+  // An operator's own BuildKit is only worth a card when something is wrong
+  // with how it is reached.
+  if (status?.state === "operator" && status.reason !== null) {
+    return [
+      {
+        id: "buildkit-unauthenticated",
+        severity: "warning",
+        title: "Builds go to a BuildKit that anyone on its network can use",
+        detail: status.reason,
         action: null,
       },
     ];

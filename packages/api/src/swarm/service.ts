@@ -1,6 +1,7 @@
 import { Docker } from "@otterdeploy/docker";
 import { createError, type RequestLogger } from "evlog";
 
+import type { RegistryLogin } from "../lib/registry-login";
 import type { SpecMount } from "./file-mounts";
 import type { RegistryAuth } from "./image-pull";
 
@@ -9,6 +10,7 @@ import { ensureProjectNetwork } from "./client";
 import { applyableSwarmExtraNetworks } from "./extra-networks";
 import { buildServiceSpec, inspectSwarmService, waitForServiceReady } from "./internals";
 import { pinLocalImage } from "./local-image-placement";
+import { OutdatedSpecError, type RolloutControl } from "./rollout-control";
 import { settleSwarmUpdate } from "./update-settle";
 
 export interface SwarmServiceRuntime {
@@ -144,6 +146,10 @@ export interface SwarmServiceSpec {
    */
   registryAuth?: RegistryAuth | null;
 
+  /** Which login `registryAuth` is, for the message when the registry refuses
+   *  it. Never the secret. */
+  registryLogin?: RegistryLogin;
+
   /**
    * Swarm node id this service is pinned to, already resolved from the
    * resource's `placementServerId` (see swarm/resolve-placement). Null/absent
@@ -188,7 +194,17 @@ export async function provisionSwarmService(
     throw createResult.error;
   }
 
-  const runtime = await waitForServiceReady(docker, spec.serviceName, networkName);
+  // Created at zero replicas (a paused service): there is nothing to wait for.
+  const runtime: SwarmServiceRuntime =
+    spec.replicas === 0
+      ? {
+          serviceId: createResult.value.ID,
+          serviceName: spec.serviceName,
+          networkName,
+          status: "stopped",
+          health: null,
+        }
+      : await waitForServiceReady(docker, spec.serviceName, networkName);
   docker.destroy();
   return runtime;
 }
@@ -200,66 +216,72 @@ export async function provisionSwarmService(
 export async function updateSwarmService(
   spec: SwarmServiceSpec,
   rlog?: RequestLogger,
+  control: RolloutControl = {},
 ): Promise<SwarmServiceRuntime> {
   const docker = Docker.fromEnv();
-
-  const networkName = await ensureProjectNetwork(
-    spec.projectSlug,
-    spec.networkScopeSuffix ?? "",
-    rlog,
-  );
-  const existing = await inspectSwarmService(docker, spec.serviceName, networkName);
-  if (!existing) {
-    // Not yet provisioned: fall through to provision path.
-    docker.destroy();
-    return provisionSwarmService(spec, rlog);
-  }
-
-  const inspectResult = await docker.services.getService(existing.serviceId ?? "").inspect();
-  if (inspectResult.isErr()) {
-    docker.destroy();
-    throw inspectResult.error;
-  }
-
-  const currentVersion = inspectResult.value.Version?.Index;
-  if (currentVersion === undefined) {
-    docker.destroy();
-    throw createError({
-      message: "Swarm service has no Version; cannot update",
-      status: 500,
-      why: "Docker Swarm did not return a Version index for the existing service",
-    });
-  }
-
-  // Same live filter as the provision path: a deleted extra network must
-  // degrade to a logged skip, not a failed rolling update.
-  const extraNetworks = await applyableSwarmExtraNetworks(docker, spec, networkName, rlog);
-  const placed = await pinLocalImage(docker, spec);
-  const newSpec = buildServiceSpec({ ...placed, extraNetworks }, networkName);
-  const updateResult = await docker.services.getService(existing.serviceId ?? "").update({
-    version: currentVersion,
-    Name: newSpec.Name,
-    Labels: newSpec.Labels,
-    TaskTemplate: newSpec.TaskTemplate,
-    Mode: newSpec.Mode,
-    UpdateConfig: newSpec.UpdateConfig,
-    RollbackConfig: newSpec.RollbackConfig,
-    EndpointSpec: newSpec.EndpointSpec,
-    // Carried on UPDATE too, not just create. A rolling update pulls the image
-    // again on whichever node takes the new task, so omitting it here would
-    // authenticate the first deploy and then fail every one after it.
-    authconfig: newSpec.authconfig,
-  });
-
-  if (updateResult.isErr()) {
-    docker.destroy();
-    throw updateResult.error;
-  }
-
   try {
-    return await settleSwarmUpdate(docker, spec, existing.serviceId ?? "", networkName);
+    const networkName = await ensureProjectNetwork(
+      spec.projectSlug,
+      spec.networkScopeSuffix ?? "",
+      rlog,
+    );
+    const existing = await inspectSwarmService(docker, spec.serviceName, networkName);
+    // Not yet provisioned: fall through to provision path.
+    if (!existing) return await provisionSwarmService(spec, rlog);
+
+    const serviceId = existing.serviceId ?? "";
+    // Same live filter as the provision path: a deleted extra network must
+    // degrade to a logged skip, not a failed rolling update.
+    const extraNetworks = await applyableSwarmExtraNetworks(docker, spec, networkName, rlog);
+    const placed = await pinLocalImage(docker, spec);
+    const newSpec = buildServiceSpec({ ...placed, extraNetworks }, networkName);
+    const wasServing = await replaceSpec(docker, serviceId, newSpec, control);
+    const target = { serviceId, networkName, wasServing, signal: control.signal };
+    return await settleSwarmUpdate(docker, spec, target);
   } finally {
     docker.destroy();
+  }
+}
+
+/** How often a write that lost to another one is tried again. */
+const WRITE_ATTEMPTS = 5;
+
+/**
+ * Write `newSpec` over the service's current one. Returns whether the service
+ * was serving (desired replicas) before.
+ *
+ * Swarm refuses an update based on a version that is no longer the latest, and
+ * the version is read BEFORE asking whether the spec is still current. So a
+ * newer rollout's write in between always wins: either the question sees its
+ * saved config, or swarm refuses this one, which then asks again.
+ */
+async function replaceSpec(
+  docker: Docker,
+  serviceId: string,
+  newSpec: ReturnType<typeof buildServiceSpec>,
+  control: RolloutControl,
+): Promise<boolean> {
+  const service = docker.services.getService(serviceId);
+  for (let attempt = 1; ; attempt++) {
+    const inspected = await service.inspect();
+    if (inspected.isErr()) throw inspected.error;
+    const version = inspected.value.Version?.Index;
+    if (version === undefined) {
+      throw createError({
+        message: "Swarm service has no Version; cannot update",
+        status: 500,
+        why: "Docker Swarm did not return a Version index for the existing service",
+      });
+    }
+    if (await control.outdated?.()) throw new OutdatedSpecError(newSpec.Name);
+    // `authconfig` rides along on UPDATE too, not just create. A rolling
+    // update pulls the image again on whichever node takes the new task, so
+    // omitting it here would authenticate the first deploy and then fail every
+    // one after it.
+    const updated = await service.update({ version, ...newSpec });
+    if (updated.isOk()) return inspected.value.Spec?.Mode?.Replicated?.Replicas !== 0;
+    const raced = updated.error.message.includes("update out of sequence");
+    if (!raced || attempt >= WRITE_ATTEMPTS) throw updated.error;
   }
 }
 

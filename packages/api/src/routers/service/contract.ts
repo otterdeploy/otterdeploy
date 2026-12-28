@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
 
+import { projectRefs } from "../../authz/project-refs";
+
 const tag = "service";
 const basePath = "/projects/{projectId}/services";
 
@@ -14,6 +16,7 @@ import {
   createServiceInput,
   domainRouteInput,
   getServiceInput,
+  runStateInput,
   listDomainsInput,
   listServicesInput,
   removeMountInput,
@@ -225,7 +228,8 @@ export const serviceContract = {
       VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: `${basePath}/{resourceId}/pause`, tag, method: "POST" })
-    .input(getServiceInput)
+    .meta(projectRefs({ actionId: "none" }))
+    .input(runStateInput)
     .output(serviceSchema),
 
   resume: oc
@@ -240,7 +244,8 @@ export const serviceContract = {
       VAULT_UNAVAILABLE: sharedErrors.VAULT_UNAVAILABLE,
     })
     .meta({ path: `${basePath}/{resourceId}/resume`, tag, method: "POST" })
-    .input(getServiceInput)
+    .meta(projectRefs({ actionId: "none" }))
+    .input(runStateInput)
     .output(serviceSchema),
 
   expose: oc

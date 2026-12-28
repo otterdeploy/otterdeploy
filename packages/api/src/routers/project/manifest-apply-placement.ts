@@ -27,7 +27,7 @@ export async function resolveManifestPlacement(input: {
   serverName: string | undefined;
   organizationId: OrganizationId;
   /** For the skip message: which resource named the missing machine. */
-  resource: "service" | "compose";
+  resource: "service" | "database" | "compose";
   name: string;
 }): Promise<Result<ServerId | null, ManifestApplySkipError>> {
   const resolved = await resolvePlacementByName({
@@ -48,21 +48,22 @@ export async function resolveManifestPlacement(input: {
 
 /**
  * Every server a manifest names for something to RUN on, keyed by where it is
- * named: a service, a stack, or a service inside an environment override.
+ * named: a service, a database, a stack, or either of the first two inside an
+ * environment override.
  */
 function namedPlacements(manifest: Manifest | null): Map<string, string> {
   const out = new Map<string, string>();
-  if (!manifest) return out;
-  for (const [name, spec] of Object.entries(manifest.services)) {
-    if (spec.server) out.set(`service:${name}`, spec.server);
-  }
-  for (const [name, spec] of Object.entries(manifest.composes)) {
-    if (spec.server) out.set(`compose:${name}`, spec.server);
-  }
-  for (const [env, block] of Object.entries(manifest.environments ?? {})) {
-    for (const [name, spec] of Object.entries(block.services ?? {})) {
-      if (spec?.server) out.set(`${env}:service:${name}`, spec.server);
+  const collect = (where: string, specs: Record<string, { server?: string } | null> = {}) => {
+    for (const [name, spec] of Object.entries(specs)) {
+      if (spec?.server) out.set(`${where}:${name}`, spec.server);
     }
+  };
+  collect("service", manifest?.services);
+  collect("database", manifest?.databases);
+  collect("compose", manifest?.composes);
+  for (const [env, block] of Object.entries(manifest?.environments ?? {})) {
+    collect(`${env}:service`, block.services);
+    collect(`${env}:database`, block.databases);
   }
   return out;
 }

@@ -12,7 +12,9 @@ import { log } from "evlog";
 
 import { branchPlacementConflictForResource } from "../../lib/environment/branch-placement";
 import { type DatabaseManifest } from "../../stack/manifest";
+import { DatabaseMoveDataLossError, setDatabasePlacement } from "./database-placement";
 import { ManifestApplySkipError } from "./errors";
+import { resolveManifestPlacement } from "./manifest-apply-placement";
 import { applyPostgresExtraEnv, setPostgresPublic } from "./postgres/env";
 import { setPostgresExtensions } from "./postgres/extensions";
 import { setDatabaseResourcePreviewBranching } from "./queries";
@@ -41,6 +43,8 @@ interface UpdateDatabaseArgs {
   /** What the manifest declares, or undefined when it declares nothing (in
    *  which case placement is live-managed and left alone). */
   declaredHost: string | null | undefined;
+  /** Name of the machine it is pinned to, null when it is not pinned. */
+  currentServer: string | null;
   log: RequestLogger;
 }
 
@@ -136,7 +140,52 @@ export async function updateDatabaseFromManifest(
       args.log,
     );
   }
-  return Result.ok({ name: args.name });
+  return reconcileServer(args);
+}
+
+/**
+ * The declared `server` against the machine the database is on.
+ *
+ * Only two things are ever applied: a database that has never started, and one
+ * already running on the machine named, which is pinned there without a
+ * restart. Anything else would start the engine on an empty volume, so it is
+ * refused with what to do instead. Last, so that a manifest naming the wrong
+ * machine does not hold back the fields it gets right.
+ */
+async function reconcileServer(
+  args: UpdateDatabaseArgs,
+): Promise<Result<{ name: string }, ManifestApplySkipError>> {
+  const declared = args.spec.server;
+  if (declared === undefined || declared === args.currentServer) {
+    return Result.ok({ name: args.name });
+  }
+  const placement = await resolveManifestPlacement({
+    serverName: declared,
+    organizationId: args.organizationId,
+    resource: "database",
+    name: args.name,
+  });
+  if (placement.isErr()) return Result.err(placement.error);
+  const pinned = await setDatabasePlacement(
+    {
+      projectId: args.projectId,
+      resourceId: args.resourceId,
+      organizationId: args.organizationId,
+      serverId: placement.value,
+    },
+    args.log,
+  );
+  if (pinned.isOk()) return Result.ok({ name: args.name });
+  return Result.err(
+    new ManifestApplySkipError({
+      resource: "database",
+      name: args.name,
+      reason: DatabaseMoveDataLossError.is(pinned.error)
+        ? `"${args.name}" is not running on "${declared}", and its data stays on the machine it is on. ` +
+          `An apply never moves a database: back it up, move it from its Settings, then restore the backup.`
+        : pinned.error.message,
+    }),
+  );
 }
 
 function shallowEqual(a: Record<string, string>, b: Record<string, string>): boolean {

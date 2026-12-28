@@ -362,6 +362,18 @@ const databaseCommonSchema = z.object({
   // Extra container env injected alongside the derived POSTGRES_* / etc.
   // Same ref grammar as service env.
   extraEnv: envMap.optional(),
+  /**
+   * Machine this database runs on, by server NAME. Same create-time-seed rules
+   * as a service's `server` (see serviceCommonSchema), with one difference: a
+   * database IS diffed, because the machine it is on is where its data is. An
+   * apply shows a `server` that disagrees with the live one and refuses to act
+   * on it; only naming the machine it already runs on is applied.
+   *
+   * Omitted, the database is pinned to the control plane when it is created
+   * (lib/database-home.ts). Not valid beside `host`: a database inside another
+   * server has no machine of its own (reportHostedPlacements).
+   */
+  server: z.string().min(1).optional(),
 });
 
 /**
@@ -371,7 +383,7 @@ const databaseCommonSchema = z.object({
  * refs address one — rather than by id, because a manifest has to survive being
  * checked into a repo and applied to a different install. Declaring it means
  * "this is a logical database inside that server", so no container, no volume
- * and no placement of its own.
+ * and no placement of its own (so `server` beside it is refused).
  *
  * Create-time only. Moving a live database between servers means copying its
  * data, which a manifest apply must never do implicitly, so a changed `host` is
@@ -534,8 +546,30 @@ const resourceName = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/, {
   message: "resource name must be lowercase letters, digits, and dashes; 1–63 chars",
 });
 
+/**
+ * `host` puts a database inside another database's server, and it lives
+ * wherever that server does. A `server` beside it can only be ignored or
+ * contradict it, so the pair is refused where it is written.
+ */
+function reportHostedPlacements(
+  databases: Record<string, { host?: string; server?: string } | null>,
+  ctx: z.core.$RefinementCtx,
+): void {
+  for (const [name, spec] of Object.entries(databases)) {
+    if (!spec?.host || !spec.server) continue;
+    ctx.addIssue({
+      code: "custom",
+      path: [name, "server"],
+      message: `"${name}" runs inside the shared server "${spec.host}", so it has no placement of its own. Remove \`server\`, or set it on "${spec.host}".`,
+    });
+  }
+}
+
 const servicesMap = z.record(resourceName, serviceSchema);
-const databasesMap = z.record(resourceName, databaseSchema);
+// The check rides the MAP, not manifestSchema: merge.ts re-validates a merged
+// environment through this map alone, and an environment can add `server` to a
+// database whose base declares `host`.
+const databasesMap = z.record(resourceName, databaseSchema).superRefine(reportHostedPlacements);
 const composesMap = z.record(resourceName, composeSchema);
 
 // ── Environment overrides ──────────────────────────────────────────────
@@ -577,7 +611,10 @@ const partialDatabaseSchema = z.union([
 // pending-changes bar never clears. See __tests__/environment-scoping.test.ts.
 const environmentBlockSchema = z.object({
   services: z.record(resourceName, partialServiceSchema.nullable()).optional(),
-  databases: z.record(resourceName, partialDatabaseSchema.nullable()).optional(),
+  databases: z
+    .record(resourceName, partialDatabaseSchema.nullable())
+    .superRefine(reportHostedPlacements)
+    .optional(),
 });
 export type EnvironmentOverride = z.infer<typeof environmentBlockSchema>;
 

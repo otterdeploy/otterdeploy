@@ -29,7 +29,7 @@ export type NodeResolution =
   | { kind: "unknown"; reason: string };
 
 /** A node that can accept new tasks: reachable AND not drained/paused. */
-function isSchedulable(node: Node): boolean {
+export function isSchedulable(node: Node): boolean {
   return node.Status?.State === "ready" && (node.Spec?.Availability ?? "active") === "active";
 }
 

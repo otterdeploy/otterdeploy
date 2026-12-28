@@ -332,7 +332,7 @@ describe("buildHelpersRunning", () => {
 });
 
 describe("ensureBuildxBuilder against a fake docker", () => {
-  const isolated = { buildkitHost: "", allowUnisolated: false };
+  const isolated = { buildkit: { host: "", tlsDir: "" }, allowUnisolated: false };
 
   test("registers the remote builder on the sandbox endpoint and removes the legacy privileged one", async () => {
     const host = installFakeDocker();
@@ -371,13 +371,16 @@ describe("ensureBuildxBuilder against a fake docker", () => {
     host.set("ready");
     host.set("create-fails");
     const built = await ensureBuildxBuilder(sink().sink, isolated);
-    expect(built.isErr() && built.error.reason).toContain("could not register");
+    expect(built.isErr() && built.error.message).toContain("could not register");
   });
 
   test("the explicit opt-out builds on the host daemon and provisions nothing", async () => {
     const host = installFakeDocker();
     const out = sink();
-    const built = await ensureBuildxBuilder(out.sink, { buildkitHost: "", allowUnisolated: true });
+    const built = await ensureBuildxBuilder(out.sink, {
+      buildkit: { host: "", tlsDir: "" },
+      allowUnisolated: true,
+    });
     expect(built.isOk() && built.value).toBeNull();
     expect(host.calls().some((c) => c.startsWith("run ") || c.startsWith("network"))).toBe(false);
     expect(out.lines.join("\n")).toContain("without tenant isolation");

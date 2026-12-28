@@ -37,6 +37,7 @@ import { Result, TaggedError } from "better-result";
 
 import { controlPlaneEgressDenylist } from "../../lib/egress-denylist";
 import { egressAllowlist } from "../../lib/egress-options";
+import { type RegistryLogin, registryRefusal } from "../../lib/registry-login";
 import { imageSizeFromManifest, parseTagsBody, registryApiHost, hasNextPage } from "./tag-parse";
 import { parseAuthChallenge, buildTokenUrl, tokenFromBody } from "./test-connection";
 
@@ -56,7 +57,7 @@ const TAG_META_LIMIT = 12;
 
 const FETCH_TIMEOUT_MS = 10_000;
 
-const MANIFEST_ACCEPT = [
+export const MANIFEST_ACCEPT = [
   "application/vnd.docker.distribution.manifest.v2+json",
   "application/vnd.oci.image.manifest.v1+json",
   "application/vnd.docker.distribution.manifest.list.v2+json",
@@ -90,10 +91,11 @@ async function timedFetch(
   host: string,
   url: string,
   headers?: Record<string, string>,
+  method?: "GET" | "HEAD",
 ): Promise<Result<EgressResponse, RegistryTagsError>> {
   try {
     const denylist = await controlPlaneEgressDenylist();
-    const res = await egressFetch(url, omitUndefined({ headers }), {
+    const res = await egressFetch(url, omitUndefined({ headers, method }), {
       maxRedirects: 5,
       maxBytes: 10 * 1024 * 1024,
       timeoutMs: FETCH_TIMEOUT_MS,
@@ -113,20 +115,21 @@ async function timedFetch(
   }
 }
 
+/** The registry said nothing about this login, so nothing was refused. */
+const noAnswer = (message: string) => new RegistryTagsError({ status: undefined, message });
+
 /** Honest message for a failed tags/token response. */
 function statusError(input: {
   host: string;
   repository: string;
   status: number;
-  hasCredentials: boolean;
+  login: RegistryLogin;
 }): RegistryTagsError {
-  const { host, repository, status, hasCredentials } = input;
+  const { host, repository, status, login } = input;
   if (status === 401 || status === 403) {
     return new RegistryTagsError({
       status,
-      message: hasCredentials
-        ? `${host} rejected the credentials for ${repository} (${status}). Check the registry credential's access to this repository`
-        : `${repository} on ${host} requires authentication: add a registry credential to browse private repositories`,
+      message: registryRefusal({ host, image: `${host}/${repository}`, login }),
     });
   }
   if (status === 404) {
@@ -156,26 +159,19 @@ async function authorize(input: {
   host: string;
   repository: string;
   wwwAuthenticate: string | null;
-  username: string;
-  password: string;
+  credentials: RegistryCredentials | null;
 }): Promise<Result<string, RegistryTagsError>> {
-  const { host, repository, username, password } = input;
-  const hasCredentials = username.length > 0 && password.length > 0;
+  const { host, repository, credentials } = input;
   const challenge = parseAuthChallenge(input.wwwAuthenticate);
   if (!challenge) {
     return Result.err(
-      new RegistryTagsError({
-        status: 401,
-        message: `${host} returned 401 without an auth challenge this client can follow`,
-      }),
+      noAnswer(`${host} returned 401 without an auth challenge this client can follow`),
     );
   }
 
   if (challenge.scheme === "basic") {
-    if (!hasCredentials) {
-      return Result.err(statusError({ host, repository, status: 401, hasCredentials }));
-    }
-    return Result.ok(basicAuthHeader(username, password));
+    if (!credentials) return Result.err(refusedWith(401));
+    return Result.ok(basicAuthHeader(credentials.username, credentials.password));
   }
 
   let tokenUrl: string;
@@ -187,23 +183,20 @@ async function authorize(input: {
     });
   } catch {
     return Result.err(
-      new RegistryTagsError({
-        status: 401,
-        message: `${host} sent a malformed auth challenge (realm "${challenge.realm}" is not a URL)`,
-      }),
+      noAnswer(`${host} sent a malformed auth challenge (realm "${challenge.realm}" is not a URL)`),
     );
   }
 
   const tokenRes = await timedFetch(
     host,
     tokenUrl,
-    hasCredentials ? { authorization: basicAuthHeader(username, password) } : undefined,
+    credentials
+      ? { authorization: basicAuthHeader(credentials.username, credentials.password) }
+      : undefined,
   );
   if (tokenRes.isErr()) return Result.err(tokenRes.error);
   if (!tokenRes.value.ok) {
-    return Result.err(
-      statusError({ host, repository, status: tokenRes.value.status, hasCredentials }),
-    );
+    return Result.err(refusedWith(tokenRes.value.status));
   }
   const token = tokenFromBody(await tokenRes.value.json().catch(() => null));
   if (token === undefined) {
@@ -215,6 +208,48 @@ async function authorize(input: {
     );
   }
   return Result.ok(`Bearer ${token}`);
+}
+
+interface RegistryCredentials {
+  username: string;
+  password: string;
+}
+
+/** A status with no wording yet: only the caller knows which login it was. */
+const refusedWith = (status: number) =>
+  new RegistryTagsError({ status, message: `the registry answered ${status}` });
+
+/**
+ * One registry API request, following its auth challenge the way a pull does:
+ * try, and on a 401 get a token for this repository (anonymously without
+ * credentials) and try again. Ok is whatever the registry finally answered.
+ */
+export async function registryRequest(input: {
+  host: string;
+  repository: string;
+  url: string;
+  credentials: RegistryCredentials | null;
+  method?: "GET" | "HEAD";
+  headers?: Record<string, string>;
+}): Promise<
+  Result<{ response: EgressResponse; authorization: string | undefined }, RegistryTagsError>
+> {
+  const { host, repository, url, credentials, method, headers } = input;
+  const first = await timedFetch(host, url, headers, method);
+  if (first.isErr()) return Result.err(first.error);
+  if (first.value.status !== 401) {
+    return Result.ok({ response: first.value, authorization: undefined });
+  }
+  const authorized = await authorize({
+    host,
+    repository,
+    wwwAuthenticate: first.value.headers.get("www-authenticate"),
+    credentials,
+  });
+  if (authorized.isErr()) return Result.err(authorized.error);
+  const authorization = authorized.value;
+  const second = await timedFetch(host, url, { ...headers, authorization }, method);
+  return second.map((response) => ({ response, authorization }));
 }
 
 /** Enrich up to TAG_META_LIMIT tags with digest/size via manifest GETs.
@@ -245,58 +280,51 @@ async function enrichTags(input: {
 }
 
 /**
- * List a repository's tags. `username`/`password` empty → anonymous
- * (public images). Failures come back as typed errors with operator-
- * readable messages: rate limits, private repos, and unreachable hosts
- * each say what actually happened.
+ * List a repository's tags, with whatever login a pull of it would use.
+ * Failures come back as typed errors with operator-readable messages: rate
+ * limits, private repos, and unreachable hosts each say what actually
+ * happened.
  */
 export async function fetchRegistryTags(input: {
   host: string;
   repository: string;
-  username: string;
-  password: string;
+  credentials: RegistryCredentials | null;
+  /** Which login those are, for the message when they are refused. */
+  login: RegistryLogin;
 }): Promise<Result<TagListing, RegistryTagsError>> {
-  const { host, repository, username, password } = input;
-  const hasCredentials = username.length > 0 && password.length > 0;
+  const { host, repository, credentials, login } = input;
   const apiHost = registryApiHost(host);
-  const tagsUrl = `https://${apiHost}/v2/${repository}/tags/list?n=${TAG_PAGE_LIMIT}`;
-
-  let res = await timedFetch(apiHost, tagsUrl);
-  if (res.isErr()) return Result.err(res.error);
-
-  let authorization: string | undefined;
-  if (res.value.status === 401) {
-    const auth = await authorize({
-      host: apiHost,
-      repository,
-      wwwAuthenticate: res.value.headers.get("www-authenticate"),
-      username,
-      password,
-    });
-    if (auth.isErr()) return Result.err(auth.error);
-    authorization = auth.value;
-    res = await timedFetch(apiHost, tagsUrl, { authorization });
-    if (res.isErr()) return Result.err(res.error);
-  }
-
-  if (!res.value.ok) {
+  const listed = await registryRequest({
+    host,
+    repository,
+    url: `https://${apiHost}/v2/${repository}/tags/list?n=${TAG_PAGE_LIMIT}`,
+    credentials,
+  });
+  if (listed.isErr()) {
+    const { status } = listed.error;
     return Result.err(
-      statusError({ host: apiHost, repository, status: res.value.status, hasCredentials }),
+      status === 401 || status === 403
+        ? statusError({ host, repository, status, login })
+        : listed.error,
     );
   }
+  const { response, authorization } = listed.value;
+  if (!response.ok) {
+    return Result.err(statusError({ host, repository, status: response.status, login }));
+  }
 
-  const body = await res.value.json().catch(() => null);
+  const body = await response.json().catch(() => null);
   const names = parseTagsBody(body);
   if (names === null) {
     return Result.err(
       new RegistryTagsError({
-        status: res.value.status,
+        status: response.status,
         message: `${apiHost} answered the tag listing with an unexpected body`,
       }),
     );
   }
 
-  const truncated = hasNextPage(res.value.headers.get("link")) || names.length > TAG_PAGE_LIMIT;
+  const truncated = hasNextPage(response.headers.get("link")) || names.length > TAG_PAGE_LIMIT;
   const page = names.slice(0, TAG_PAGE_LIMIT);
   const tags = await enrichTags({ apiHost, repository, names: page, authorization });
   return Result.ok({ tags, truncated });

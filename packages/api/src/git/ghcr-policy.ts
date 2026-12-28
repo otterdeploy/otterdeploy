@@ -37,6 +37,8 @@ export function looksLikeInstallationToken(secret: string): boolean {
   return secret.trim().startsWith(GITHUB_INSTALLATION_TOKEN_PREFIX);
 }
 
+/** What the installation row says. `ok` is about the PERMISSION only: whether
+ *  the token can read an image is {@link ghcrAccessReason}'s question. */
 type GhcrCapabilityReason = "ok" | "no-app" | "no-installation" | "missing-packages-permission";
 
 export interface GhcrCapability {
@@ -90,9 +92,33 @@ export function decideGhcrCapability(input: {
     available: true,
     installationId: input.installation.installationId,
     accountLogin: input.installation.accountLogin,
-    accountType: input.installation.accountType === "Organization" ? "Organization" : "User",
+    // GitHub says "Organization"; the installation row stores it in lower case.
+    accountType:
+      input.installation.accountType.toLowerCase() === "organization" ? "Organization" : "User",
     reason: packages === "read" || packages === "write" ? "ok" : "missing-packages-permission",
   };
+}
+
+/** What asking ghcr.io for one of the organization's images showed. */
+export type GhcrProof = "proven" | "refused" | "untested";
+
+/** Whether the App's login works for private images, as far as anyone knows. */
+export type GhcrAccessReason = GhcrCapabilityReason | "not-readable" | "unproven";
+
+/**
+ * The answer an operator gets: `ok` only for a login that has read a private
+ * image. A granted permission is not one. GitHub grants Apps `packages:write`
+ * and mints tokens that carry it, documents a classic personal access token as
+ * the only login its registry supports, and refuses the App's token the image.
+ */
+export function ghcrAccessReason(
+  permission: GhcrCapabilityReason,
+  proof: GhcrProof,
+): GhcrAccessReason {
+  if (permission === "no-app" || permission === "no-installation") return permission;
+  if (proof === "proven") return "ok";
+  if (proof === "refused") return "not-readable";
+  return permission === "ok" ? "unproven" : permission;
 }
 
 /**

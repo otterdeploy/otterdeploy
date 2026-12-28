@@ -34,6 +34,11 @@ export const statements = {
   // otterdeploy resources.
   project: ["create", "read", "update", "delete"],
   service: ["create", "read", "update", "delete", "deploy"],
+  // Say that a branch of a connected repository was pushed, which deploys the
+  // services that follow it. Split from `service:deploy` so a CI job can hold
+  // it alone: an API key with only this can call nothing else at all
+  // (packages/api/src/authz/push-report-key.ts).
+  push: ["report"],
   // `query` = run read-only SQL / browse rows; `write` = mutate data (inline
   // edit, insert, delete, DML) through the data viewer. Split so members can
   // read the live database without being able to change it.
@@ -103,6 +108,7 @@ export const member = ac.newRole({
   ...orgMemberAc.statements,
   project: ["create", "read", "update", "delete"],
   service: ["create", "read", "update", "delete", "deploy"],
+  push: ["report"],
   // `query` = read-only browse; `write` (data-plane mutation) stays admin/owner.
   database: ["create", "read", "update", "delete", "query"],
   backup: ["create", "read", "run", "restore"],
@@ -134,6 +140,7 @@ export const admin = ac.newRole({
   ...orgAdminAc.statements,
   project: ["create", "read", "update", "delete"],
   service: ["create", "read", "update", "delete", "deploy"],
+  push: ["report"],
   database: ["create", "read", "update", "delete", "query", "write"],
   backup: ["create", "read", "update", "delete", "run", "restore"],
   route: ["create", "read", "update", "delete"],
@@ -157,6 +164,7 @@ export const owner = ac.newRole({
   ...orgOwnerAc.statements,
   project: ["create", "read", "update", "delete"],
   service: ["create", "read", "update", "delete", "deploy"],
+  push: ["report"],
   database: ["create", "read", "update", "delete", "query", "write"],
   backup: ["create", "read", "update", "delete", "run", "restore"],
   route: ["create", "read", "update", "delete"],

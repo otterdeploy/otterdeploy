@@ -15,7 +15,7 @@ import type { ContainerRegistryId, OrganizationId } from "@otterdeploy/shared/id
 import { ORPCError } from "@orpc/server";
 import { db } from "@otterdeploy/db";
 import { containerRegistry, project, resource, serviceResource } from "@otterdeploy/db/schema";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 
 import { GHCR_HOST, looksLikeInstallationToken } from "../../git/ghcr-policy";
 import { decryptForDomain, encryptForDomain } from "../../lib/crypto";
@@ -147,6 +147,7 @@ export async function getRegistryCredentialForOrg(organizationId: OrgId, id: Reg
   const [row] = await db
     .select({
       id: containerRegistry.id,
+      displayName: containerRegistry.displayName,
       host: containerRegistry.host,
       username: containerRegistry.username,
       encryptedPassword: containerRegistry.encryptedPassword,
@@ -157,6 +158,7 @@ export async function getRegistryCredentialForOrg(organizationId: OrgId, id: Reg
   if (!row) return null;
   return {
     id: row.id,
+    displayName: row.displayName,
     host: row.host,
     username: row.username,
     password: await decryptForDomain(row.encryptedPassword, "registry-creds"),
@@ -164,17 +166,10 @@ export async function getRegistryCredentialForOrg(organizationId: OrgId, id: Reg
 }
 
 /**
- * Decrypted credential for a HOST: the same "most recently updated wins"
- * rule `resolveRegistryAuth` applies at deploy time, so the tag browser
- * authenticates exactly like the eventual pull will. Null when the org
- * has no credential for that host (anonymous is the honest fallback).
- */
-/**
  * Does a stored credential exist for this host?
  *
- * Separate from `getRegistryCredentialForOrgByHost` because the caller only
- * needs a yes/no and that one decrypts the password to answer it. Decrypting
- * a secret to decide what to draw is not something to do casually.
+ * A yes/no of its own, because resolving the login decrypts the password.
+ * Decrypting a secret to decide what to draw is not something to do casually.
  */
 export async function hasRegistryForHost(organizationId: OrgId, host: string): Promise<boolean> {
   const [row] = await db
@@ -188,32 +183,6 @@ export async function hasRegistryForHost(organizationId: OrgId, host: string): P
     )
     .limit(1);
   return row !== undefined;
-}
-
-export async function getRegistryCredentialForOrgByHost(organizationId: OrgId, host: string) {
-  const [row] = await db
-    .select({
-      id: containerRegistry.id,
-      host: containerRegistry.host,
-      username: containerRegistry.username,
-      encryptedPassword: containerRegistry.encryptedPassword,
-    })
-    .from(containerRegistry)
-    .where(
-      and(
-        eq(containerRegistry.organizationId, organizationId),
-        eq(containerRegistry.host, canonicalizeHost(host)),
-      ),
-    )
-    .orderBy(desc(containerRegistry.updatedAt))
-    .limit(1);
-  if (!row) return null;
-  return {
-    id: row.id,
-    host: row.host,
-    username: row.username,
-    password: await decryptForDomain(row.encryptedPassword, "registry-creds"),
-  };
 }
 
 /**

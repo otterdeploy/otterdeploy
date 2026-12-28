@@ -81,6 +81,17 @@ export class BuildIsolationError extends TaggedError("BuildIsolationError")<{
   }
 }
 
+/** The operator's own BuildKit (BUILDKIT_HOST) cannot take this build: it is
+ *  misconfigured, or the image has no registry to go to. The message says what
+ *  to change. */
+export class RemoteBuildError extends TaggedError("RemoteBuildError")<{
+  message: string;
+}>() {
+  constructor(message: string) {
+    super({ message });
+  }
+}
+
 /** The deployment row carries no gitSha / gitRef. It isn't a git-triggered
  *  build, so there's nothing to check out. */
 export class InvalidDeploymentError extends TaggedError("InvalidDeploymentError")<{

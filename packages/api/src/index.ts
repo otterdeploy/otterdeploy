@@ -14,6 +14,7 @@ import { isReadAction, isReadMethod } from "./authz/procedure-mode";
 import { procedureTimeout } from "./authz/procedure-timeout";
 import { traceProcedure } from "./authz/procedure-trace";
 import { authorizeProjectRefs } from "./authz/project-ref-scope";
+import { confinePushReportKey } from "./authz/push-report-key";
 import { analyticsContract } from "./routers/analytics/contract";
 import { apiKeysContract } from "./routers/apiKeys/contract";
 import { auditContract } from "./routers/audit/contract";
@@ -89,6 +90,8 @@ export const publicProcedure = implement({
 })
   .$context<Context>()
   .use(traceProcedure)
+  // Inside the trace, so a refused call is in the audit log.
+  .use(confinePushReportKey)
   // Inside the trace so a timeout is recorded as a failure with a duration,
   // not as a request that simply never produced a wide event (od-664).
   .use(procedureTimeout);

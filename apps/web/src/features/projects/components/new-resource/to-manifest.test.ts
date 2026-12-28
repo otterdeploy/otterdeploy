@@ -366,6 +366,7 @@ describe("buildDatabaseSpec", () => {
         extensions: ["uuid-ossp"],
         version: "18",
         hostName: null,
+        serverName: null,
         connectionLimit: null,
         presetId: "small",
         customCpu: 0,
@@ -387,6 +388,7 @@ describe("buildDatabaseSpec", () => {
       extensions: ["should-be-ignored"],
       version: "7.4",
       hostName: null,
+      serverName: null,
       connectionLimit: null,
       presetId: "nope",
       customCpu: 0,
@@ -406,6 +408,7 @@ describe("buildDatabaseSpec", () => {
       extensions: [],
       version: "18",
       hostName: null,
+      serverName: null,
       connectionLimit: null,
       presetId: "small",
       customCpu: 0,
@@ -428,6 +431,7 @@ describe("buildDatabaseSpec", () => {
 
 describe("buildDatabaseSpec placement", () => {
   const base = {
+    serverName: null,
     publicEnabled: false,
     extensions: [],
     version: "18",
@@ -468,5 +472,30 @@ describe("buildDatabaseSpec placement", () => {
       connectionLimit: 5,
     });
     expect(spec).not.toHaveProperty("host");
+  });
+
+  it("declares the machine picked for a dedicated database, redis included", () => {
+    for (const engine of ["postgres", "redis", "mariadb", "mongodb"] as const) {
+      const spec = buildDatabaseSpec({
+        ...base,
+        engine,
+        serverName: "worker-1",
+        hostName: engine === "redis" ? "stale-pick" : null,
+        connectionLimit: null,
+      });
+      expect(spec).toMatchObject({ engine, server: "worker-1" });
+    }
+  });
+
+  it("drops the machine for a database inside a shared server", () => {
+    // The manifest refuses the pair: a tenant lives where its server does.
+    const spec = buildDatabaseSpec({
+      ...base,
+      engine: "postgres",
+      serverName: "worker-1",
+      hostName: "pg",
+      connectionLimit: null,
+    });
+    expect(spec).not.toHaveProperty("server");
   });
 });

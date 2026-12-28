@@ -360,6 +360,7 @@ describe("diffManifest", () => {
           previewBranching: false,
           extraEnv: { B: "2" },
           host: null,
+          server: null,
         },
       },
       composes: {},
@@ -433,6 +434,7 @@ describe("diffDatabase declared-only fields", () => {
           previewBranching: false,
           extraEnv: {},
           host: null,
+          server: null,
           ...over,
         },
       },
@@ -622,6 +624,7 @@ describe("declared-only service fields and env", () => {
         previewBranching: false,
         extraEnv: {},
         host: null,
+        server: null,
       },
     };
     // Apply stores the RESOLVED value. The resolver makes the diff compare
@@ -672,6 +675,7 @@ describe("diffDatabase host placement", () => {
         previewBranching: false,
         extraEnv: {},
         host,
+        server: null,
       },
     },
   });

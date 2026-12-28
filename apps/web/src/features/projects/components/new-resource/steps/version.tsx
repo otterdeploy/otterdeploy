@@ -23,6 +23,7 @@ import {
 } from "../form-primitives";
 import { nameTakenError, useResourceNamesContext } from "../resource-names";
 import { DatabasePlacementSection } from "./database-placement-section";
+import { DatabaseServerSection } from "./database-server-section";
 import { PostgresExtensionsSection } from "./postgres-extensions-section";
 
 interface StepVersionProps {
@@ -157,6 +158,7 @@ export function StepVersion({ kind, projectId }: StepVersionProps) {
 
       <div className="h-4.5" />
       <DatabasePlacementSection engine={kind.id} projectId={projectId} />
+      <DatabaseServerSection />
 
       {kind.id === "postgres" && (
         <>

@@ -81,6 +81,7 @@ export function ReviewSummaryCard({ kind, model }: { kind: ServiceKind; model: R
         label="Resources"
         value={`${cpu} vCPU · ${mem >= 1024 ? mem / 1024 + " GB" : mem + " MB"} per replica`}
       />
+      <ReviewRow label="Server" value={model.server} />
       {isDb && model.mountTarget && (
         // Honest storage summary: a plain named volume with no
         // sizing/backup policy: backups are scheduled post-deploy.

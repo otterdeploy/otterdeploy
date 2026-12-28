@@ -21,6 +21,7 @@ import { containerRegistry } from "@otterdeploy/db/schema";
 import { idSchema } from "@otterdeploy/shared/id";
 import { and, eq } from "drizzle-orm";
 
+import type { RegistryLogin } from "../lib/registry-login";
 import type { RegistryAuth } from "./image-pull";
 
 import { deriveGhcrCredential } from "../git/ghcr-auth";
@@ -35,7 +36,7 @@ function brandOrgId(value: string): OrganizationId {
 }
 
 /** Extract the registry hostname from an image ref. */
-function imageRegistry(image: string): string {
+export function imageRegistry(image: string): string {
   // No slash → bare image like "postgres" or "postgres:18" → docker.io.
   const slashIdx = image.indexOf("/");
   if (slashIdx === -1) return "docker.io";
@@ -50,9 +51,18 @@ function imageRegistry(image: string): string {
   return "docker.io";
 }
 
+/** The credential for a pull, and which login it is. `auth` is null exactly
+ *  when `login` is anonymous. */
+export interface ResolvedRegistryLogin {
+  auth: RegistryAuth | null;
+  login: RegistryLogin;
+}
+
+const ANONYMOUS: ResolvedRegistryLogin = { auth: null, login: { kind: "anonymous" } };
+
 /**
  * Resolve credentials for the given image's registry under the given org.
- * Returns null when no credentials are configured (public registries, or
+ * Anonymous when no credentials are configured (public registries, or
  * the org hasn't added a credential for that host yet).
  *
  * If multiple credentials exist for the same host (e.g. a personal account
@@ -60,10 +70,10 @@ function imageRegistry(image: string): string {
  * rotation is the strongest "use this one now" signal we have without
  * giving the user a per-image override surface.
  */
-export async function resolveRegistryAuth(input: {
+export async function resolveRegistryLogin(input: {
   image: string;
   organizationId: string;
-}): Promise<RegistryAuth | null> {
+}): Promise<ResolvedRegistryLogin> {
   const host = imageRegistry(input.image);
   const rows = await db
     .select()
@@ -83,28 +93,41 @@ export async function resolveRegistryAuth(input: {
   // surprise that is very hard to debug from the deploy log.
   //
   // Derivation returns null on every failure, so this can only ever turn an
-  // anonymous pull into an authenticated one, never break a working one.
+  // anonymous pull into an authenticated one, never break a working one. It is
+  // no promise that the image can be read: GitHub mints the token and may still
+  // refuse the package (lib/registry-login.ts), which is why a rollout checks
+  // first (routers/service/image-access.ts).
   if (shouldDeriveGhcr({ host, storedCredentialCount: rows.length })) {
     const derived = await deriveGhcrCredential(brandOrgId(input.organizationId));
     if (derived) {
       return {
-        username: derived.username,
-        password: derived.password,
-        serveraddress: GHCR_HOST,
+        auth: {
+          username: derived.username,
+          password: derived.password,
+          serveraddress: GHCR_HOST,
+        },
+        login: { kind: "github-app" },
       };
     }
   }
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0) return ANONYMOUS;
 
   // Pick the most-recently-updated credential as the active one.
   const cred = rows.reduce((a, b) => (a.updatedAt.getTime() >= b.updatedAt.getTime() ? a : b));
 
   const password = await decryptForDomain(cred.encryptedPassword, "registry-creds");
   return {
-    username: cred.username,
-    password,
     // Docker expects the serveraddress field to be the host (no scheme).
-    serveraddress: host,
+    auth: { username: cred.username, password, serveraddress: host },
+    login: { kind: "stored", name: cred.displayName, username: cred.username },
   };
+}
+
+/** {@link resolveRegistryLogin} for a caller that only makes the pull. */
+export async function resolveRegistryAuth(input: {
+  image: string;
+  organizationId: string;
+}): Promise<RegistryAuth | null> {
+  return (await resolveRegistryLogin(input)).auth;
 }

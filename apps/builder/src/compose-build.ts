@@ -1,3 +1,4 @@
+import type { ParsedComposeService } from "@otterdeploy/api/stack/compose/types";
 import type { DeploymentId } from "@otterdeploy/shared/id";
 
 import { loadStackBuildVars } from "@otterdeploy/api/routers/compose/build-vars";
@@ -34,15 +35,18 @@ import type { LogSink } from "./log-stream";
 
 import { ensureBuildxBuilder } from "./buildx";
 import { buildComposeService } from "./compose-build-service";
+import { type ComposePushTarget, composePushTargets } from "./compose-push-target";
 import { acquireComposeSource, loadComposeBuildContext } from "./compose-source";
 import {
   BuildIsolationError,
   BuildStepError,
   type DeploymentSupersededError,
   InvalidDeploymentError,
+  type RemoteBuildError,
 } from "./errors";
 import { PipelineLoadError } from "./load";
 import { transitionStep } from "./pipeline-steps";
+import { isRemoteBuildkit } from "./remote-buildkit";
 import { markBuilding, markImageReady, markRunning } from "./state";
 
 /** True when the deployment's resource is a compose stack (drives dispatch). */
@@ -56,6 +60,29 @@ export async function isComposeDeployment(deploymentId: DeploymentId): Promise<b
   return row?.type === "compose";
 }
 
+/**
+ * Is this service's image built here?
+ *
+ * A service may declare BOTH a published `image` and a `build` context —
+ * upstream projects do it so contributors can build locally while everyone
+ * else pulls. When the context isn't in this checkout the build cannot run at
+ * all, and failing the deploy would be the wrong answer while a perfectly good
+ * image ref sits right there. Compose behaves the same way on `up`: the image
+ * wins when it resolves.
+ *
+ * Deliberately narrow. A context that DOES exist is still built, so an app
+ * repo that names its own output image (`image: myapp:latest`, `build: .`)
+ * keeps deploying its own code.
+ */
+function buildsFromSource(svc: ParsedComposeService, base: string, sink: LogSink): boolean {
+  if (!svc.build) return false;
+  if (!svc.image || existsSync(join(base, svc.build.context))) return true;
+  sink.system(
+    `${svc.name}: build context "${svc.build.context}" not in this repo; using declared image ${svc.image}`,
+  );
+  return false;
+}
+
 export async function runComposeBuild(
   opts: { deploymentId: DeploymentId },
   sink: LogSink,
@@ -66,6 +93,7 @@ export async function runComposeBuild(
     | PipelineLoadError
     | BuildStepError
     | BuildIsolationError
+    | RemoteBuildError
     | InvalidDeploymentError
     | DeploymentSupersededError
   >
@@ -148,31 +176,23 @@ export async function runComposeBuild(
     // services (each cache-namespaced by org/project/image below). FAILS CLOSED
     // on a configured install (od-48w); null only under the explicit opt-out.
     const cacheBuilder = yield* await ensureBuildxBuilder(sink, {
-      buildkitHost: env.BUILDKIT_HOST,
+      buildkit: { host: env.BUILDKIT_HOST, tlsDir: env.BUILDKIT_TLS_DIR },
       allowUnisolated: env.BUILDER_ALLOW_UNISOLATED,
     });
 
     // Build each `build:` service to its own image; image-only services pass
     // through untouched.
+    // Every service is checked before the first one is built.
+    const toBuild = parsed.value.services.filter((svc) =>
+      buildsFromSource(svc, join(workDir, subdir), sink),
+    );
+    const pushTargets = isRemoteBuildkit(env.BUILDKIT_HOST)
+      ? yield* await composePushTargets(toBuild, ctx.project.organizationId)
+      : new Map<string, ComposePushTarget>();
+
     const builtImages: Record<string, string> = {};
-    for (const svc of parsed.value.services) {
+    for (const svc of toBuild) {
       if (!svc.build) continue;
-      // A service may declare BOTH a published `image` and a `build` context —
-      // upstream projects do it so contributors can build locally while
-      // everyone else pulls. When the context isn't in this checkout the build
-      // cannot run at all, and failing the deploy would be the wrong answer
-      // while a perfectly good image ref sits right there. Compose behaves the
-      // same way on `up`: the image wins when it resolves.
-      //
-      // Deliberately narrow. A context that DOES exist is still built, so an
-      // app repo that names its own output image (`image: myapp:latest`,
-      // `build: .`) keeps deploying its own code.
-      if (svc.image && !existsSync(join(workDir, subdir, svc.build.context))) {
-        sink.system(
-          `${svc.name}: build context "${svc.build.context}" not in this repo; using declared image ${svc.image}`,
-        );
-        continue;
-      }
       builtImages[svc.name] = yield* await buildComposeService({
         serviceName: svc.name,
         build: svc.build,
@@ -181,6 +201,7 @@ export async function runComposeBuild(
         projectId: ctx.project.id,
         imageRepository: ctx.imageRepository,
         registry: ctx.registry,
+        pushTarget: pushTargets.get(svc.name) ?? null,
         workDir,
         gitSha,
         commitSha: ctx.compose.source === "inline" ? null : gitSha,

@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { Context } from "../../../context";
 
 import { ResourceEnvironmentNotFoundError } from "../../project/queries/new-resource-environment";
+import { RefUnknownVarError } from "../errors";
 
 // oxlint-disable-next-line node/no-process-env -- test env setup boundary: satisfy required vars so the module graph (db/auth/env) loads.
 process.env.DATABASE_URL ??= "postgres://test/test";
@@ -37,7 +38,10 @@ const projectId = idSchema.project.parse("prj_mine");
 const foreignEnvironmentId = idSchema.environment.parse("env_someone_elses");
 const refusal = () => new ResourceEnvironmentNotFoundError({ environmentId: foreignEnvironmentId });
 
-const createService = vi.fn(async () => Result.err(refusal()));
+const createService = vi.fn(
+  async (): Promise<Result<never, ResourceEnvironmentNotFoundError | RefUnknownVarError>> =>
+    Result.err(refusal()),
+);
 const validatePostgresCreate = vi.fn(async () => Result.err(refusal()));
 
 vi.mock("../handlers", async (importOriginal) => {
@@ -97,6 +101,23 @@ describe("a foreign environment is a typed refusal at the procedure", () => {
       message: refusal().message,
     });
     expect(createService).toHaveBeenCalledOnce();
+  });
+
+  it("service.create says which names a referenced resource exports", async () => {
+    const error = new RefUnknownVarError({
+      refResourceName: "redis",
+      refVarName: "REDIS_URL",
+      available: ["PGHOST", "DATABASE_URL"],
+    });
+    createService.mockResolvedValueOnce(Result.err(error));
+    const client = createProcedureClient(serviceRouter.create, { context: sessionContext() });
+
+    await expect(
+      client({ projectId, name: "api", image: "nginx:alpine", ports: [] }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: "redis does not export REDIS_URL. It exports: DATABASE_URL, PGHOST.",
+    });
   });
 
   it("postgres create answers NOT_FOUND naming the environment", async () => {

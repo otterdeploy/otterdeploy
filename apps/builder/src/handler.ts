@@ -39,6 +39,7 @@ import { resolveComposeBindDir } from "./compose-bind-dir";
 import {
   buildHelperEnvFlags,
   buildHelperRunArgs,
+  buildkitTlsMountFlags,
   createStackBindFlags,
   helperContainerName,
   helperHardeningFlags,
@@ -160,7 +161,11 @@ function helperRunCommand(deploymentId: DeploymentId, opts: HelperMounts = {}): 
     network: env.BUILDER_HELPER_NETWORK,
     image: env.BUILDER_HELPER_IMAGE,
     envFlags,
-    sourceFlags: [...sourceFlags, ...stackBindFlags],
+    sourceFlags: [
+      ...sourceFlags,
+      ...stackBindFlags,
+      ...buildkitTlsMountFlags(env.BUILDKIT_TLS_DIR),
+    ],
     cacheFlags,
     // eslint-disable-next-line node/no-process-env
     hardeningFlags: helperHardeningFlags(helperHardeningFromEnv(process.env), hostCpuCount()),

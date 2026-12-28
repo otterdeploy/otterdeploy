@@ -73,10 +73,10 @@ export const serviceRouter = {
           // A bad environment reference in the input, like a bad server one:
           // the project exists, the thing the caller pointed at does not.
           ResourceEnvironmentNotFoundError: (e) => errors.INVALID_INPUT({ message: e.message }),
-          RefMissingResourceError: () => errors.REF_MISSING(),
-          RefCycleError: () => errors.REF_CYCLE(),
-          RefParseError: () => errors.INVALID_INPUT(),
-          RefUnknownVarError: () => errors.INVALID_INPUT(),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
           // A reference the operator can fix answers 400; a provider that
           // could not be asked answers 502. Either way the message says which.
           VaultResolveError: (e) =>
@@ -125,10 +125,10 @@ export const serviceRouter = {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ServiceNotFoundError: () => errors.NOT_FOUND(),
-          RefMissingResourceError: () => errors.REF_MISSING(),
-          RefCycleError: () => errors.REF_CYCLE(),
-          RefParseError: () => errors.INVALID_INPUT(),
-          RefUnknownVarError: () => errors.INVALID_INPUT(),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
           // Not enumerated by the contract; surfaces as a generic 500 with
           // the provider-facing reason in the message.
           VaultResolveError: (e) => new Error(e.message),

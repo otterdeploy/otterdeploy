@@ -12,7 +12,7 @@ import {
 } from "@/features/registries/ghcr-derived-card";
 import { registryCollection } from "@/features/registries/data/registries";
 import { RegistryCard } from "@/features/registries/registry-card";
-import { kindForHost } from "@/features/registries/registry-kinds";
+import { kindForHost, type RegistryKind } from "@/features/registries/registry-kinds";
 import { RegistryDialog } from "@/features/registries/registry-dialog";
 import { type RegistryRow } from "@/features/registries/shared";
 import { EmptyCollection, IllustrationPlate } from "@/shared/components/illustrations";
@@ -52,7 +52,10 @@ function RegistriesRoute() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<RegistryRow | null>(null);
 
-  const openCreate = () => {
+  // The registry a new credential starts on, when a card asked for one.
+  const [presetKind, setPresetKind] = useState<RegistryKind | null>(null);
+  const openCreate = (preset: RegistryKind | null = null) => {
+    setPresetKind(preset);
     setEditing(null);
     setDialogOpen(true);
   };
@@ -67,7 +70,7 @@ function RegistriesRoute() {
         title="Container registries"
         description="Where built images get pushed. Per-host credentials are used by both the builder (`docker push`) and the swarm daemon (`docker pull`)."
         actions={
-          <Button size="sm" className="h-8 gap-1.5" onClick={openCreate}>
+          <Button size="sm" className="h-8 gap-1.5" onClick={() => openCreate()}>
             <HugeiconsIcon
               icon={PlusSignIcon}
               strokeWidth={2}
@@ -96,7 +99,7 @@ function RegistriesRoute() {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button size="sm" onClick={openCreate}>
+            <Button size="sm" onClick={() => openCreate()}>
               <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
               Add your first registry
             </Button>
@@ -111,7 +114,9 @@ function RegistriesRoute() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {/* First: it needs no setup, so it is the answer to "do I even have
               to add anything?" before the list of things someone added. */}
-          {showGhcr && ghcr.data ? <GhcrDerivedCard capability={ghcr.data} /> : null}
+          {showGhcr && ghcr.data ? (
+            <GhcrDerivedCard capability={ghcr.data} onAddToken={() => openCreate("ghcr")} />
+          ) : null}
           {registries.map((r) => (
             <RegistryCard
               key={r.id}
@@ -130,6 +135,7 @@ function RegistriesRoute() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         existing={editing}
+        presetKind={presetKind}
       />
     </Page>
   );

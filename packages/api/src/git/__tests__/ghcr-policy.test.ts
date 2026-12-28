@@ -10,6 +10,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   GHCR_TOKEN_USERNAME,
   decideGhcrCapability,
+  ghcrAccessReason,
   installationPermissionUrl,
   looksLikeInstallationToken,
   shouldDeriveGhcr,
@@ -36,6 +37,13 @@ describe("decideGhcrCapability", () => {
   it("accepts read-only packages: pulling is the common case", () => {
     const readOnly = { ...installation, permissions: { packages: "read" } };
     expect(decideGhcrCapability({ installation: readOnly, hasProvider: true }).reason).toBe("ok");
+  });
+
+  it("knows an organization install as the database stores it", () => {
+    const stored = { ...installation, accountType: "organization" };
+    expect(decideGhcrCapability({ installation: stored, hasProvider: true }).accountType).toBe(
+      "Organization",
+    );
   });
 
   it("separates 'no App at all' from 'App connected but not installed'", () => {
@@ -71,6 +79,29 @@ describe("decideGhcrCapability", () => {
       expect(decision.available).toBe(false);
       expect(decision.installationId).toBeNull();
     }
+  });
+});
+
+describe("ghcrAccessReason", () => {
+  // The bug: an App with packages:write was reported "ok" while ghcr.io
+  // refused its token every private image.
+  it("never says ok on the permission alone", () => {
+    expect(ghcrAccessReason("ok", "refused")).toBe("not-readable");
+    expect(ghcrAccessReason("ok", "untested")).toBe("unproven");
+    expect(ghcrAccessReason("ok", "proven")).toBe("ok");
+  });
+
+  it("believes ghcr.io over a stale permission snapshot", () => {
+    expect(ghcrAccessReason("missing-packages-permission", "proven")).toBe("ok");
+    expect(ghcrAccessReason("missing-packages-permission", "refused")).toBe("not-readable");
+    expect(ghcrAccessReason("missing-packages-permission", "untested")).toBe(
+      "missing-packages-permission",
+    );
+  });
+
+  it("passes on that there is no App to ask with", () => {
+    expect(ghcrAccessReason("no-app", "untested")).toBe("no-app");
+    expect(ghcrAccessReason("no-installation", "untested")).toBe("no-installation");
   });
 });
 

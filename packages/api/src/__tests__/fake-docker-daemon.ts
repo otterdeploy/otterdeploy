@@ -69,9 +69,26 @@ export interface FakeService {
    *  repeats), so a test scripts updating -> completed / rollback_completed. */
   afterUpdate: string[];
   afterRollback: string[];
-  tasks: Array<{ state: string; err?: string; createdAt: string }>;
+  tasks: Array<{ state: string; err?: string; createdAt: string; forceUpdate?: number }>;
   updates: Array<{ rollback: string | null }>;
+  /** The spec it carries, and the one before it (`rollback=previous`). */
+  live: FakeServiceSpec;
+  previous: FakeServiceSpec | null;
+  /** Runs before an update is applied: how a test lets another writer win. */
+  beforeUpdate?: () => void;
+  /** Runs after an update landed: how a test moves the tasks along. */
+  onUpdate?: (svc: FakeService) => void;
 }
+
+export interface FakeServiceSpec {
+  replicas: number;
+  forceUpdate: number;
+}
+
+const updateBody = z.object({
+  TaskTemplate: z.object({ ForceUpdate: z.number().optional() }).optional(),
+  Mode: z.object({ Replicated: z.object({ Replicas: z.number() }) }).optional(),
+});
 
 export interface FakeDockerDaemonState {
   containers: FakeContainer[];
@@ -342,6 +359,7 @@ export function startFakeDockerDaemon(socketPath: string): FakeDockerDaemon {
         (svc?.tasks ?? []).map((t) => ({
           CreatedAt: t.createdAt,
           Status: { State: t.state, ...(t.err ? { Err: t.err } : {}) },
+          Spec: { ForceUpdate: t.forceUpdate ?? 0 },
         })),
       );
     }
@@ -359,10 +377,27 @@ export function startFakeDockerDaemon(socketPath: string): FakeDockerDaemon {
     if (!svc) return notFound("service");
     if (request.method === "POST" && m[2]) {
       const rollback = url.searchParams.get("rollback");
+      const body = updateBody.parse(await request.json());
+      const beforeUpdate = svc.beforeUpdate;
+      svc.beforeUpdate = undefined;
+      beforeUpdate?.();
+      if (Number(url.searchParams.get("version")) !== svc.version) {
+        const message = "rpc error: code = Unknown desc = update out of sequence";
+        return Response.json({ message }, { status: 500 });
+      }
+      const next = rollback
+        ? svc.previous
+        : {
+            replicas: body.Mode?.Replicated.Replicas ?? svc.live.replicas,
+            forceUpdate: body.TaskTemplate?.ForceUpdate ?? 0,
+          };
+      svc.previous = svc.live;
+      svc.live = next ?? svc.live;
       svc.updates.push({ rollback });
       svc.version += 1;
       svc.updateState = null;
       svc.afterUpdate = rollback ? [...svc.afterRollback] : svc.afterUpdate;
+      svc.onUpdate?.(svc);
       return Response.json({ Warnings: [] });
     }
     // Each inspect advances the scripted UpdateStatus by one step.
@@ -375,7 +410,12 @@ export function startFakeDockerDaemon(socketPath: string): FakeDockerDaemon {
     return Response.json({
       ID: svc.id,
       Version: { Index: svc.version },
-      Spec: { Name: svc.name, Labels: {}, TaskTemplate: {}, Mode: { Replicated: { Replicas: 1 } } },
+      Spec: {
+        Name: svc.name,
+        Labels: {},
+        TaskTemplate: { ForceUpdate: svc.live.forceUpdate },
+        Mode: { Replicated: { Replicas: svc.live.replicas } },
+      },
       ...(svc.updateState
         ? { UpdateStatus: { State: svc.updateState, Message: svc.updateMessage ?? "" } }
         : {}),

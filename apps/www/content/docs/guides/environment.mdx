@@ -28,6 +28,10 @@ to be updated by hand when the thing it points at changes.
 | `${{project.<KEY>}}` | A shared project variable |
 | `${{vault.<provider>.<ref>}}` | A value fetched from an external secret provider at deploy time |
 
+Every database exports the same names, whatever its engine: a Redis URL is
+`${{redis.DATABASE_URL}}`, not `REDIS_URL`. A reference to a name that doesn't
+exist is refused with the list of names that do.
+
 References interpolate mid-string, so you can build a value out of parts:
 
 ```json

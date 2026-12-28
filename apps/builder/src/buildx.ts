@@ -19,6 +19,8 @@
  * (`BUILDER_ALLOW_UNISOLATED=true`), used by local dev.
  *
  * Cache: exported/imported `--cache-to/from type=local` under the data folder,
+ * (except on an operator's own BuildKit, which keeps its cache to itself; see
+ * remote-buildkit.ts),
  * NAMESPACED by org + project so no two tenants ever share a mutable cache dir
  * (the old shared, repo-keyed dir let two orgs' images with one name collide
  * and feed layers into each other). Within one project the cache stays warm.
@@ -31,7 +33,15 @@ import { join } from "node:path";
 import type { LogSink } from "./log-stream";
 
 import { ensureBuildSandbox, removeLegacyPrivilegedSandbox } from "./build-sandbox";
-import { BuildIsolationError } from "./errors";
+import { BuildIsolationError, RemoteBuildError } from "./errors";
+import {
+  type BuildkitConfig,
+  buildkitBuilderName,
+  buildkitTlsFlags,
+  buildkitTlsProblem,
+  isOperatorBuildkit,
+  unauthenticatedBuildkitWarning,
+} from "./remote-buildkit";
 import { runProcess } from "./run-process";
 
 /** Name of the isolated rootless remote-driver builder. */
@@ -53,14 +63,19 @@ const CACHE_ROOT = buildxCacheDir();
  *   - no `--allow-insecure-entitlement` / `security.insecure` is ever emitted,
  *     so `RUN --security=insecure` has no entitlement to use and fails.
  */
-export function buildxCreateArgs(endpoint: string): string[] {
+export function buildxCreateArgs(
+  endpoint: string,
+  /** An operator's BuildKit, for its name and client certificates. */
+  config: BuildkitConfig = { host: endpoint, tlsDir: "" },
+): string[] {
   return [
     "buildx",
     "create",
     "--name",
-    REMOTE_BUILDER_NAME,
+    buildkitBuilderName(config, REMOTE_BUILDER_NAME),
     "--driver",
     "remote",
+    ...buildkitTlsFlags(config),
     "--bootstrap",
     endpoint,
   ];
@@ -102,6 +117,58 @@ async function removeLegacyPrivilegedBuilder(sink: LogSink): Promise<void> {
   await removeLegacyPrivilegedSandbox(sink);
 }
 
+/** Register `name` for `endpoint` unless it is already. True once it points
+ *  there. */
+async function registerBuilder(
+  sink: LogSink,
+  builder: { name: string; endpoint: string; createArgs: string[] },
+): Promise<boolean> {
+  const { name, endpoint, createArgs } = builder;
+  // Registered already (BUILDX_CONFIG persists it across helper containers)
+  // and pointing at the right place: fast path.
+  const existing = await inspectBuilder(sink, name);
+  if (existing !== null && parseBuilderEndpoint(existing) === endpoint) return true;
+  if (existing !== null) await buildx(sink, ["buildx", "rm", "--force", name]);
+  if (await buildx(sink, createArgs)) return true;
+  // A concurrent build may have registered it between the inspect and create.
+  const raced = await inspectBuilder(sink, name);
+  return raced !== null && parseBuilderEndpoint(raced) === endpoint;
+}
+
+/** The operator's own BuildKit, or what is wrong with how it is configured. */
+async function ensureOperatorBuilder(
+  sink: LogSink,
+  buildkit: BuildkitConfig,
+): Promise<Result<string, RemoteBuildError>> {
+  const problem = buildkitTlsProblem(buildkit);
+  if (problem) return Result.err(new RemoteBuildError(problem));
+  const warning = unauthenticatedBuildkitWarning(buildkit);
+  if (warning) sink.system(`warning: ${warning}`);
+
+  const endpoint = buildkit.host.trim();
+  const name = buildkitBuilderName(buildkit, REMOTE_BUILDER_NAME);
+  const createArgs = buildxCreateArgs(endpoint, buildkit);
+  await registerBuilder(sink, { name, endpoint, createArgs });
+  // A registration only records the address. Dial it, so a machine that is
+  // down or refuses the certificates is reported as that, not as a failed build.
+  const dialled = await Result.tryPromise(() =>
+    runProcess({
+      cmd: "docker",
+      args: ["buildx", "inspect", "--bootstrap", name],
+      sink: { ...sink, write: () => undefined },
+      echo: false,
+    }),
+  );
+  if (dialled.isOk() && dialled.value.exitCode === 0) return Result.ok(name);
+  const detail = dialled.isOk() ? dialled.value.tail.trim().split("\n").at(-1) : null;
+  return Result.err(
+    new RemoteBuildError(
+      `could not connect to the BuildKit at ${endpoint}${detail ? `: ${detail}` : ""}. Check that ` +
+        `it is running and reachable from this host, and that BUILDKIT_TLS_DIR matches how it is set up.`,
+    ),
+  );
+}
+
 /**
  * Ready the isolated build backend and return the builder name to pass as
  * `--builder`, or `null` for the opt-out default-driver path.
@@ -115,46 +182,31 @@ export async function ensureBuildxBuilder(
   /** Read from `@otterdeploy/env/server` by the caller and passed in so this
    *  module (and its unit tests) never import the env schema, which throws at
    *  import time without the full platform secret set. */
-  opts: { buildkitHost: string; allowUnisolated: boolean },
-): Promise<Result<string | null, BuildIsolationError>> {
+  opts: { buildkit: BuildkitConfig; allowUnisolated: boolean },
+): Promise<Result<string | null, BuildIsolationError | RemoteBuildError>> {
   await removeLegacyPrivilegedBuilder(sink);
 
-  if (opts.allowUnisolated && opts.buildkitHost.trim() === "") {
+  // An operator-supplied BuildKit endpoint wins over everything else.
+  if (isOperatorBuildkit(opts.buildkit)) return ensureOperatorBuilder(sink, opts.buildkit);
+
+  if (opts.allowUnisolated) {
     sink.system(
       "BUILDER_ALLOW_UNISOLATED=true: building on the host daemon without tenant isolation (trusted local use only)",
     );
     return Result.ok(null);
   }
 
-  // An operator-supplied BuildKit endpoint wins; otherwise the self-provisioned
-  // sandbox. Never recreate it from inside a build (that would kill the other
-  // builds running in it); the builder's own checks handle spec drift.
-  let endpoint = opts.buildkitHost.trim();
-  if (endpoint === "") {
-    const sandbox = await ensureBuildSandbox(sink, { recreateOnDrift: false });
-    if (sandbox.isErr()) return Result.err(sandbox.error);
-    endpoint = sandbox.value;
-  }
-
-  // Registered already (BUILDX_CONFIG persists it across helper containers)
-  // and pointing at the right place: fast path.
-  const existing = await inspectBuilder(sink, REMOTE_BUILDER_NAME);
-  if (existing !== null && parseBuilderEndpoint(existing) === endpoint) {
-    return Result.ok(REMOTE_BUILDER_NAME);
-  }
-  if (existing !== null) {
-    await buildx(sink, ["buildx", "rm", "--force", REMOTE_BUILDER_NAME]);
-  }
-  if (await buildx(sink, buildxCreateArgs(endpoint))) return Result.ok(REMOTE_BUILDER_NAME);
-  // A concurrent build may have registered it between the inspect and create.
-  const raced = await inspectBuilder(sink, REMOTE_BUILDER_NAME);
-  if (raced !== null && parseBuilderEndpoint(raced) === endpoint) {
-    return Result.ok(REMOTE_BUILDER_NAME);
-  }
+  // The self-provisioned sandbox. Never recreate it from inside a build (that
+  // would kill the other builds running in it); the builder's own checks
+  // handle spec drift.
+  const sandbox = await ensureBuildSandbox(sink, { recreateOnDrift: false });
+  if (sandbox.isErr()) return Result.err(sandbox.error);
+  const endpoint = sandbox.value;
+  const name = REMOTE_BUILDER_NAME;
+  const createArgs = buildxCreateArgs(endpoint);
+  if (await registerBuilder(sink, { name, endpoint, createArgs })) return Result.ok(name);
   return Result.err(
-    new BuildIsolationError(
-      `could not register the '${REMOTE_BUILDER_NAME}' builder at ${endpoint}`,
-    ),
+    new BuildIsolationError(`could not register the '${name}' builder at ${endpoint}`),
   );
 }
 
@@ -189,6 +241,18 @@ export function cachePathFor(scope: CacheScope): string {
     cacheSegment(scope.imageRepository),
   );
 }
+
+/** Where one build's image goes: the flags that say so, plus what the command
+ *  needs to get it there. */
+export interface BuildOutput {
+  flags: string[];
+  env: Record<string, string>;
+  /** Values to mask wherever the build log could echo them. */
+  secrets: string[];
+}
+
+/** Into this host's Docker, which pushes it or runs it. The default. */
+export const LOAD_OUTPUT: BuildOutput = { flags: ["--load"], env: {}, secrets: [] };
 
 /** `--builder <name>` when a cache builder is in use, else nothing. PURE. */
 export function builderFlags(builderName: string | null | undefined): string[] {

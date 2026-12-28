@@ -69,6 +69,10 @@ const createPostgresDatabaseInput = z.object({
    *  itself be hosted. Omitted → a dedicated container, which is the
    *  behaviour every existing caller gets. */
   hostResourceId: resourceIdField.optional(),
+  /** Server to run on. Its data stays on that machine. Omitted → the control
+   *  plane. Refused together with `hostResourceId`: a database inside another
+   *  server lives where that server does. */
+  placementServerId: z.string().nullable().optional(),
   /** Cap on the new database's concurrent connections. Shared-server only:
    *  a dedicated server's connections are already its own. */
   connectionLimit: z.number().int().positive().max(10_000).optional(),
@@ -215,6 +219,15 @@ export const postgresContractSlice = {
         message: "That database server can't host this database" as const,
         data: z.object({ reason: z.string() }),
       },
+      // Unknown server, a server beside `hostResourceId`, or no server named
+      // and no default to fall back on. The message says which.
+      INVALID_INPUT: { status: 400, message: "Invalid input" as const },
+      // The runtime cannot start the engine on that server (plain Docker runs
+      // every workload on the control plane). The message names the server.
+      PLACEMENT_UNSUPPORTED: {
+        status: 422,
+        message: "This install runs services on the control plane only" as const,
+      },
     })
     .meta({
       path: `${basePath}/{projectId}/resources/database/postgres`,
@@ -292,7 +305,8 @@ export const postgresContractSlice = {
     .output(
       z.object({
         placementServerId: z.string().nullable(),
-        /** False when the database was a draft. The pin applies on first deploy. */
+        /** False when nothing had to restart: a draft (the pin applies on first
+         *  deploy), or a database pinned to the machine it already runs on. */
         restarted: z.boolean(),
       }),
     ),

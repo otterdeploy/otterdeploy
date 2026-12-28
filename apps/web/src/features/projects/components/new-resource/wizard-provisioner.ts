@@ -23,6 +23,8 @@ export interface DatabaseCreatePayload {
   version: string | null;
   /** Existing server to run inside, by name, or null for a dedicated one. */
   hostName: string | null;
+  /** Machine to run on, by server name, or null for the default. */
+  serverName: string | null;
   connectionLimit: number | null;
   presetId: string;
   customCpu: number;

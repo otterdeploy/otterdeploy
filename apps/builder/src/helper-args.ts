@@ -53,6 +53,9 @@ export const FORWARDED_ENV = [
   // Tenant build isolation (od-48w): an operator-managed BuildKit endpoint,
   // when set, replaces the self-provisioned rootless sandbox.
   "BUILDKIT_HOST",
+  // The client certificates for it; the directory itself is mounted by
+  // buildkitTlsMountFlags.
+  "BUILDKIT_TLS_DIR",
   // The explicit single-operator opt-out must reach the helper too, else a
   // configured-unisolated dev install fails closed inside the helper.
   "BUILDER_ALLOW_UNISOLATED",
@@ -199,6 +202,16 @@ export function helperHardeningFromEnv(
     overrides.cpus = sourceEnv.BUILDER_HELPER_CPUS;
   }
   return overrides;
+}
+
+/**
+ * The operator's BuildKit client certificates, read-only at their own path.
+ * `--mount` rather than `-v`: a missing directory is then an error that names
+ * it, instead of an empty directory docker creates on the host.
+ */
+export function buildkitTlsMountFlags(tlsDir: string): string[] {
+  const dir = tlsDir.trim();
+  return dir === "" ? [] : ["--mount", `type=bind,source=${dir},target=${dir},readonly`];
 }
 
 /** Every build helper container's name starts with this. */

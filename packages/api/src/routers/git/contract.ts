@@ -278,7 +278,63 @@ const providerResourceSchema = z.object({
 
 const deleteProviderInput = z.object({ providerId: gitProviderIdField });
 
+/** GitHub Actions' own `github.repository`, `github.ref_name`, `github.sha`
+ *  and `github.event.before`, passed on as they are. */
+const reportPushInput = z.object({
+  /** `owner/name`. */
+  repository: z
+    .string()
+    .max(200)
+    .regex(/^[^/\s]+\/[^/\s]+$/, 'must be "owner/name"'),
+  /** The branch name, or its full `refs/heads/...` form. */
+  branch: z.string().min(1).max(255),
+  /** The commit that was pushed: all of it, not a short id. */
+  commit: z.string().regex(/^[0-9a-f]{40}$/, "must be the full 40-character commit id"),
+  /** What the branch pointed at before. Lets watch patterns skip services this
+   *  push did not touch; without it, everything on the branch is built. */
+  before: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/, "must be the full 40-character commit id")
+    .optional(),
+});
+
+const reportPushOutput = z.object({
+  services: z.array(
+    z.object({
+      project: z.string(),
+      service: z.string(),
+      /** `deploying`: a build was started. `duplicate`: this commit was already
+       *  deployed or is being built. `outdated`: a newer commit was deployed
+       *  already. `unchanged`: nothing the service watches was touched. */
+      outcome: z.enum(["deploying", "duplicate", "outdated", "unchanged"]),
+      deploymentId: z.string().nullable(),
+    }),
+  ),
+});
+
 export const gitContract = {
+  // Deploy on push for a control plane GitHub cannot reach: a CI job says what
+  // was pushed, and it takes the webhook's path. Safe to repeat.
+  reportPush: oc
+    .errors({
+      NOT_FOUND: {
+        status: 404,
+        message: "No service this key may deploy builds from that repository" as const,
+      },
+      COMMIT_NOT_ON_BRANCH: {
+        status: 422,
+        message: "That commit is not on that branch" as const,
+      },
+      // GitHub or the build queue could not be reached. Nothing was started.
+      TRY_AGAIN: {
+        status: 503,
+        message: "The push could not be processed right now" as const,
+      },
+    })
+    // `.route`, not `.meta`: CI calls this one over plain HTTP, at this path.
+    .route({ path: `${basePath}/pushes`, tags: [tag], method: "POST" })
+    .input(reportPushInput)
+    .output(reportPushOutput),
   list: oc
     .meta({ path: `${basePath}/providers`, tag, method: "GET" })
     .input(listGitProvidersInput)

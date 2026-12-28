@@ -48,10 +48,11 @@ export {
 export {
   bumpForceUpdateCounter,
   markServiceEnvApplied,
+  markServicePaused,
+  markServiceResumed,
   setPublicExposure,
   setServicePublicDomain,
   setResourcePlacement,
-  setServiceReplicaState,
 } from "./service-state";
 
 export { getPrimaryHttpPort, listServicePorts, replaceServicePorts } from "./ports";

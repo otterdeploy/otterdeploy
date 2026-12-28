@@ -40,7 +40,14 @@ import * as z from "zod";
 
 import type { LogSink } from "./log-stream";
 
-import { NO_TURBO_CACHE, type TurboCacheEnv, turboForceEnv } from "./buildx";
+import {
+  type BuildOutput,
+  LOAD_OUTPUT,
+  NO_TURBO_CACHE,
+  type TurboCacheEnv,
+  turboForceEnv,
+} from "./buildx";
+import { describePushFailure } from "./push-failure";
 import { buildBuildxArgs, buildPrepareArgs, nodeBuildMaxOldSpaceMb } from "./railpack-args";
 import { readJson, tanstackStartCommand } from "./railpack-detect";
 import { type RailpackBuildEnv, type ServiceBuildEnv, railpackBuildEnv } from "./railpack-env";
@@ -75,11 +82,14 @@ export async function railpackBuild(opts: {
   turboCache?: TurboCacheEnv;
   /** The service's resolved env, exposed to the build (build-env.ts). */
   serviceEnv: ServiceBuildEnv;
+  /** Where the image goes. Default: this host's Docker. */
+  output?: BuildOutput;
   sink: LogSink;
 }): Promise<{ shaTag: string; latestTag: string; buildDir: string }> {
   const shaTag = `${opts.imageRepository}:${opts.sha}`;
   const latestTag = `${opts.imageRepository}:latest`;
   const turboCache = opts.turboCache ?? NO_TURBO_CACHE;
+  const output = opts.output ?? LOAD_OUTPUT;
 
   const plan = await resolveBuildPlan(opts);
   const { layout, buildCmd, startCmd, runner } = plan;
@@ -152,10 +162,11 @@ export async function railpackBuild(opts: {
       secretEnvNames: Object.keys(buildEnv.builderEnv),
       secretFiles: secretFiles.paths,
       secretsHash: buildEnv.secretsHash,
+      output,
     }),
     // Each builder-owned `--secret id=K,env=K` reads K from here.
-    env: buildEnv.builderEnv,
-    secrets: opts.serviceEnv.secretValues,
+    env: { ...buildEnv.builderEnv, ...output.env },
+    secrets: [...opts.serviceEnv.secretValues, ...output.secrets],
     sink: opts.sink,
   }).finally(secretFiles.remove);
   if (built.exitCode !== 0) {
@@ -233,6 +244,8 @@ const OOM_SIGNATURE =
  *  `ResourceExhausted`), so classify and attach the fix instead of leaving
  *  the operator to grep raw logs. */
 function buildFailureMessage(exitCode: number, tail: string): string {
+  const pushFailure = describePushFailure(tail);
+  if (pushFailure) return pushFailure;
   if (OOM_SIGNATURE.test(tail)) {
     return (
       `railpack build failed (exit ${exitCode}): the server ran out of memory during the build. ` +

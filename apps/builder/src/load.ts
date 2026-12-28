@@ -15,7 +15,7 @@
  * and the build stays on the host daemon. See `runBuildPipeline`.
  */
 
-import type { DeploymentId } from "@otterdeploy/shared/id";
+import type { DeploymentId, OrganizationId } from "@otterdeploy/shared/id";
 
 import { orgGhcrCapability } from "@otterdeploy/api/git/ghcr-auth";
 import { GHCR_HOST } from "@otterdeploy/api/git/ghcr-policy";
@@ -34,6 +34,8 @@ import { TaggedError } from "better-result";
 import { and, eq } from "drizzle-orm";
 
 import type { RegistryCredentialSource } from "./registry-credential";
+
+import { GHCR_TOKEN_ADVICE } from "./push-failure";
 
 export interface PipelineContext {
   deployment: typeof deployment.$inferSelect;
@@ -119,48 +121,15 @@ export async function loadPipelineContext(deploymentId: DeploymentId): Promise<P
   // Branded once here rather than at each use. Parsed, not asserted: the
   // column is a plain string and the derivation path is typed on the brand.
   const orgId = idSchema.organization.parse(proj.organizationId);
-  let registry: RegistryCredentialSource | null = null;
-  let imageRepository: string;
-  if (svc.imageRepository) {
-    const host = svc.imageRepository.split("/")[0] ?? "";
-    const [reg] = await db
-      .select()
-      .from(containerRegistry)
-      .where(
-        and(
-          eq(containerRegistry.host, host),
-          eq(containerRegistry.organizationId, proj.organizationId),
-        ),
-      )
-      .limit(1);
-    if (reg) {
-      // An explicitly stored credential always wins, including for ghcr.io:
-      // someone who typed one in meant it, perhaps a bot account that can see
-      // packages the App installation cannot.
-      registry = {
-        kind: "stored",
-        host: reg.host,
-        username: reg.username,
-        encryptedPassword: reg.encryptedPassword,
-      };
-    } else if (host === GHCR_HOST && (await orgGhcrCapability(orgId)).available) {
-      // No stored row, but the org's GitHub App can mint one. Only the
-      // capability is decided here; the token itself is minted at push time,
-      // because it expires in about an hour and this build has not started yet
-      // (see ./registry-credential.ts).
-      registry = { kind: "github-app", host: GHCR_HOST, organizationId: orgId };
-    } else {
-      throw new PipelineLoadError(
-        "registry",
-        host === GHCR_HOST
-          ? `no credential for ${host}. Connect the GitHub App to this workspace, or add a ${host} credential in Registries`
-          : `no registry credential for host ${host}. Add one in Registries or clear the image target`,
-      );
-    }
-    imageRepository = svc.imageRepository;
-  } else {
-    imageRepository = localImageRepository(svc.serviceName);
-  }
+  const { registry, imageRepository } = svc.imageRepository
+    ? {
+        registry: await registrySourceFor({
+          host: svc.imageRepository.split("/")[0] ?? "",
+          organizationId: orgId,
+        }),
+        imageRepository: svc.imageRepository,
+      }
+    : { registry: null, imageRepository: localImageRepository(svc.serviceName) };
 
   // Upload source: no repo, no clone token: the tarball is the whole source.
   if (isUpload) {
@@ -228,6 +197,46 @@ export async function loadPipelineContext(deploymentId: DeploymentId): Promise<P
     repo,
     githubInstallationId,
   };
+}
+
+/** Where the push credential for one registry host comes from. Throws, naming
+ *  what to add, when this organization has none. */
+export async function registrySourceFor(input: {
+  host: string;
+  organizationId: OrganizationId;
+}): Promise<RegistryCredentialSource> {
+  const { host, organizationId } = input;
+  const [reg] = await db
+    .select()
+    .from(containerRegistry)
+    .where(
+      and(eq(containerRegistry.host, host), eq(containerRegistry.organizationId, organizationId)),
+    )
+    .limit(1);
+  if (reg) {
+    // An explicitly stored credential always wins, including for ghcr.io:
+    // someone who typed one in meant it, perhaps a bot account that can see
+    // packages the App installation cannot.
+    return {
+      kind: "stored",
+      host: reg.host,
+      username: reg.username,
+      encryptedPassword: reg.encryptedPassword,
+    };
+  }
+  if (host === GHCR_HOST && (await orgGhcrCapability(organizationId)).available) {
+    // No stored row, but the org's GitHub App can mint one. Only the
+    // capability is decided here; the token itself is minted when it is used,
+    // because it expires in about an hour and this build has not started yet
+    // (see ./registry-credential.ts).
+    return { kind: "github-app", host: GHCR_HOST, organizationId };
+  }
+  throw new PipelineLoadError(
+    "registry",
+    host === GHCR_HOST
+      ? `no credential for ${host}. ${GHCR_TOKEN_ADVICE}`
+      : `no registry credential for host ${host}. Add one in Registries or clear the image target`,
+  );
 }
 
 /** Registry-less local image name for the default build path. Namespaced
