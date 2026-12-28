@@ -18,6 +18,7 @@ import type {
   SwarmTaskTemplate,
 } from "./spec-types";
 
+import { swarmContainerOptions, swarmTmpfsMounts } from "./container-options";
 import { resolveExtraNetworkTargets } from "./extra-networks";
 import { placementSpread } from "./placement";
 import { byCreatedDesc, mapTaskHealth, resolveTaskStatus } from "./task-status";
@@ -72,6 +73,7 @@ function mbToBytes(mb: number): number {
 type PlacedSpec = SwarmServiceSpec & { files?: ShippedFiles };
 
 function buildContainerSpec(spec: PlacedSpec, labels: Record<string, string>): SwarmContainerSpec {
+  const options = spec.options ?? {};
   const containerSpec: SwarmContainerSpec = {
     Image: spec.image,
     Env: Object.entries(spec.env).map(([k, v]) => `${k}=${v}`),
@@ -80,6 +82,7 @@ function buildContainerSpec(spec: PlacedSpec, labels: Record<string, string>): S
     // Discovery uses the network aliases (which keep the FQDN), not this.
     Hostname: spec.serviceName,
     Labels: labels,
+    ...swarmContainerOptions(options),
   };
 
   // Docker spec: ContainerSpec.Command = ENTRYPOINT, ContainerSpec.Args = CMD.
@@ -104,10 +107,12 @@ function buildContainerSpec(spec: PlacedSpec, labels: Record<string, string>): S
   // Mounts come pre-materialized from the caller. File-type mounts had
   // their content written to disk in materializeServiceMounts(), and the
   // SpecMount entries here all reference real paths or volume names.
-  const folders = (spec.files?.folders ?? []).map((Target) => ({ Type: "tmpfs" as const, Target }));
-  if (spec.mounts.length + folders.length > 0) {
-    containerSpec.Mounts = [...spec.mounts, ...folders];
-  }
+  const inMemory = swarmTmpfsMounts(options);
+  const folders = (spec.files?.folders ?? [])
+    .filter((folder) => !inMemory.some((mount) => mount.Target === folder))
+    .map((Target) => ({ Type: "tmpfs" as const, Target }));
+  const mounts = [...spec.mounts, ...inMemory, ...folders];
+  if (mounts.length > 0) containerSpec.Mounts = mounts;
   if (spec.files && spec.files.secrets.length > 0) containerSpec.Secrets = spec.files.secrets;
 
   return containerSpec;

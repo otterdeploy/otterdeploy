@@ -2,8 +2,7 @@
  * oRPC handlers for `type: compose` resources. Thin wrappers over the compose
  * service layer (parse / queries / deploy). See docs/designs/compose.md.
  */
-import { projectScopedProcedure, requireInstallAdminPermission, requirePermission } from "../..";
-import { recordAuditChanges } from "../../audit/changes";
+import { projectScopedProcedure, requirePermission } from "../..";
 import { claimAction } from "../../lib/action-claim";
 import { parseCompose, readableComposeFile, summarizeCompose } from "../../stack/compose";
 import { syncManifestComposeContent } from "../project/manifest";
@@ -12,46 +11,19 @@ import { enqueueComposeBuild, enqueueInlineComposeBuild } from "./build-trigger"
 import { createComposeResource } from "./create";
 import { deleteComposeStack } from "./delete-stack";
 import { collectVarRefs, interpolate } from "./env";
-import {
-  type ComposeRecord,
-  getComposeRecordInOrg,
-  listComposeRecordsInOrg,
-  setDockerSocketGrant,
-  stackHostBindGrants,
-  updateComposeContent,
-} from "./queries";
+import { getComposeRecordInOrg, listComposeRecordsInOrg, updateComposeContent } from "./queries";
 import { startStackRedeploy } from "./redeploy-stack";
+import { composeGrantsRouter } from "./router-grants";
 import { composeVariablesRouter } from "./router-variables";
 import { listProjectEnvKeys } from "./stack-env";
-import { stackWarnings } from "./stack-warnings";
-
-function toView(rec: ComposeRecord) {
-  return {
-    resourceId: rec.resource.id,
-    name: rec.resource.name,
-    source: rec.compose.source,
-    composeContent: rec.compose.composeContent,
-    stackName: rec.compose.stackName,
-    services: rec.compose.services,
-    exposed: rec.compose.exposed,
-    dockerSocketGranted: stackHostBindGrants(rec.compose).dockerSocket,
-  };
-}
+import { toDetail, toView } from "./view";
 
 /** The rollout is on its way; its outcome lands on the deployment row. */
 const DEPLOYING = { ok: true, error: null, status: "deploying" };
 
-/** One stack, with every file it is made of. */
-function toDetail(rec: ComposeRecord) {
-  return {
-    ...toView(rec),
-    composePath: rec.compose.composePath,
-    files: rec.compose.files.map(({ path, content }) => ({ path, content })),
-  };
-}
-
 export const composeRouter = {
   ...composeVariablesRouter,
+  ...composeGrantsRouter,
 
   // Stateless preview for the wizard: validate + summarize a pasted file.
   parse: projectScopedProcedure.compose.parse.handler(async ({ input, context }) => {
@@ -247,7 +219,7 @@ export const composeRouter = {
         files,
       );
       const updated = (await getComposeRecordInOrg(context.activeOrganizationId, input)) ?? rec;
-      return { ...toDetail(updated), warnings: stackWarnings(parsed.value, updated.compose) };
+      return toDetail(updated);
     },
   ),
 
@@ -267,28 +239,4 @@ export const composeRouter = {
       return { ok: true };
     },
   ),
-
-  // Install admin AND the org's service:update. Install-admin status alone is
-  // not enough to touch a project (requireInstallAdminPermission), and no org
-  // role, owner included, can grant host root. Audited by the
-  // procedure trail; the diff names the grant that changed.
-  setDockerSocketGrant: requireInstallAdminPermission({
-    service: ["update"],
-  }).compose.setDockerSocketGrant.handler(async ({ input, context, errors }) => {
-    const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
-    if (!rec) throw errors.NOT_FOUND();
-    // The install-admin gate already refused API keys and anonymous callers,
-    // so this is the session user who made the decision.
-    await setDockerSocketGrant({
-      resourceId: input.resourceId,
-      granted: input.granted,
-      userId: context.session?.user.id ?? null,
-    });
-    recordAuditChanges(context, {
-      before: { dockerSocketGranted: stackHostBindGrants(rec.compose).dockerSocket },
-      after: { dockerSocketGranted: input.granted },
-    });
-    const updated = (await getComposeRecordInOrg(context.activeOrganizationId, input)) ?? rec;
-    return toView(updated);
-  }),
 };

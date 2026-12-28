@@ -14,12 +14,8 @@ import { seedOrganization, seedProject, seedService, uniq } from "../../../__tes
 import { upsertServiceMount } from "../../service/queries";
 import { getServiceRecord } from "../../service/queries/service";
 import { buildSwarmSpec } from "../../service/spec";
-import {
-  createComposeRecord,
-  getComposeRecord,
-  loadStackHostBindGrants,
-  setDockerSocketGrant,
-} from "../queries";
+import { loadStackGrants, setDockerSocketGrant } from "../grants";
+import { createComposeRecord, getComposeRecord } from "../queries";
 
 const SOCKET = "/var/run/docker.sock";
 
@@ -76,7 +72,7 @@ async function specMountSources(
 describe("the docker socket needs an install-admin grant on the stack row", () => {
   it("a new stack holds no grant", async () => {
     const { stackId, projectId } = await seedStackChildWithStoredSocket();
-    expect(await loadStackHostBindGrants(stackId)).toEqual({ dockerSocket: false });
+    expect(await loadStackGrants(stackId)).toEqual({ dockerSocket: false, capabilities: [] });
     const rec = await getComposeRecord(projectId, stackId);
     expect(rec?.compose.dockerSocketGrantedAt).toBeNull();
     expect(rec?.compose.dockerSocketGrantedBy).toBeNull();
@@ -97,11 +93,11 @@ describe("the docker socket needs an install-admin grant on the stack row", () =
     expect((await specMountSources(projectId, childId, slug)).sort()).toEqual(["/data", SOCKET]);
 
     await setDockerSocketGrant({ resourceId: stackId, granted: false, userId: "usr_admin" });
-    expect(await loadStackHostBindGrants(stackId)).toEqual({ dockerSocket: false });
+    expect(await loadStackGrants(stackId)).toEqual({ dockerSocket: false, capabilities: [] });
     expect(await specMountSources(projectId, childId, slug)).toEqual(["/data"]);
   });
 
   it("a standalone service (no stack) never gets the socket", async () => {
-    expect(await loadStackHostBindGrants(null)).toEqual({ dockerSocket: false });
+    expect(await loadStackGrants(null)).toEqual({ dockerSocket: false, capabilities: [] });
   });
 });

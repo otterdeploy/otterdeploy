@@ -6,6 +6,7 @@
  * by the oRPC contract; `mapEnvVar` does the same for env-var rows.
  */
 
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type { DeploymentId, GitRepoId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
@@ -57,6 +58,8 @@ export interface ServiceView {
   entrypoint: string[] | null;
   /** Who the container runs as; null = the image's own user. */
   user: string | null;
+  /** What a compose file sets on the container beyond that; null = nothing. */
+  containerOptions: ContainerOptions | null;
   replicas: number;
   /** Non-null = paused; the replica count `service.resume` restores. */
   pausedReplicas: number | null;
@@ -250,6 +253,7 @@ export async function mapServiceView(
     command: record.service.command,
     entrypoint: record.service.entrypoint,
     user: record.service.containerUser,
+    containerOptions: record.service.containerOptions,
     replicas: record.service.replicas,
     pausedReplicas: record.service.pausedReplicas,
     placementServerId: record.resource.placementServerId ?? null,

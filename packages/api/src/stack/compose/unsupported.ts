@@ -23,6 +23,18 @@ const SERVICE: Shape = {
   command: true,
   entrypoint: true,
   user: true,
+  // What can be wrong inside these is reported where they are read
+  // (./container-options.ts).
+  hostname: true,
+  working_dir: true,
+  init: true,
+  shm_size: true,
+  tmpfs: true,
+  ulimits: true,
+  extra_hosts: true,
+  cap_add: true,
+  cap_drop: true,
+  sysctls: true,
   environment: true,
   env_file: true,
   ports: true,
@@ -51,9 +63,8 @@ const SERVICE: Shape = {
   // Checked below: what matters is what they hold.
   networks: true,
   depends_on: true,
-  // Have a warning of their own.
+  // Has a warning of its own.
   profiles: true,
-  hostname: true,
 };
 
 /** Compose's own defaults, or nothing at all: ignoring them changes nothing. */
@@ -107,14 +118,6 @@ export function unsupportedInService(name: string, svc: Obj): string[] {
   const limit = /^on-failure:\d+$/.exec(String(svc.restart))?.[0];
   if (limit)
     warnings.push(`service "${name}": the retry limit in \`restart: ${limit}\` is ignored`);
-  // Not honoured on purpose: some apps (RabbitMQ) file their data under the
-  // hostname, and a running one would start empty under a new name.
-  if (svc.hostname) {
-    warnings.push(
-      `service "${name}": \`hostname\` is ignored. The container always has the name of its ` +
-        "service here, also after a redeploy",
-    );
-  }
   const waitsFor = conditions(svc.depends_on);
   if (waitsFor.length > 0) {
     warnings.push(

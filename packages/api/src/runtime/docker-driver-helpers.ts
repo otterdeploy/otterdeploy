@@ -15,6 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { RegistryAuth } from "../swarm";
 import type { ContainerSpec, RuntimeStatus } from "./types";
 
+import { hostConfigOptions, tmpfsMounts } from "../swarm/container-options";
 import { streamImagePull } from "../swarm/image-pull";
 import { toHealthcheckTest } from "../swarm/internals";
 import { createPullLineSummarizer } from "../swarm/pull-progress";
@@ -227,14 +228,17 @@ export function buildContainerOptions(
     }
   }
 
+  const options = spec.options ?? {};
   const hostConfig: Partial<HostConfig> = {
     RestartPolicy: toRestartPolicy(spec.restart),
+    ...hostConfigOptions(options),
   };
   if (spec.resources?.memoryLimitMb != null)
     hostConfig.Memory = spec.resources.memoryLimitMb * 1024 * 1024;
   if (spec.resources?.cpuLimit != null)
     hostConfig.NanoCpus = Math.round(spec.resources.cpuLimit * 1e9);
-  if (spec.mounts.length > 0) hostConfig.Mounts = spec.mounts;
+  const mounts = [...spec.mounts, ...tmpfsMounts(options)];
+  if (mounts.length > 0) hostConfig.Mounts = mounts;
   if (Object.keys(portBindings).length > 0) hostConfig.PortBindings = portBindings;
 
   return {
@@ -246,7 +250,8 @@ export function buildContainerOptions(
     ...(spec.user ? { User: spec.user } : {}),
     ...stopConfig(spec),
     Labels: labels,
-    Hostname: spec.internalHostname,
+    Hostname: options.hostname ?? spec.internalHostname,
+    ...(options.workingDir ? { WorkingDir: options.workingDir } : {}),
     ...(spec.healthcheck
       ? {
           Healthcheck: {

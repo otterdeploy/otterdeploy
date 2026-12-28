@@ -41,7 +41,7 @@ vi.mock("../../../runtime", async (importOriginal) => {
 const { createKeyContext } = await import("../../../__tests__/postgres-actors");
 const { createComposeResource } = await import("../create");
 const { composeRouter } = await import("../index");
-const { setDockerSocketGrant } = await import("../queries");
+const { setDockerSocketGrant } = await import("../grants");
 const { getServiceRecord } = await import("../../service/queries/service");
 const { readServiceConfig, restoreServiceConfig } = await import("../../service/config-snapshot");
 const { cloneResources } = await import("../../project/clone/handler");
@@ -152,12 +152,12 @@ describe("user", () => {
 });
 
 describe("what the file asks for in vain", () => {
-  const IGNORED = 'service "web": not supported and ignored: `shm_size`, `cap_add`';
+  const IGNORED = 'service "web": not supported and ignored: `read_only`, `privileged`';
 
   it("is said on save, on redeploy and in the deploy log", async () => {
     const app = await stack(file());
     const saved = await app.save(
-      file("shm_size: 1gb", "cap_add: [NET_ADMIN]", 'volumes: ["./conf:/conf"]'),
+      file("read_only: true", "privileged: true", 'volumes: ["./conf:/conf"]'),
     );
     const warnings = [IGNORED, expect.stringContaining("`./conf` is not mounted")];
     expect(saved.warnings).toEqual(warnings);

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  composeMissingGrants,
   composeProblem,
   composeWarnings,
   isEdited,
   isOutdated,
+  NO_GRANTS,
   savePayload,
   stackFilesOf,
   withSavedFiles,
@@ -106,20 +108,39 @@ describe("composeProblem", () => {
 });
 
 describe("composeWarnings", () => {
-  const SOCKET = `${YAML}    init: true
+  const SOCKET = `${YAML}    privileged: true
+    cap_add: [NET_ADMIN, KILL]
     volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
 `;
+  const ALL = { dockerSocket: true, capabilities: ["NET_ADMIN"] };
 
   it("names what the file asks for and does not get", () => {
-    expect(composeWarnings(YAML, false)).toEqual([]);
-    expect(composeWarnings(SOCKET, false)).toEqual([
-      'service "web": not supported and ignored: `init`',
+    expect(composeWarnings(YAML, NO_GRANTS)).toEqual([]);
+    expect(composeWarnings(SOCKET, NO_GRANTS)).toEqual([
+      'service "web": not supported and ignored: `privileged`',
+      expect.stringContaining("`cap_add: NET_ADMIN` is left out"),
       expect.stringContaining("only after an installation administrator"),
     ]);
   });
 
   it("does not ask for a grant the stack has, and leaves a broken file to composeProblem", () => {
-    expect(composeWarnings(SOCKET, true)).toHaveLength(1);
-    expect(composeWarnings("services: [", false)).toEqual([]);
+    expect(composeWarnings(SOCKET, ALL)).toHaveLength(1);
+    expect(composeWarnings("services: [", NO_GRANTS)).toEqual([]);
+  });
+
+  it("says what an administrator could still allow", () => {
+    expect(composeMissingGrants(SOCKET, NO_GRANTS)).toEqual(ALL);
+    expect(composeMissingGrants(SOCKET, { ...NO_GRANTS, dockerSocket: true })).toEqual({
+      ...NO_GRANTS,
+      capabilities: ["NET_ADMIN"],
+    });
+    for (const [text, held] of [
+      [SOCKET, ALL],
+      [SOCKET, { ...ALL, capabilities: ["ALL"] }],
+      [YAML, NO_GRANTS],
+      ["services: [", NO_GRANTS],
+    ] as const) {
+      expect(composeMissingGrants(text, held)).toEqual(NO_GRANTS);
+    }
   });
 });

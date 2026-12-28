@@ -142,19 +142,31 @@ One difference: a `$NAME` that is set nowhere stays as written, where Compose
 makes it blank. A `${NAME}` that is set nowhere is blank, as in Compose, except
 in a healthcheck, where it stays for the container to fill in.
 
+#### How a compose file sets up its containers
+
+Besides the image, command, variables, ports and volumes, these keys of a service
+are supported: `user`, `hostname`, `working_dir`, `init`, `shm_size`, `tmpfs`
+(`size` and `mode`), `ulimits`, `extra_hosts`, `sysctls`, `cap_add`, `cap_drop`,
+`stop_grace_period` and `stop_signal`. They read variables like the rest of the
+file.
+
+`cap_add` works at once for the capabilities Docker gives every container. Any
+other one (`NET_ADMIN`, `SYS_ADMIN`, ...) lets a container do more to the server
+it runs on, so an installation administrator has to allow it for that stack, by
+name: on the stack's **Compose** tab, then redeploy. The Docker socket
+(`/var/run/docker.sock`) works the same way.
+
+A service that was deployed before `hostname` was supported keeps the name it has,
+because an app that files its data under its hostname (RabbitMQ) would start
+empty. The deploy log says so. To apply the file's name anyway, remove the line,
+redeploy, and add it again.
+
 #### Compose keys that are not supported
 
-A key that has no effect here is named: under the editor while you edit the file,
-in the answer to a save or a redeploy, and in the deploy log. For example
-`shm_size`, `tmpfs`, `ulimits`, `cap_add`, `sysctls`, `init`, `extra_hosts` and
-`working_dir`. The rest of the file still deploys.
-
-`user` is supported (`root`, `"1000:1000"`). Without it a container runs as the
-user its image names.
-
-`hostname` is ignored on purpose. A container always has the name of its service
-here, also after a redeploy, so an app that files its data under its hostname
-finds it again.
+A key or value that has no effect here is named: under the editor while you edit
+the file, in the answer to a save or a redeploy, and in the deploy log. For
+example `privileged`, `devices`, `network_mode`, `read_only` and the `ulimits`
+`nice` and `rtprio`. The rest of the file still deploys.
 
 #### Build args in a compose stack
 

@@ -5,6 +5,7 @@
  * teardown pass. This is the row-level mechanics that loop calls per service.
  */
 
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type { EnvironmentId, ResourceId } from "@otterdeploy/shared/id";
 
 import type { StackReconcileContext } from "./reconcile";
@@ -19,6 +20,7 @@ import {
   upsertServiceMount,
 } from "../service/queries";
 import { pickInternalHostname, pickResourceName, type toServiceFields } from "./reconcile-map";
+import { withSettledHostname } from "./stack-hostname";
 
 /**
  * Re-apply the binds the platform owns on UPDATE, not just on create:
@@ -96,6 +98,8 @@ async function materializeServiceRow(input: {
   existingResourceId: ResourceId | undefined;
   /** The existing row's stored hostname, when updating one. */
   existingInternalHostname?: string;
+  /** What the existing row was last deployed with. */
+  existingContainerOptions?: ContainerOptions | null;
   /** The owning stack's environment. A child belongs wherever its stack does.
    *  Read from the stack row rather than threaded through every context
    *  construction site, so it cannot go missing on one path and it follows the
@@ -113,6 +117,10 @@ async function materializeServiceRow(input: {
     // backfill missed them) heal on their next reconcile.
     await updateServiceRecord(input.existingResourceId, {
       ...mapped.fields,
+      containerOptions: withSettledHostname(
+        mapped.fields.containerOptions ?? {},
+        input.existingContainerOptions,
+      ),
       composeService: input.composeServiceName,
     });
     await ensurePlatformBinds(input.existingResourceId, mapped.mounts, ctx);

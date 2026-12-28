@@ -226,6 +226,7 @@ export async function reconcileStackServices(
         mapped,
         existingResourceId: existing?.resource.id,
         existingInternalHostname: existing?.service.internalHostname,
+        existingContainerOptions: existing?.service.containerOptions,
         environmentId,
         stackResourceName,
       });

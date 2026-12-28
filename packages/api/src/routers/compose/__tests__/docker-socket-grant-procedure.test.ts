@@ -1,5 +1,5 @@
 /**
- * Who may grant a stack the Docker socket.
+ * Who may grant a stack the Docker socket, or a Linux capability.
  *
  * The socket is root on the host and every tenant on it, so the grant is an
  * installation administrator's decision. No organization role reaches it, not
@@ -45,15 +45,21 @@ const stackRow = {
     services: [],
     exposed: [],
     dockerSocketGrantedAt: null,
+    grantedCapabilities: [],
   },
 };
 
 const setDockerSocketGrant = vi.fn(async () => undefined);
+const setCapabilityGrant = vi.fn(async () => undefined);
 const getComposeRecordInOrg = vi.fn<() => Promise<typeof stackRow | null>>(async () => stackRow);
 
 vi.mock("../queries", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../queries")>();
-  return { ...actual, getComposeRecordInOrg, setDockerSocketGrant };
+  return { ...actual, getComposeRecordInOrg };
+});
+vi.mock("../grants", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../grants")>();
+  return { ...actual, setCapabilityGrant, setDockerSocketGrant };
 });
 
 // The caller is a current member of its organization: the org-scoped guard's
@@ -155,6 +161,40 @@ describe("compose.setDockerSocketGrant is install-admin only", () => {
       message: "Compose resource or project not found",
     });
     expect(setDockerSocketGrant).not.toHaveBeenCalled();
+  });
+});
+
+describe("compose.setCapabilityGrant is install-admin only", () => {
+  const ask = { projectId, resourceId, capabilities: ["SYS_PTRACE", "NET_ADMIN", "NET_ADMIN"] };
+  const as = (context: Context) =>
+    createProcedureClient(composeRouter.setCapabilityGrant, { context });
+
+  beforeEach(() => {
+    setCapabilityGrant.mockClear();
+  });
+
+  it("neither an organization owner nor an API key can", async () => {
+    for (const context of [sessionContext(false, orgId), apiKeyContext(orgId)]) {
+      await expect(as(context)(ask)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    expect(setCapabilityGrant).not.toHaveBeenCalled();
+  });
+
+  it("an installation administrator can, by name", async () => {
+    await as(sessionContext(true, orgId))(ask);
+    expect(setCapabilityGrant).toHaveBeenCalledWith({
+      resourceId,
+      capabilities: ["NET_ADMIN", "SYS_PTRACE"],
+      userId: "usr_caller",
+    });
+  });
+
+  it("only what Linux knows, spelled as it is stored", async () => {
+    for (const name of ["FLY", "cap_net_admin"]) {
+      const asked = as(sessionContext(true, orgId))({ ...ask, capabilities: [name] });
+      await expect(asked).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(setCapabilityGrant).not.toHaveBeenCalled();
   });
 });
 

@@ -1,11 +1,12 @@
-/**
- * oRPC contract for `type: compose` resources: a Docker Compose stack. See
- * docs/designs/compose.md.
- */
 import { oc } from "@orpc/contract";
 import * as z from "zod";
 
 import { projectRefs } from "../../authz/project-refs";
+/**
+ * oRPC contract for `type: compose` resources: a Docker Compose stack. See
+ * docs/designs/compose.md.
+ */
+import { capabilityName } from "../../lib/capabilities";
 import { environmentIdField, projectIdField, resourceIdField } from "../project/contract/shared";
 
 const tag = "compose";
@@ -38,6 +39,8 @@ const composeViewSchema = z.object({
   exposed: z.array(composeExposedSchema).default([]),
   /** An installation administrator granted this stack the Docker socket. */
   dockerSocketGranted: z.boolean().default(false),
+  /** Linux capabilities beyond Docker's own set that one allowed this stack. */
+  grantedCapabilities: z.array(z.string()).default([]),
 });
 
 /** One stack, with every file it is made of. Left off `list`: a stack's config
@@ -47,6 +50,8 @@ const composeDetailSchema = composeViewSchema.extend({
   composePath: z.string().nullable(),
   /** The tree of a multi-file inline stack, compose file included. */
   files: z.array(z.object({ path: z.string(), content: z.string() })),
+  /** What the saved file asks for and does not get. */
+  warnings: z.array(z.string()),
 });
 
 /** Stateless parse for the wizard preview, never touches the DB. */
@@ -271,12 +276,7 @@ export const composeContract = {
         files: z.array(z.object({ path: z.string(), content: z.string() })).optional(),
       }),
     )
-    .output(
-      composeDetailSchema.extend({
-        /** What the saved file asks for and does not get. */
-        warnings: z.array(z.string()),
-      }),
-    ),
+    .output(composeDetailSchema),
 
   // Grant (or revoke) the host's Docker socket to ONE stack. The
   // socket is root on the host and every tenant on it, so this is an
@@ -291,6 +291,22 @@ export const composeContract = {
         projectId: projectIdField,
         resourceId: resourceIdField,
         granted: z.boolean(),
+      }),
+    )
+    .output(composeViewSchema),
+
+  // The same decision for Linux capabilities (`cap_add`) beyond those Docker
+  // gives every container, by name. Replaces the list; empty takes all back.
+  setCapabilityGrant: oc
+    .errors({ NOT_FOUND: sharedErrors.NOT_FOUND })
+    .meta({ path: `${basePath}/{resourceId}/capability-grant`, tag, method: "POST" })
+    .input(
+      z.object({
+        projectId: projectIdField,
+        resourceId: resourceIdField,
+        capabilities: z.array(
+          z.string().refine((name) => capabilityName(name) === name, "Not a Linux capability"),
+        ),
       }),
     )
     .output(composeViewSchema),

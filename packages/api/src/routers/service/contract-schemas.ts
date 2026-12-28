@@ -8,6 +8,8 @@
  * dependency one-way: schemas know nothing about inputs or procedures.
  */
 
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
+
 import * as z from "zod";
 
 import { projectIdField, resourceIdField } from "../project/contract/shared";
@@ -72,6 +74,28 @@ const serviceRuntimeSchema = z.object({
   errorMessage: z.string().nullable(),
 });
 
+export const containerOptionsSchema = z.object({
+  hostname: z.string().optional(),
+  hostnameNotApplied: z.string().optional(),
+  workingDir: z.string().optional(),
+  init: z.boolean().optional(),
+  shmSizeBytes: z.number().optional(),
+  tmpfs: z
+    .array(
+      z.object({
+        target: z.string(),
+        sizeBytes: z.number().optional(),
+        mode: z.number().optional(),
+      }),
+    )
+    .optional(),
+  ulimits: z.array(z.object({ name: z.string(), soft: z.number(), hard: z.number() })).optional(),
+  extraHosts: z.array(z.object({ host: z.string(), address: z.string() })).optional(),
+  capAdd: z.array(z.string()).optional(),
+  capDrop: z.array(z.string()).optional(),
+  sysctls: z.record(z.string(), z.string()).optional(),
+}) satisfies z.ZodType<ContainerOptions>;
+
 export const serviceSchema = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -84,6 +108,8 @@ export const serviceSchema = z.object({
   entrypoint: z.array(z.string()).nullable(),
   /** Who the container runs as; null = the image's own user. */
   user: z.string().nullable(),
+  /** What a compose file sets on the container beyond that; null = nothing. */
+  containerOptions: containerOptionsSchema.nullable(),
   replicas: z.number().int().nonnegative(),
   // Non-null = paused (scaled to zero via service.pause); holds the replica
   // count service.resume restores. Null = not paused.

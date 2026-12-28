@@ -16,7 +16,7 @@ import type { ParsedComposeService } from "./types";
 import { PLATFORM } from "../../constants";
 import { allowedHostBind, type HostBindGrants } from "../../lib/host-binds";
 
-export interface ComposeSpecContext {
+interface ComposeSpecContext {
   resourceId: string;
   projectSlug: string;
   /** Stack namespace: prefixes swarm service + volume names. */

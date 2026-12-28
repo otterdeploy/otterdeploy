@@ -17,6 +17,7 @@ import type {
   ParsedRestart,
 } from "./types";
 
+import { parseBytes } from "./bytes";
 import { splitCommandString } from "./command-string";
 
 /** A mapping node in the parsed compose YAML tree. YAML parses to the same
@@ -25,6 +26,7 @@ export type Obj = JsonObject;
 
 export const isObj: (v: unknown) => v is Obj = isJsonObject;
 
+import { containerSection, readContainerOptions } from "./container-options";
 import { parseEnvironment } from "./kv-list";
 import { normalizeLabels } from "./labels";
 import { normalizeStop } from "./stop-signal";
@@ -38,6 +40,9 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
 
   if (svc.profiles) warnings.push(`service "${name}": \`profiles\` ignored`);
   warnings.push(...unsupportedInService(name, svc));
+  const container = containerSection(svc);
+  const { problems } = readContainerOptions(container);
+  warnings.push(...problems.map((problem) => `service "${name}": ${problem}`));
   const environment = parseEnvironment(svc.environment);
 
   return {
@@ -47,6 +52,7 @@ export function normalizeService(name: string, svc: Obj, warnings: string[]): Pa
     command: toExecArray(svc.command),
     entrypoint: toExecArray(svc.entrypoint),
     user: normalizeUser(svc.user),
+    container,
     env: environment.values,
     passthroughEnv: environment.passthrough,
     envFile: normalizeEnvFile(svc.env_file),
@@ -219,15 +225,8 @@ function parseCpus(v: unknown): string | undefined {
 
 /** "512m" | "1g" | 1073741824 (bytes) → MB. */
 function parseMemoryMb(v: unknown): number | undefined {
-  if (typeof v === "number") return Math.max(1, Math.round(v / 1_048_576));
-  if (typeof v !== "string") return undefined;
-  const m = v.trim().match(/^(\d+(?:\.\d+)?)\s*([kmg])?b?$/i);
-  if (!m?.[1]) return undefined;
-  const n = parseFloat(m[1]);
-  const unit = (m[2] ?? "").toLowerCase();
-  const bytes =
-    unit === "g" ? n * 1024 ** 3 : unit === "m" ? n * 1024 ** 2 : unit === "k" ? n * 1024 : n;
-  return Math.max(1, Math.round(bytes / 1_048_576));
+  const bytes = parseBytes(v);
+  return bytes === undefined ? undefined : Math.max(1, Math.round(bytes / 1_048_576));
 }
 
 function normalizeRestart(top: unknown, policy: unknown): ParsedRestart {

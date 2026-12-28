@@ -22,6 +22,7 @@ import * as z from "zod";
 
 import type { ServicePortRow, ServiceResourceRow } from "./queries";
 
+import { containerOptionsSchema } from "./contract-schemas";
 import { listServicePorts, replaceServicePorts } from "./queries";
 
 const nullableInt = z.number().int().nullable();
@@ -46,6 +47,7 @@ const serviceConfigSnapshotSchema = z.object({
   entrypoint: z.array(z.string()).nullable(),
   /** Absent in snapshots from before it was recorded: then it is left alone. */
   user: z.string().nullable().optional(),
+  containerOptions: containerOptionsSchema.nullable().optional(),
 });
 
 export type ServiceConfigSnapshot = z.infer<typeof serviceConfigSnapshotSchema>;
@@ -65,6 +67,7 @@ function serviceConfigOf(
     | "command"
     | "entrypoint"
     | "containerUser"
+    | "containerOptions"
   >,
   ports: Pick<ServicePortRow, "containerPort" | "protocol" | "appProtocol" | "isPrimary">[],
 ): ServiceConfigSnapshot {
@@ -87,6 +90,7 @@ function serviceConfigOf(
     command: service.command,
     entrypoint: service.entrypoint,
     user: service.containerUser,
+    containerOptions: service.containerOptions,
   };
 }
 
@@ -156,7 +160,10 @@ export async function restoreServiceConfig(
       healthcheckStartMs: config.healthcheck.startMs,
       command: config.command,
       entrypoint: config.entrypoint,
-      ...omitUndefined({ containerUser: config.user }),
+      ...omitUndefined({
+        containerUser: config.user,
+        containerOptions: config.containerOptions,
+      }),
     })
     .where(eq(serviceResource.resourceId, resourceId));
   await replaceServicePorts(resourceId, config.ports);

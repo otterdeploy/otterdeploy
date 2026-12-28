@@ -139,6 +139,7 @@ async function cloneService(
     command: svc.command,
     entrypoint: svc.entrypoint,
     containerUser: svc.containerUser,
+    containerOptions: svc.containerOptions,
     replicas: svc.replicas,
     restartCondition: svc.restartCondition,
     restartMaxAttempts: svc.restartMaxAttempts,
