@@ -62,7 +62,8 @@ afterAll(() => {
 
 const { encryptForDomain } = await import("@otterdeploy/api/lib/crypto");
 const { ensureBuildxBuilder } = await import("../buildx");
-const { composePushRepository, buildComposeService } = await import("../compose-build-service");
+const { buildComposeService } = await import("../compose-build-service");
+const { composePushRepository } = await import("../compose-push-target");
 const { buildkitTlsMountFlags } = await import("../helper-args");
 const { assertGhcrAcceptsPush } = await import("../ghcr-write-check");
 const { readImageVolumes } = await import("../image-volumes");
