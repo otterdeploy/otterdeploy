@@ -615,6 +615,9 @@ const environmentBlockSchema = z.object({
     .record(resourceName, partialDatabaseSchema.nullable())
     .superRefine(reportHostedPlacements)
     .optional(),
+  // A stack is an atomic unit, not a per-environment-tunable resource, so the
+  // only thing an environment can say about one is that it is absent here.
+  composes: z.record(resourceName, z.null()).optional(),
 });
 export type EnvironmentOverride = z.infer<typeof environmentBlockSchema>;
 
@@ -683,9 +686,8 @@ export const manifestSchema = z
     services: servicesMap.default({}),
     databases: databasesMap.default({}),
     // Compose stacks. Optional + defaulted so manifests written before compose
-    // joined the manifest still parse. Environment overrides intentionally don't
-    // apply to compose (no `composes` on environmentBlockSchema). A stack is an
-    // atomic unit, not a per-env-tunable resource, in v1.
+    // joined the manifest still parse. An environment can leave one out (`null`
+    // in its block) but not tune it: a stack is an atomic unit in v1.
     composes: composesMap.default({}),
     environments: z.record(z.string().min(1), environmentBlockSchema).optional(),
   })
@@ -703,9 +705,7 @@ export const manifestSchema = z
         {
           "a service": namesInEnvironment(manifest.services, block.services),
           "a database": namesInEnvironment(manifest.databases, block.databases),
-          // Compose stacks take no environment overrides, so every environment
-          // has the base set.
-          "a compose stack": composes,
+          "a compose stack": namesInEnvironment(manifest.composes, block.composes),
         },
         inBase,
       );

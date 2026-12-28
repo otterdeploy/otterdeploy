@@ -103,10 +103,17 @@ export function resolveEnvironment(
     );
   }
 
+  // An environment can only leave a stack out, never tune it (see schema.ts).
+  const absent = overrides.composes ?? {};
+  const composes = Object.fromEntries(
+    Object.entries(manifest.composes).filter(([name]) => !(name in absent)),
+  );
+
   return Result.ok({
     ...manifest,
     services,
     databases,
+    composes,
   });
 }
 

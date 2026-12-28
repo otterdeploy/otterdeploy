@@ -138,6 +138,25 @@ describe("manifestAfterEnvironmentDiscard", () => {
     );
   });
 
+  // Production deployed the stack, so staging's bar offers it as a create.
+  // Discarding that used to take the stack out of the shared base: production's
+  // definition was gone too.
+  it("opts this environment out of a stack another one runs", () => {
+    const shared = manifest({
+      composes: { jobs: { source: "inline", content: "services: {}" } },
+      environments: { production: {}, staging: {} },
+    });
+    const out = manifestAfterEnvironmentDiscard({
+      manifest: shared,
+      baseline: manifest(),
+      environment: "staging",
+      resources: [{ resource: "compose", name: "jobs" }],
+      appliedElsewhere: [shared],
+    });
+    expect(resolved(out, "staging")?.composes).toEqual({});
+    expect(resolved(out, "production")?.composes).toEqual(shared.composes);
+  });
+
   it("opts this environment out instead of dropping a resource another one runs", () => {
     const shared = manifest({ databases: { db: pg("18"), cache: redis } });
     const out = manifestAfterEnvironmentDiscard({

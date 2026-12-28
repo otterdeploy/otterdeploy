@@ -64,4 +64,26 @@ describe("environment-scoped resources", () => {
     resolveEnvironment(manifest, "staging").unwrap();
     expect(Object.keys(manifest.databases).sort()).toEqual(["postgres", "postgres-prod"]);
   });
+
+  it("leaves a compose stack out of the environment that does not have it", () => {
+    const manifest = manifestSchema.parse({
+      ...base,
+      composes: {
+        web: { source: "inline", content: "services: {}" },
+        jobs: { source: "inline", content: "services: {}" },
+      },
+      environments: { staging: { composes: { jobs: null } }, production: {} },
+    });
+    expect(Object.keys(resolveEnvironment(manifest, "staging").unwrap().composes)).toEqual(["web"]);
+    expect(Object.keys(resolveEnvironment(manifest, "production").unwrap().composes)).toEqual([
+      "web",
+      "jobs",
+    ]);
+  });
+
+  // A stack is one unit: an environment has it or not, it cannot be tuned.
+  it("rejects anything but null for a stack in an environment block", () => {
+    const tuned = { ...base, environments: { staging: { composes: { web: { server: "a" } } } } };
+    expect(manifestSchema.safeParse(tuned).success).toBe(false);
+  });
 });
