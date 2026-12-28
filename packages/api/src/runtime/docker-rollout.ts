@@ -231,7 +231,11 @@ async function rollOutFresh(host: RolloutHost, input: RolloutInput): Promise<Run
   const gate = await awaitReadiness(host, input.serviceName, input);
   // Nobody waits for a verdict: it keeps starting, and its live status says how
   // that goes. There is no previous version to go back to.
-  if (gate.ok || gate.left) return settledStatus(host, input.serviceName, input.networkName);
+  if (gate.ok) return settledStatus(host, input.serviceName, input.networkName);
+  if (gate.left) {
+    const live = await settledStatus(host, input.serviceName, input.networkName);
+    return { ...live, undecided: true };
+  }
   await copyLogTail(host, input.serviceName);
   const seen = await host.observe(input.serviceName);
   return failedStatus(input, seen?.id ?? null, gate.reason, false);
@@ -255,7 +259,7 @@ async function rollOutBlueGreen(
     await copyLogTail(host, next);
     await host.remove(next);
     host.log(`kept the previous version: the new one ${gate.reason}`);
-    return failedStatus(input, current.id, gate.reason, true);
+    return { ...failedStatus(input, current.id, gate.reason, true), undecided: gate.left };
   }
   host.log("new version ready: moving traffic to it");
   await host.setAliases(next, input.networkName, input.aliases);
@@ -282,7 +286,10 @@ async function rollOutSwap(host: RolloutHost, input: RolloutInput): Promise<Runt
   await host.start(input.serviceName);
   host.log(`restored the previous version: the new one ${gate.reason}`);
   const restored = await host.observe(input.serviceName);
-  return failedStatus(input, restored?.id ?? null, gate.reason, true);
+  return {
+    ...failedStatus(input, restored?.id ?? null, gate.reason, true),
+    undecided: gate.left,
+  };
 }
 
 /** Roll `input.options` out as `input.serviceName`, gated (see module doc). */

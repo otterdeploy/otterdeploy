@@ -38,6 +38,7 @@ import {
   READY_POLL_MS,
 } from "../runtime/readiness";
 import { failedTasks, hasEnded, recentTaskFailure } from "./task-status";
+import { asUpdate } from "./update-write";
 
 /** How long a `rollback=previous` may take before we stop waiting on it. */
 const ROLLBACK_WAIT_MS = 120_000;
@@ -165,19 +166,7 @@ export async function rollBackSwarmService(
   const version = seen?.Version?.Index;
   const spec = seen?.Spec;
   if (version === undefined || !spec) return "failed";
-  // With `rollback=previous` the engine ignores the body and restores
-  // PreviousSpec; the body still has to be a valid spec.
-  const rolled = await service.update({
-    version,
-    Name: spec.Name,
-    Labels: spec.Labels,
-    TaskTemplate: spec.TaskTemplate,
-    Mode: spec.Mode,
-    UpdateConfig: spec.UpdateConfig,
-    RollbackConfig: spec.RollbackConfig,
-    EndpointSpec: spec.EndpointSpec,
-    rollback: "previous",
-  });
+  const rolled = await service.update({ ...asUpdate(version, spec), rollback: "previous" });
   // Changed between the look and the write: swarm refuses the older version.
   if (rolled.isErr()) return (await look(update)) === "left" ? "left" : "failed";
   return (await awaitRollback(update)) ? "restored" : "failed";

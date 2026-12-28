@@ -147,6 +147,24 @@ describe("a rollout that was overtaken", () => {
     expect(svc.live).toEqual({ replicas: 0, forceUpdate: 3 });
   });
 
+  test("while it was starting is taken back, so the good version stays the one to return to", async () => {
+    const good = { replicas: 1, forceUpdate: 1 };
+    const svc = addService({
+      updateState: "updating",
+      live: { replicas: 1, forceUpdate: 2 },
+      previous: good,
+    });
+    svc.onUpdate = (s) => {
+      if (s.live.forceUpdate !== 3) return;
+      s.tasks = [{ state: "running", createdAt: at(3), forceUpdate: 3 }];
+      s.afterUpdate = ["completed"];
+    };
+    const rolled = await updateSwarmService(spec({ forceUpdateCounter: 3 }));
+    expect(rolled.status).toBe("running");
+    expect(svc.updates).toEqual([{ rollback: "previous" }, { rollback: null }]);
+    expect(svc.previous).toEqual(good);
+  });
+
   test("before its write does not write", async () => {
     const svc = addService();
     const rolling = updateSwarmService(spec(), undefined, { outdated: async () => true });

@@ -5,6 +5,7 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
 
+import { projectRefs } from "../../authz/project-refs";
 import { environmentIdField, projectIdField, resourceIdField } from "../project/contract/shared";
 
 const tag = "compose";
@@ -211,7 +212,16 @@ export const composeContract = {
   redeploy: oc
     .errors({ NOT_FOUND: sharedErrors.NOT_FOUND })
     .meta({ path: `${basePath}/{resourceId}/redeploy`, tag, method: "POST" })
-    .input(z.object({ projectId: projectIdField, resourceId: resourceIdField }))
+    .meta(projectRefs({ actionId: "none" }))
+    .input(
+      z.object({
+        projectId: projectIdField,
+        resourceId: resourceIdField,
+        /** Names one press of the button: a request that arrives again with
+         *  the same id changes nothing. */
+        actionId: z.string().min(1).max(100).optional(),
+      }),
+    )
     .output(deployResultSchema),
 
   // Tears the stack down immediately: services, routes, record, and (by
