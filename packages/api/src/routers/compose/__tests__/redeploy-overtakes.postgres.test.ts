@@ -16,6 +16,7 @@ import {
   composeChildEnv,
   composeResource,
   deployment,
+  project,
   serviceResource,
 } from "@otterdeploy/db/schema";
 import { asc, eq } from "drizzle-orm";
@@ -142,6 +143,7 @@ async function stack(services?: string[], content = file("v1", services)) {
     save: (version: string) => saveRaw(file(version, services)),
     saveRaw,
     resourceId,
+    projectId,
     redeploy: (actionId?: string) => redeploy({ projectId, resourceId, actionId }),
     async deploys() {
       const [service] = await db
@@ -312,6 +314,23 @@ describe("a service's variables", () => {
     expect((await app.redeployWith({ URL: "https://${HOST:-one}" })).env).toEqual({
       URL: "https://two",
     });
+  });
+
+  it("are mirrored in a manifest that has them", async () => {
+    const app = await appWith({ LEVEL: "info" });
+    const web = (env: Record<string, string>) => ({
+      composes: {
+        app: { source: "inline", content: "services: {}", services: { web: { env } } },
+      },
+    });
+    const [row] = await db.select().from(project).where(eq(project.id, app.projectId));
+    await db
+      .update(project)
+      .set({ manifest: { project: row?.slug, ...web({ LEVEL: "info" }) } })
+      .where(eq(project.id, app.projectId));
+    await app.redeployWith({ LEVEL: "debug" });
+    const [after] = await db.select().from(project).where(eq(project.id, app.projectId));
+    expect(after?.manifest).toMatchObject(web({ LEVEL: "debug" }));
   });
 
   it("of a service from before this was recorded follow as far as can be told", async () => {

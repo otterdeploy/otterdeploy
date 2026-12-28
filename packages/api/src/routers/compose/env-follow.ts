@@ -16,10 +16,10 @@ import * as z from "zod";
 
 import { decryptEnvValue, encryptEnvValue } from "../../lib/env-crypto";
 import { parseCompose, type ParsedCompose } from "../../stack/compose";
-import { syncManifestServiceEnv } from "../project/manifest";
+import { syncManifestServiceEnv } from "../project/manifest-env-sync";
 import { deleteServiceEnvVar, listServiceEnvVars, upsertServiceEnvVar } from "../service/queries";
+import { fileEnvOf } from "./env";
 import { type EnvFollowPlan, planEnvFollow } from "./env-follow-plan";
-import { fileEnvOf } from "./reconcile-map";
 import { rewriteSiblingHosts, siblingRenames } from "./sibling-hosts";
 
 const envSchema = z.record(z.string(), z.string());

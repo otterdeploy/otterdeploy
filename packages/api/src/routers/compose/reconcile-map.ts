@@ -24,7 +24,7 @@ import {
 import { projectNetworkName } from "../../swarm/network-name";
 import { type CreateServiceInput } from "../service/queries";
 import { sanitizeSlug } from "../service/views";
-import { interpolate, interpolateKnown, passthroughEnvValues, substituteComposeEnv } from "./env";
+import { fileEnvOf, interpolate, interpolateKnown } from "./env";
 
 /** Compose `restart:` → the service resource's restart condition enum. */
 function toRestartCondition(r: ParsedComposeService["restart"]): "none" | "on-failure" | "any" {
@@ -204,15 +204,6 @@ function withExposedPort(ports: ServicePorts, exposedPort: number | undefined): 
     ...marked,
     { containerPort: exposedPort, protocol: "tcp", appProtocol: "http", isPrimary: true },
   ];
-}
-
-/** The variables the file itself gives a service. */
-export function fileEnvOf(
-  svc: ParsedComposeService,
-  projectVars: Record<string, string>,
-): Record<string, string> {
-  const { env } = substituteComposeEnv(svc.env, projectVars);
-  return { ...env, ...passthroughEnvValues(svc.passthroughEnv, projectVars) };
 }
 
 export function toServiceFields(
