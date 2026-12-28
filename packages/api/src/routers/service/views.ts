@@ -55,6 +55,8 @@ export interface ServiceView {
   imageDigest: string | null;
   command: string[] | null;
   entrypoint: string[] | null;
+  /** Who the container runs as; null = the image's own user. */
+  user: string | null;
   replicas: number;
   /** Non-null = paused; the replica count `service.resume` restores. */
   pausedReplicas: number | null;
@@ -247,6 +249,7 @@ export async function mapServiceView(
     imageDigest: record.service.imageDigest,
     command: record.service.command,
     entrypoint: record.service.entrypoint,
+    user: record.service.containerUser,
     replicas: record.service.replicas,
     pausedReplicas: record.service.pausedReplicas,
     placementServerId: record.resource.placementServerId ?? null,

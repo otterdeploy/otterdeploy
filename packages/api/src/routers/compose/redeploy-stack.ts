@@ -31,9 +31,10 @@ export async function startStackRedeploy(
   if (plan.isErr()) return Result.err(plan.error);
   const { followEnv, parsed, projectVars } = plan.value;
   // Asked before the rollout brings the rest in line; the deploy log has it too.
-  const warnings = followEnv
+  const notFollowed = followEnv
     ? await envNotFollowed({ stackResourceId: input.resourceId, parsed, projectVars })
     : [];
+  const warnings = [...plan.value.warnings, ...notFollowed];
   if (isAlreadyRolling(plan.value)) {
     log.set({ stackRedeploy: { alreadyRolling: true } });
     return Result.ok({ warnings });

@@ -39,6 +39,7 @@ import { type ComposeRecord, getComposeRecord } from "./queries";
 import { stageGitStackBinds } from "./repo-binds";
 import { loadStackInterpolationVars, shadowedProjectKeysNotes } from "./stack-env";
 import { stackServiceImage } from "./stack-image";
+import { stackWarnings } from "./stack-warnings";
 import { resolveVaultInProjectVars } from "./vault-project-vars";
 
 /** Message for an empty-content deploy. A git stack shouldn't reach a direct
@@ -285,6 +286,7 @@ export async function planStackDeploy(
       record.compose.source !== "git" ||
       Boolean(input.sourceDir) ||
       parsed.value.services.every((svc) => svc.envFile.length === 0),
+    warnings: stackWarnings(parsed.value, record.compose),
     // Not an error: the stack's own value is the one it should use. Said out
     // loud because the same name on the project page no longer reaches it.
     notes: [...shadowedProjectKeysNotes(stackVars.shadowedProjectKeys), ...envNotes],

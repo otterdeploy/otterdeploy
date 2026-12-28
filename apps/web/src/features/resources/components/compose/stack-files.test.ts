@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   composeProblem,
+  composeWarnings,
   isEdited,
   isOutdated,
   savePayload,
@@ -101,5 +102,24 @@ describe("composeProblem", () => {
       line: null,
       message: 'Service "web" must declare an `image` or a `build`',
     });
+  });
+});
+
+describe("composeWarnings", () => {
+  const SOCKET = `${YAML}    init: true
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+`;
+
+  it("names what the file asks for and does not get", () => {
+    expect(composeWarnings(YAML, false)).toEqual([]);
+    expect(composeWarnings(SOCKET, false)).toEqual([
+      'service "web": not supported and ignored: `init`',
+      expect.stringContaining("only after an installation administrator"),
+    ]);
+  });
+
+  it("does not ask for a grant the stack has, and leaves a broken file to composeProblem", () => {
+    expect(composeWarnings(SOCKET, true)).toHaveLength(1);
+    expect(composeWarnings("services: [", false)).toEqual([]);
   });
 });

@@ -146,6 +146,7 @@ export async function buildSwarmSpec(
     // it has to be one shell line. See start-command.ts.
     command: containerCommand(record.service),
     entrypoint: record.service.entrypoint,
+    user: record.service.containerUser,
     env: resolvedEnv,
     replicas: record.service.replicas,
     restart: {

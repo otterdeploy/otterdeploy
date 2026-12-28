@@ -89,6 +89,7 @@ function buildContainerSpec(spec: PlacedSpec, labels: Record<string, string>): S
   if (spec.command && spec.command.length > 0) {
     containerSpec.Args = spec.command;
   }
+  if (spec.user) containerSpec.User = spec.user;
 
   if (spec.healthcheck) {
     containerSpec.Healthcheck = {

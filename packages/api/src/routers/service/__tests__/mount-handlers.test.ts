@@ -97,6 +97,7 @@ const serviceRow: ServiceResourceRow = {
   restartDelayMs: 5000,
   restartWindowMs: null,
   stopGracePeriodMs: null,
+  containerUser: null,
   stopSignal: null,
   healthcheckCmd: null,
   healthcheckIntervalMs: null,

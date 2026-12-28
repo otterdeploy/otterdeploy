@@ -98,6 +98,7 @@ export function serviceToSpec(
         image: imageRef(spec.image, spec.imageDigest),
         ...(spec.entrypoint ? { command: spec.entrypoint } : {}),
         ...(spec.command ? { args: spec.command } : {}),
+        ...(spec.user ? { user: spec.user } : {}),
         env: literalEnv(spec.env),
         hostname: spec.internalHostname,
         labels: {

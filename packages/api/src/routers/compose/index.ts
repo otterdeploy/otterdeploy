@@ -23,6 +23,7 @@ import {
 import { startStackRedeploy } from "./redeploy-stack";
 import { composeVariablesRouter } from "./router-variables";
 import { listProjectEnvKeys } from "./stack-env";
+import { stackWarnings } from "./stack-warnings";
 
 function toView(rec: ComposeRecord) {
   return {
@@ -246,7 +247,7 @@ export const composeRouter = {
         files,
       );
       const updated = (await getComposeRecordInOrg(context.activeOrganizationId, input)) ?? rec;
-      return toDetail(updated);
+      return { ...toDetail(updated), warnings: stackWarnings(parsed.value, updated.compose) };
     },
   ),
 

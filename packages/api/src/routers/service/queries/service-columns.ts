@@ -44,6 +44,8 @@ export interface CreateServiceInput {
   previewsEnabled?: boolean;
   command?: string[] | null;
   entrypoint?: string[] | null;
+  /** Who the container runs as; null = the image's own user. */
+  containerUser?: string | null;
   replicas?: number;
 
   restartCondition?: "none" | "on-failure" | "any";
@@ -111,6 +113,7 @@ export function serviceCoreColumns(input: CreateServiceInput) {
     previewsEnabled: input.previewsEnabled ?? false,
     command: input.command ?? null,
     entrypoint: input.entrypoint ?? null,
+    containerUser: input.containerUser ?? null,
     replicas: input.replicas ?? 1,
     extraNetworks: input.extraNetworks ?? [],
   };

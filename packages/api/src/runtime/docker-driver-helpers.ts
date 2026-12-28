@@ -243,6 +243,7 @@ export function buildContainerOptions(
     Env: env,
     ...(spec.entrypoint && spec.entrypoint.length > 0 ? { Entrypoint: spec.entrypoint } : {}),
     ...(spec.command && spec.command.length > 0 ? { Cmd: spec.command } : {}),
+    ...(spec.user ? { User: spec.user } : {}),
     ...stopConfig(spec),
     Labels: labels,
     Hostname: spec.internalHostname,

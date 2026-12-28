@@ -1,0 +1,1 @@
+ALTER TABLE "service_resource" ADD COLUMN "container_user" text;

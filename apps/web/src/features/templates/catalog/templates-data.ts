@@ -176,12 +176,9 @@ services:
   rabbitmq:
     image: rabbitmq:4.3.5-management
     # The Erlang node name is rabbit@<hostname>, and the node's data lives in
-    # /var/lib/rabbitmq/mnesia/<node name>. Without this, Docker derives the
-    # hostname from the container ID, so recreating the container (any image
-    # bump) renames the node and it boots EMPTY while the old queues sit
-    # orphaned in the volume. Verified: recreate without it and a durable
-    # queue is gone; with it the queue and its persistent messages survive.
-    hostname: rabbitmq
+    # /var/lib/rabbitmq/mnesia/<node name>. That hostname has to stay the same
+    # across redeploys, and it does: the platform names every container after
+    # its service. A \`hostname:\` here would not be read.
     environment:
       RABBITMQ_DEFAULT_USER: \${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: \${RABBITMQ_PASSWORD}

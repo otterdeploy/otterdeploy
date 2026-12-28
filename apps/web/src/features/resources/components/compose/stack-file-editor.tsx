@@ -20,6 +20,7 @@ import { StackFileBar } from "./stack-file-bar";
 import { StackFileFooter } from "./stack-file-footer";
 import {
   composeProblem,
+  composeWarnings,
   isEdited,
   isOutdated,
   savePayload,
@@ -36,6 +37,7 @@ export function StackFileEditor({
   onSave,
   saving,
   redeploy,
+  dockerSocketGranted = false,
 }: {
   /** What unsaved edits are remembered under. */
   stackKey: string;
@@ -46,6 +48,7 @@ export function StackFileEditor({
   /** Absent for a staged stack: nothing is running yet, so saving only changes
    *  what the first deploy will use. */
   redeploy?: { run: () => void; pending: boolean };
+  dockerSocketGranted?: boolean;
 }) {
   const { t } = useTranslation();
   const editor = useRef<CodeEditorHandle>(null);
@@ -122,6 +125,7 @@ export function StackFileEditor({
       />
       <StackFileFooter
         problem={problem}
+        warnings={composeWarnings(textOf(compose, edits), dockerSocketGranted)}
         onGoToProblem={goToProblem}
         editedCount={edited.length}
         outdated={files.some((file) => isOutdated(file, edits))}

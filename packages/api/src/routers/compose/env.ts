@@ -198,6 +198,7 @@ export function collectVarRefs(parsed: {
     image: string | null;
     command: string[] | null;
     entrypoint: string[] | null;
+    user?: string | null;
     env: Record<string, string>;
     build?: { args?: Record<string, string> } | null;
   }>;
@@ -206,6 +207,7 @@ export function collectVarRefs(parsed: {
   for (const svc of parsed.services) {
     // No shell ever reads an image name, so `app:$TAG` needs its value here.
     found.scan(svc.image, { required: true });
+    found.scan(svc.user);
     svc.command?.forEach((part) => found.scan(part));
     svc.entrypoint?.forEach((part) => found.scan(part));
     Object.values(svc.env).forEach((value) => found.scan(value));

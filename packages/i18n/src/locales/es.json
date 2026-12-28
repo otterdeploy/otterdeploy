@@ -1869,6 +1869,8 @@
       "line": "Línea {{line}}",
       "unsaved_one": "Cambios sin guardar en 1 archivo",
       "unsaved_other": "Cambios sin guardar en {{count}} archivos",
+      "moreWarnings_one": "y 1 más",
+      "moreWarnings_other": "y {{count}} más",
       "outdated": "Este archivo se guardó en otro lugar después de que empezaras a editar. Guardar reemplaza esa versión.",
       "savedNotLive": "Guardado, aún no en ejecución",
       "converted": "Guardado como JSON o YAML en una línea, mostrado aquí como YAML legible. Guarda para conservarlo así.",

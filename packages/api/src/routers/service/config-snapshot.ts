@@ -16,6 +16,7 @@ import type { JsonObject } from "@otterdeploy/shared/json";
 
 import { db } from "@otterdeploy/db";
 import { deployment, serviceResource } from "@otterdeploy/db/schema/project";
+import { omitUndefined } from "@otterdeploy/shared/object";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
 
@@ -43,6 +44,8 @@ const serviceConfigSnapshotSchema = z.object({
   }),
   command: z.array(z.string()).nullable(),
   entrypoint: z.array(z.string()).nullable(),
+  /** Absent in snapshots from before it was recorded: then it is left alone. */
+  user: z.string().nullable().optional(),
 });
 
 export type ServiceConfigSnapshot = z.infer<typeof serviceConfigSnapshotSchema>;
@@ -61,6 +64,7 @@ function serviceConfigOf(
     | "healthcheckStartMs"
     | "command"
     | "entrypoint"
+    | "containerUser"
   >,
   ports: Pick<ServicePortRow, "containerPort" | "protocol" | "appProtocol" | "isPrimary">[],
 ): ServiceConfigSnapshot {
@@ -82,6 +86,7 @@ function serviceConfigOf(
     },
     command: service.command,
     entrypoint: service.entrypoint,
+    user: service.containerUser,
   };
 }
 
@@ -151,6 +156,7 @@ export async function restoreServiceConfig(
       healthcheckStartMs: config.healthcheck.startMs,
       command: config.command,
       entrypoint: config.entrypoint,
+      ...omitUndefined({ containerUser: config.user }),
     })
     .where(eq(serviceResource.resourceId, resourceId));
   await replaceServicePorts(resourceId, config.ports);

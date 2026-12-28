@@ -54,6 +54,8 @@ export interface StackDeployPlan {
   repoBindSources: ReadonlySet<string> | undefined;
   /** See StackReconcileContext.followEnv. */
   followEnv: boolean;
+  /** What the file asks for and does not get. */
+  warnings: string[];
   /** For the deploy log. */
   notes: string[];
 }
@@ -153,6 +155,7 @@ async function rollOutNow(
     if (stackDir) {
       dlog.line(`Materialized ${record.compose.files.length} inline file(s) to ${stackDir}`);
     }
+    for (const warning of plan.warnings) dlog.line(`Warning: ${warning}`);
     for (const note of plan.notes) dlog.line(note);
 
     // Materialize each compose service as a real service_resource owned by the

@@ -87,6 +87,7 @@ export interface SwarmServiceSpec {
   imageDigest?: string | null;
   command?: string[] | null; // CMD
   entrypoint?: string[] | null; // ENTRYPOINT
+  user?: string | null; // USER; null/omitted = the image's own
   env: Record<string, string>;
 
   replicas: number;

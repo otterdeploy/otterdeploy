@@ -126,8 +126,8 @@ RUN echo "$SOURCE_COMMIT" > /app/version
 
 #### Variables in a compose file
 
-`image`, `command`, `entrypoint`, `environment`, `healthcheck` and `build.args`
-read variables with [Compose's own
+`image`, `command`, `entrypoint`, `user`, `environment`, `healthcheck` and
+`build.args` read variables with [Compose's own
 syntax](https://docs.docker.com/reference/compose-file/interpolation/), from the
 stack's variables and then the project's:
 
@@ -141,6 +141,20 @@ stack's variables and then the project's:
 One difference: a `$NAME` that is set nowhere stays as written, where Compose
 makes it blank. A `${NAME}` that is set nowhere is blank, as in Compose, except
 in a healthcheck, where it stays for the container to fill in.
+
+#### Compose keys that are not supported
+
+A key that has no effect here is named: under the editor while you edit the file,
+in the answer to a save or a redeploy, and in the deploy log. For example
+`shm_size`, `tmpfs`, `ulimits`, `cap_add`, `sysctls`, `init`, `extra_hosts` and
+`working_dir`. The rest of the file still deploys.
+
+`user` is supported (`root`, `"1000:1000"`). Without it a container runs as the
+user its image names.
+
+`hostname` is ignored on purpose. A container always has the name of its service
+here, also after a redeploy, so an app that files its data under its hostname
+finds it again.
 
 #### Build args in a compose stack
 
