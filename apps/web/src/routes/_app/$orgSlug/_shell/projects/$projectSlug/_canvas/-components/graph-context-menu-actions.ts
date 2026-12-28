@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import type { ProjectSlug } from "@otterdeploy/shared/id";
 
+import { announceStackRedeploy } from "@/features/resources/lib/stack-redeploy-toast";
 import type {
   GraphContextMenuActions,
   GraphContextMenuTarget,
@@ -95,8 +96,7 @@ export function useGraphContextMenu({
   });
   const composeRedeploy = useMutation({
     ...orpc.compose.redeploy.mutationOptions(),
-    onSuccess: () =>
-      toast.success("Redeploying stack…", { description: "Track progress in the Deployments tab." }),
+    onSuccess: (result) => announceStackRedeploy("Redeploying stack…", result.warnings),
     onError: (err) => toast.error(toastMessage(err, "Failed to redeploy")),
   });
 

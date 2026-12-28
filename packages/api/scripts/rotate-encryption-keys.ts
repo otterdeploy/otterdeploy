@@ -26,6 +26,7 @@
  *   git_provider.private_key_pem_ciphertext       -> domain "git-secrets"
  *   project_env_var.value  (ciphertext rows)       -> domain "env-vars"
  *   service_env_var.value  (ciphertext rows)       -> domain "env-vars"
+ *   compose_child_env.file_env                     -> domain "env-vars"
  *     (od-3pp7 encrypts ALL env values at rest, not just sealed ones;
  *      rows still in pre-backfill plaintext are skipped here — run
  *      `encrypt:env-vars` to bring them into the envelope first)
@@ -66,7 +67,7 @@ import { db } from "@otterdeploy/db";
 import { containerRegistry } from "@otterdeploy/db/schema";
 import { customCertificate } from "@otterdeploy/db/schema/certificates";
 import { gitProvider } from "@otterdeploy/db/schema/git";
-import { projectEnvVar, serviceEnvVar } from "@otterdeploy/db/schema/project";
+import { composeChildEnv, projectEnvVar, serviceEnvVar } from "@otterdeploy/db/schema/project";
 import { sshKey } from "@otterdeploy/db/schema/ssh-key";
 import { eq } from "drizzle-orm";
 
@@ -256,6 +257,24 @@ async function rotateServiceEnvVars(): Promise<RotateSummary> {
   });
 }
 
+// compose_child_env.file_env
+async function rotateComposeChildEnv(): Promise<RotateSummary> {
+  const rows = await db
+    .select({ id: composeChildEnv.serviceResourceId, value: composeChildEnv.fileEnv })
+    .from(composeChildEnv);
+  return rotateColumn({
+    table: "compose_child_env.file_env",
+    domain: "env-vars",
+    rows,
+    writeBack: (id, fileEnv) =>
+      db
+        .update(composeChildEnv)
+        .set({ fileEnv })
+        .where(eq(composeChildEnv.serviceResourceId, id))
+        .then(),
+  });
+}
+
 /**
  * Walk every covered column, in order. Sequential on purpose: a rotation run
  * is an operator-supervised maintenance task, and one table at a time keeps
@@ -269,6 +288,7 @@ async function rotateEveryColumn(): Promise<RotateSummary[]> {
     ...(await rotateGitProviders()),
     await rotateProjectEnvVars(),
     await rotateServiceEnvVars(),
+    await rotateComposeChildEnv(),
   ];
 }
 

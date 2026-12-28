@@ -14,6 +14,7 @@ import { Handle, NodeToolbar, Position, type NodeProps } from "@xyflow/react";
 import { toast } from "sonner";
 
 import { useOpenResource } from "@/features/resources/components/_shared/panel-routes";
+import { announceStackRedeploy } from "@/features/resources/lib/stack-redeploy-toast";
 import { SvglLogo } from "@/shared/components/brand/svgl-logo";
 import {
   Tooltip,
@@ -166,10 +167,7 @@ export function ComposeGroupNode({ data, selected }: NodeProps<ResourceFlowNode>
 
   const redeploy = useMutation({
     ...orpc.compose.redeploy.mutationOptions(),
-    onSuccess: () =>
-      toast.success(`Redeploying ${data.name}…`, {
-        description: "Track progress in the stack's Deployments tab.",
-      }),
+    onSuccess: (result) => announceStackRedeploy(`Redeploying ${data.name}…`, result.warnings),
     onError: (err) => toast.error(toastMessage(err, "Failed to redeploy")),
   });
   const onRedeploy = () => {

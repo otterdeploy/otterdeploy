@@ -130,6 +130,11 @@ Public exposure is owned by the service's own settings. For a service inside a
 compose stack, that is still the child service's settings, the stack panel only
 summarises it.
 
+A stack service's variables come from the compose file and follow it: edit the
+file and redeploy, and changed, new and removed variables arrive. A variable you
+change or delete on the service is yours from then on. When the file changes it
+later, the redeploy says that the service keeps its own value.
+
 ## Volumes
 
 ```bash
