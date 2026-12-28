@@ -5,12 +5,7 @@
  */
 import { call } from "@orpc/server";
 import { db } from "@otterdeploy/db";
-import {
-  composeResource,
-  deployment,
-  deploymentLog,
-  serviceResource,
-} from "@otterdeploy/db/schema";
+import { deployment, deploymentLog, serviceResource } from "@otterdeploy/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

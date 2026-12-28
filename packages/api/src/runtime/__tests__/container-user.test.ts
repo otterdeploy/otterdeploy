@@ -26,7 +26,7 @@ const spec = (user?: string | null): ContainerSpec => ({
 /** The user in what each backend is sent. */
 const sent = (user?: string | null) => ({
   swarm: buildServiceSpec(spec(user), "net").TaskTemplate.ContainerSpec,
-  docker: buildContainerOptions(spec(user), "web-0", "net"),
+  docker: buildContainerOptions(spec(user), "net"),
   otterd: serviceToSpec(spec(user), { nodeId: null }).unwrap().task.container,
 });
 
