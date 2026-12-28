@@ -11,10 +11,10 @@
 import type { StackBuildVars } from "@otterdeploy/api/routers/compose/build-vars";
 
 import { type ParsedBuild } from "@otterdeploy/api/stack/compose/types";
-import { splitRef } from "@otterdeploy/shared/image-ref";
 import { Result } from "better-result";
 import { readFileSync } from "node:fs";
 
+import type { ComposePushTarget } from "./compose-push-target";
 import type { LogSink } from "./log-stream";
 import type { ServiceBuildEnv } from "./railpack-env";
 
@@ -25,7 +25,7 @@ import { buildAndPush, pinnedImage } from "./direct-push";
 import { dockerPush } from "./docker-push";
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
-import { BuildStepError, RemoteBuildError } from "./errors";
+import { BuildStepError } from "./errors";
 import { railpackBuild } from "./railpack";
 import { type RegistryCredentialSource, resolvePushCredentials } from "./registry-credential";
 
@@ -70,35 +70,6 @@ function railpackEnv(serviceName: string, own: ComposeBuildArgs, sink: LogSink):
     );
   }
   return { env: own.values, secretValues: own.secrets };
-}
-
-/** Where a remote BuildKit puts one compose service's image. */
-export interface ComposePushTarget {
-  /** The repository of the service's own `image:`, without its tag. */
-  imageRepository: string;
-  registry: RegistryCredentialSource;
-}
-
-/**
- * The push target `image:` names, which is what `docker compose push` would
- * use, or why it cannot be one. Only asked when this install builds on another
- * machine: a stack built on this host stays in its Docker.
- */
-export function composePushRepository(service: {
-  name: string;
-  image: string | null;
-}): Result<string, RemoteBuildError> {
-  const refuse = (problem: string) =>
-    Result.err(
-      new RemoteBuildError(
-        `This install builds on a separate BuildKit machine, but ${problem}, so there is nowhere to ` +
-          `put the image built for "${service.name}". Add \`image: <registry>/<repository>\` beside ` +
-          `its \`build:\` and a matching registry credential, then deploy again.`,
-      ),
-    );
-  if (!service.image) return refuse("the compose file names no image for this service");
-  if (service.image.includes("$")) return refuse(`its image (${service.image}) holds a variable`);
-  return Result.ok(splitRef(service.image.split("@")[0] ?? service.image).repo);
 }
 
 /** Build one compose `build:` service to its own image and push it when the

@@ -6,7 +6,6 @@ import { deployCompose } from "@otterdeploy/api/routers/compose/deploy";
 import { extendsFileRefs, resolveSiblingPath } from "@otterdeploy/api/stack/compose/extends";
 import { parseCompose } from "@otterdeploy/api/stack/compose/parse";
 import { summarizeCompose } from "@otterdeploy/api/stack/compose/summary";
-import { imageRegistry } from "@otterdeploy/api/swarm/registry-auth";
 import { db } from "@otterdeploy/db";
 import { composeResource, deployment, resource } from "@otterdeploy/db/schema";
 import { env } from "@otterdeploy/env/server";
@@ -35,20 +34,17 @@ import { dirname, join } from "node:path";
 import type { LogSink } from "./log-stream";
 
 import { ensureBuildxBuilder } from "./buildx";
-import {
-  buildComposeService,
-  composePushRepository,
-  type ComposePushTarget,
-} from "./compose-build-service";
+import { buildComposeService } from "./compose-build-service";
+import { type ComposePushTarget, composePushTargets } from "./compose-push-target";
 import { acquireComposeSource, loadComposeBuildContext } from "./compose-source";
 import {
   BuildIsolationError,
   BuildStepError,
   type DeploymentSupersededError,
   InvalidDeploymentError,
-  RemoteBuildError,
+  type RemoteBuildError,
 } from "./errors";
-import { PipelineLoadError, registrySourceFor } from "./load";
+import { PipelineLoadError } from "./load";
 import { transitionStep } from "./pipeline-steps";
 import { isRemoteBuildkit } from "./remote-buildkit";
 import { markBuilding, markImageReady, markRunning } from "./state";
@@ -85,33 +81,6 @@ function buildsFromSource(svc: ParsedComposeService, base: string, sink: LogSink
     `${svc.name}: build context "${svc.build.context}" not in this repo; using declared image ${svc.image}`,
   );
   return false;
-}
-
-/** The registry each service's image goes to from a remote BuildKit, by
- *  service name, or the first reason one has none. */
-async function composePushTargets(
-  services: readonly Pick<ParsedComposeService, "name" | "image">[],
-  organizationId: string,
-): Promise<Result<Map<string, ComposePushTarget>, RemoteBuildError>> {
-  const targets = new Map<string, ComposePushTarget>();
-  for (const service of services) {
-    const repository = composePushRepository(service);
-    if (repository.isErr()) return Result.err(repository.error);
-    const registry = await Result.tryPromise({
-      try: () =>
-        registrySourceFor({
-          host: imageRegistry(repository.value),
-          organizationId: idSchema.organization.parse(organizationId),
-        }),
-      catch: (cause) =>
-        new RemoteBuildError(
-          `"${service.name}": ${cause instanceof Error ? cause.message : String(cause)}`,
-        ),
-    });
-    if (registry.isErr()) return Result.err(registry.error);
-    targets.set(service.name, { imageRepository: repository.value, registry: registry.value });
-  }
-  return Result.ok(targets);
 }
 
 export async function runComposeBuild(
