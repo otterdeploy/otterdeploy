@@ -47,6 +47,7 @@ import {
   type MaterializedService,
 } from "./reconcile-rollout";
 import { rewriteSeededSiblingHosts } from "./reconcile-sibling-env";
+import { stackServiceImage } from "./stack-image";
 import { ungrantedHostBinds } from "./ungranted-binds";
 
 export interface StackReconcileContext {
@@ -155,7 +156,7 @@ export async function reconcileStackServices(
   const { environmentId, stackResourceName } = await loadStackIdentity(ctx);
 
   const resolveImage = (svc: ParsedComposeService): string | null => {
-    const raw = svc.image ?? ctx.builtImages[svc.name] ?? null;
+    const raw = stackServiceImage(svc, ctx.builtImages[svc.name]);
     return raw ? interpolate(raw, ctx.projectVars) : null;
   };
 

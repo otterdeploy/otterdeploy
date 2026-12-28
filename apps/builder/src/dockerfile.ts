@@ -39,7 +39,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import type { LogSink } from "./log-stream";
 
 import { classifyInfraFailure } from "./build-infra-failure";
-import { builderFlags, cacheFlags, noCacheFlags } from "./buildx";
+import { type BuildOutput, builderFlags, cacheFlags, LOAD_OUTPUT, noCacheFlags } from "./buildx";
 import {
   type DockerfileContext,
   contextFailureHint,
@@ -48,6 +48,7 @@ import {
   rootIsWorkspaceSync,
 } from "./dockerfile-context";
 import { undetectedDockerfileWarnings } from "./dockerfile-discover";
+import { describePushFailure } from "./push-failure";
 import { runProcess } from "./run-process";
 
 /** Default Dockerfile name, relative to `appDir`, when no custom path is set. */
@@ -288,6 +289,8 @@ export function dockerfileBuildArgs(opts: {
   cachePath?: string | null;
   /** Per-deploy cache bypass ("Redeploy without cache"). */
   noCache?: boolean | null;
+  /** Where the image goes. Default: this host's Docker. */
+  output?: BuildOutput;
 }): string[] {
   const buildArgs = opts.buildArgs ?? {};
   const buildArgFlags = Object.entries(buildArgs).flatMap(([key, value]) => [
@@ -301,7 +304,7 @@ export function dockerfileBuildArgs(opts: {
     ...noCacheFlags(opts.noCache),
     "-f",
     opts.dockerfilePath,
-    "--load",
+    ...(opts.output ?? LOAD_OUTPUT).flags,
     "--progress",
     "plain",
     "-t",
@@ -315,7 +318,8 @@ export function dockerfileBuildArgs(opts: {
 }
 
 /**
- * Build an image from a Dockerfile and `--load` it into the host daemon.
+ * Build an image from a Dockerfile and `--load` it into the host daemon, or
+ * send it wherever `output` says.
  * Mirrors `railpackBuild`'s signature/return so the pipeline branches yield the
  * same shape. Throws a plain Error on a non-zero exit: the pipeline's `step()`
  * wrapper converts it to a tagged BuildStepError (same idiom as railpack.ts).
@@ -339,10 +343,13 @@ export async function dockerfileBuild(opts: {
   cachePath?: string | null;
   /** Per-deploy cache bypass ("Redeploy without cache"). */
   noCache?: boolean | null;
+  /** Where the image goes. Default: this host's Docker. */
+  output?: BuildOutput;
   sink: LogSink;
 }): Promise<{ shaTag: string; latestTag: string; buildDir: string }> {
   const shaTag = `${opts.imageRepository}:${opts.sha}`;
   const latestTag = `${opts.imageRepository}:latest`;
+  const output = opts.output ?? LOAD_OUTPUT;
 
   opts.sink.system(`building image ${shaTag} from ${opts.relativePath}`);
   const built = await runProcess({
@@ -356,11 +363,15 @@ export async function dockerfileBuild(opts: {
       builderName: opts.builderName,
       cachePath: opts.cachePath,
       noCache: opts.noCache,
+      output,
     }),
-    secrets: opts.secrets,
+    env: output.env,
+    secrets: [...output.secrets, ...(opts.secrets ?? [])],
     sink: opts.sink,
   });
   if (built.exitCode !== 0) {
+    const pushFailure = describePushFailure(built.tail);
+    if (pushFailure) throw new Error(pushFailure);
     // Before blaming the Dockerfile, check whether the builder could reach a
     // registry at all. A failure at `load metadata` happens before any
     // instruction runs, so no Dockerfile can have caused it, and reporting it

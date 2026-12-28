@@ -6,6 +6,8 @@
  *                 →  git clone @ sha
  *                 →  railpack build (--load into host daemon) → tags: <repo>:<sha>, <repo>:latest
  *                 →  push to external registry IFF one is bound (else local-only)
+ *                    (with BUILDKIT_HOST set, both in one step: BuildKit pushes, nothing
+ *                    is loaded here, and <repo>:<sha>@<digest> is used from then on)
  *                 →  mark image-ready (deployment.image = <repo>:<sha>)
  *                 →  serviceResource.image := <repo>:<sha>
  *                 →  redeployOne → swarm spec update → wait for converge
@@ -27,6 +29,7 @@ import type { RedisClient } from "bun";
 import { isPreviewActive, loadPreviewScope } from "@otterdeploy/api/lib/environment/load";
 import { recordDeploymentConfig } from "@otterdeploy/api/routers/service/config-snapshot";
 import { redeployOne } from "@otterdeploy/api/routers/service/redeploy";
+import { isSwarmRuntime } from "@otterdeploy/api/runtime/index";
 import { db } from "@otterdeploy/db";
 import { serviceResource } from "@otterdeploy/db/schema";
 import { env } from "@otterdeploy/env/server";
@@ -39,34 +42,36 @@ import type { PipelineContext } from "./load";
 import { resolveServiceBuildEnv } from "./build-env";
 import { pruneStaleBuildCache, pruneStaleBuilds } from "./build-workdir";
 import { ensureBuildxBuilder, cachePathFor, type TurboCacheEnv } from "./buildx";
-import { cloneRepoAtSha } from "./clone";
 import { isComposeDeployment, runComposeBuild } from "./compose-build";
 import { detectServiceFramework } from "./detect-framework";
-import {
-  BuildIsolationError,
-  BuildStepError,
-  InvalidDeploymentError,
-  SwarmUpdateError,
-} from "./errors";
-import { extractTarballToWorkDir } from "./extract";
+import { BuildIsolationError, BuildStepError, RemoteBuildError, SwarmUpdateError } from "./errors";
 import { persistImageVolumes } from "./image-volumes";
 import { loadPipelineContext, PipelineLoadError } from "./load";
 import { createLogSink, type LogSink } from "./log-stream";
-import { runImageBuild } from "./pipeline-image-build";
+import { buildImage } from "./pipeline-image-build";
+import { acquireSource } from "./pipeline-source";
 import {
   type BuildPipelineError,
   handleFailure,
-  mintInstallationToken,
   pushImageIfRegistry,
-  resolveBindingKind,
   checkRollout,
   resolveBuilder,
   step,
   transitionStep,
 } from "./pipeline-steps";
-import { runPostDeploy, runPreDeploy } from "./release-hooks";
+import {
+  dropHookImage,
+  hasDeployHooks,
+  pullForHooks,
+  runPostDeploy,
+  runPreDeploy,
+} from "./release-hooks";
+import { isOperatorBuildkit, remoteBuildRefusal } from "./remote-buildkit";
 import { markBuilding, markImageReady, markRunning } from "./state";
 import { resolveTurboCacheEnv } from "./turbo-cache";
+
+/** The operator's BuildKit settings, empty on a default install. */
+const BUILDKIT = { host: env.BUILDKIT_HOST, tlsDir: env.BUILDKIT_TLS_DIR };
 
 /** Mutable holder for the clone's work dir, so cleanup can remove it even
  *  when a later step fails (the dir is created mid-pipeline). */
@@ -155,25 +160,28 @@ async function resolveBuildCaches(
       noCache: boolean;
       turboCache: TurboCacheEnv;
     },
-    BuildIsolationError
+    BuildIsolationError | RemoteBuildError
   >
 > {
   // Ready the isolated rootless build backend. FAILS CLOSED: on a configured
   // install this short-circuits the whole build rather than running a tenant
   // RUN step on the unisolated host daemon (od-48w).
   const builder = await ensureBuildxBuilder(sink, {
-    buildkitHost: env.BUILDKIT_HOST,
+    buildkit: BUILDKIT,
     allowUnisolated: env.BUILDER_ALLOW_UNISOLATED,
   });
   if (builder.isErr()) return Result.err(builder.error);
   const cacheBuilder = builder.value;
-  const cachePath = cacheBuilder
-    ? cachePathFor({
-        organizationId: ctx.project.organizationId,
-        projectId: ctx.project.id,
-        imageRepository: ctx.imageRepository,
-      })
-    : null;
+  // An operator's BuildKit keeps its own cache: exporting it here would copy
+  // every layer onto the disk a separate build machine is there to spare.
+  const cachePath =
+    cacheBuilder && !isOperatorBuildkit(BUILDKIT)
+      ? cachePathFor({
+          organizationId: ctx.project.organizationId,
+          projectId: ctx.project.id,
+          imageRepository: ctx.imageRepository,
+        })
+      : null;
 
   const noCache = ctx.deployment.noCache === true;
   if (noCache) {
@@ -224,57 +232,17 @@ function runBuildSteps(
       `build start: project=${ctx.project.slug} resource=${ctx.resource.name} sha=${ctx.deployment.gitSha ?? ctx.deployment.sourceSha ?? "unknown"}`,
     );
 
-    // Source acquisition differs by kind: git clones a repo, upload extracts a
-    // tarball the CLI staged, but both produce a populated work dir + an image
-    // tag, and everything downstream is source-agnostic.
-    let sourceDir: string;
-    let buildTag: string;
-    if (ctx.service.source === "upload") {
-      // No commit sha for an uploaded source: tag the image by the unique
-      // deployment id instead.
-      buildTag = opts.deploymentId;
-      const extracted = yield* await step("extract", () =>
-        extractTarballToWorkDir({
-          projectId: ctx.project.id,
-          deploymentId: opts.deploymentId,
-          sink,
-        }),
-      );
-      sourceDir = extracted.workDir;
-      work.path = extracted.workDir;
-      work.persistent = extracted.persistent;
-    } else {
-      const { gitSha, gitRef } = ctx.deployment;
-      if (!gitSha || !gitRef || !ctx.repo) {
-        return Result.err(new InvalidDeploymentError(opts.deploymentId));
-      }
-      const repo = ctx.repo;
-      buildTag = gitSha;
+    // Known before any work is done, so it is said before any work is done.
+    const refusal = remoteBuildRefusal({
+      host: env.BUILDKIT_HOST,
+      imageRepository: ctx.service.imageRepository,
+    });
+    if (refusal) return Result.err(new RemoteBuildError(refusal));
 
-      // Public-URL bindings carry no installationId. Clone over anonymous HTTPS.
-      // Installation-backed bindings mint a short-lived token + inject it. Use the
-      // GitHub-side numeric id (resolved in load.ts), NOT repo.installationId,
-      // which is the internal git_installation.id FK the token API can't resolve.
-      const installationId = ctx.githubInstallationId;
-      const bindingKind = resolveBindingKind(installationId, repo.isPrivate);
-      const installationToken = yield* await mintInstallationToken(installationId);
-
-      const cloned = yield* await step("clone", () =>
-        cloneRepoAtSha({
-          cloneUrl: repo.cloneUrl,
-          ref: gitRef,
-          sha: gitSha,
-          projectId: ctx.project.id,
-          deploymentId: opts.deploymentId,
-          installationToken,
-          bindingKind,
-          sink,
-        }),
-      );
-      sourceDir = cloned.workDir;
-      work.path = cloned.workDir;
-      work.persistent = cloned.persistent;
-    }
+    const source = yield* await acquireSource({ ctx, deploymentId: opts.deploymentId, sink });
+    const { workDir: sourceDir, tag: buildTag, commitSha } = source;
+    work.path = source.workDir;
+    work.persistent = source.persistent;
 
     // Pick the builder, then build. Both the dockerfile and railpack paths
     // produce the same `{ shaTag, latestTag, buildDir }` shape so everything
@@ -298,36 +266,39 @@ function runBuildSteps(
 
     // Resolve inside the build step so any HARD throw (bad/missing Dockerfile
     // path when pinned to dockerfile) becomes a tagged BuildStepError.
-    const image = yield* await step("build", () =>
-      runImageBuild({
+    // On an operator's BuildKit an image with a registry goes there directly
+    // (direct-push.ts); `image` then names it by digest.
+    const registry = isOperatorBuildkit(BUILDKIT) ? ctx.registry : null;
+    const built = yield* await step("build", () =>
+      buildImage({
+        pushFromBuildkit: registry,
         buildConfig: ctx.service.buildConfig,
         builder,
         workDir: sourceDir,
         sourceSubdir: ctx.service.sourceSubdir,
         imageRepository: ctx.imageRepository,
         gitSha: buildTag,
-        commitSha: ctx.service.source === "upload" ? null : buildTag,
+        commitSha,
         ...caches,
         serviceEnv,
         sink,
       }),
     );
+    const image = built.image;
 
     // Push only when the project binds an external registry (remote/multi-node
     // swarm needs to pull it); the local path keeps the image `--load`ed into
     // the swarm node's daemon. `imageDigest` is the content digest captured from
     // the push (`repo@sha256:…`), or null for the local path (no registry).
-    const imageDigest = yield* await pushImageIfRegistry({
-      registry: ctx.registry,
-      image,
-      sink,
-    });
+    const imageDigest =
+      built.digest ??
+      (yield* await pushImageIfRegistry({ registry: ctx.registry, image: built, sink }));
 
-    yield* await step("image-ready", () => markImageReady(opts.deploymentId, image.shaTag));
+    yield* await step("image-ready", () => markImageReady(opts.deploymentId, image));
     // Image build is done; everything from here (rollout + health watch) is the
     // deploy phase. Tag it so it lands in Deploy Logs, not Build Logs.
     sink.setPhase("deploy");
-    sink.system(`image-ready: ${image.shaTag}; updating swarm service`);
+    sink.system(`image-ready: ${image}; updating swarm service`);
 
     // Capture the detected framework from the just-analysed work tree (local
     // files only: package.json + railpack's --info-out). Stored on the row so
@@ -337,7 +308,7 @@ function runBuildSteps(
     const framework = await detectServiceFramework({
       workDir: sourceDir,
       sourceSubdir: ctx.service.sourceSubdir,
-      buildDir: image.buildDir,
+      buildDir: built.buildDir,
       sink,
     });
 
@@ -358,9 +329,11 @@ function runBuildSteps(
     }
     // Before the service row names the new image: if a migration fails, a later
     // restart must bring back the version that matches the database.
+    const pulledForHooks = registry !== null && hasDeployHooks(ctx);
+    if (pulledForHooks) yield* await pullForHooks({ image, registry, sink });
     yield* await runPreDeploy({
       ctx,
-      image: image.shaTag,
+      image,
       deploymentId: opts.deploymentId,
       sink,
     });
@@ -369,7 +342,7 @@ function runBuildSteps(
       yield* await step("set-image", () =>
         db
           .update(serviceResource)
-          .set({ image: image.shaTag, imageDigest, framework, imageBuilder: image.imageBuilder })
+          .set({ image, imageDigest, framework, imageBuilder: built.imageBuilder })
           .where(eq(serviceResource.resourceId, ctx.resource.id)),
       );
     }
@@ -378,10 +351,11 @@ function runBuildSteps(
     // one already attached there) BEFORE the rollout, so the first container
     // already writes to storage that outlives it. See ./image-volumes.ts.
     yield* await persistImageVolumes({
-      image: image.shaTag,
+      image,
       serviceResourceId: ctx.resource.id,
       serviceName: ctx.service.serviceName,
       isPreview,
+      registry,
       sink,
     });
 
@@ -392,7 +366,7 @@ function runBuildSteps(
     const runtime = yield* (
       await redeployOne(ctx.project.id, ctx.resource.id, ctx.project.slug, undefined, {
         previewId: ctx.deployment.previewId ?? undefined,
-        imageOverride: isPreview ? image.shaTag : undefined,
+        imageOverride: isPreview ? image : undefined,
         imageDigest,
       })
     ).mapError((cause) => new SwarmUpdateError(cause));
@@ -400,14 +374,15 @@ function runBuildSteps(
     yield* await checkRollout(ctx, runtime, isPreview, sink);
 
     yield* await transitionStep("mark-running", opts.deploymentId, markRunning);
-    sink.system(`deployment running: ${image.shaTag}`);
+    sink.system(`deployment running: ${image}`);
 
     await runPostDeploy({
       ctx,
-      image: image.shaTag,
+      image,
       deploymentId: opts.deploymentId,
       sink,
     });
-    return Result.ok(image.shaTag);
+    if (pulledForHooks && isSwarmRuntime()) await dropHookImage(image, sink);
+    return Result.ok(image);
   });
 }

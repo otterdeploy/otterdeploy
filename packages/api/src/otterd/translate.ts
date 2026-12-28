@@ -70,6 +70,14 @@ function resources(r: ContainerSpec["resources"]): ServiceSpecInput["task"]["res
   return { limits, reservations };
 }
 
+/** The wire form keeps the digest in a field of its own. An image a build
+ *  pushed by itself carries it in the reference (`<repo>:<tag>@sha256:…`). */
+function imageRef(image: string, stored: string | null | undefined) {
+  const [reference = image, inline] = image.split("@");
+  const digest = stored ?? inline;
+  return digest ? { reference, digest } : { reference };
+}
+
 /** A service (git, image or compose child) as an otterd ServiceSpec. */
 export function serviceToSpec(
   spec: ContainerSpec,
@@ -87,7 +95,7 @@ export function serviceToSpec(
     mode: { kind: "replicated", replicas: spec.replicas },
     task: {
       container: {
-        image: { reference: spec.image, ...(spec.imageDigest ? { digest: spec.imageDigest } : {}) },
+        image: imageRef(spec.image, spec.imageDigest),
         ...(spec.entrypoint ? { command: spec.entrypoint } : {}),
         ...(spec.command ? { args: spec.command } : {}),
         env: literalEnv(spec.env),

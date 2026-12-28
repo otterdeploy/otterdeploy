@@ -35,6 +35,15 @@ describe("buildSandboxRecommendations (od-48w)", () => {
     expect(buildSandboxRecommendations(null)).toEqual([]);
   });
 
+  test("an operator's BuildKit is a warning only when it is not authenticated", () => {
+    const operator = (reason: string | null) =>
+      buildSandboxRecommendations({ state: "operator", reason, image: "", checkedAt: at });
+    expect(operator(null)).toEqual([]);
+    expect(operator("used without client certificates").map((r) => [r.id, r.severity])).toEqual([
+      ["buildkit-unauthenticated", "warning"],
+    ]);
+  });
+
   test("the status schema rejects a file the builder did not write", () => {
     expect(buildSandboxStatusSchema.safeParse({ state: "maybe" }).success).toBe(false);
   });

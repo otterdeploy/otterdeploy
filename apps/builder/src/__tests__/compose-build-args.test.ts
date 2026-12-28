@@ -23,11 +23,20 @@ process.env.PLATFORM_ONLY = "platform-secret";
 
 const root = mkdtempSync(join(tmpdir(), "otter-compose-args-"));
 const argvLog = join(root, "argv");
+const DIGEST = `sha256:${"c".repeat(64)}`;
 /** Records argv NUL-separated, and prints what BuildKit would for a step that
- *  holds a build arg's value. */
+ *  holds a build arg's value. A build that pushes also reports its digest. */
 writeFileSync(
   join(root, "docker"),
-  `#!/bin/sh\nprintf '%s\\0' "$@" > "${argvLog}"\necho "#7 [2/2] ENV TOKEN=\${FAKE_STEP_VALUE}"\n`,
+  `#!/bin/sh
+printf '%s\\0' "$@" > "${argvLog}"
+echo "#7 [2/2] ENV TOKEN=\${FAKE_STEP_VALUE}"
+while [ $# -gt 0 ]; do
+  [ "$1" = "--metadata-file" ] && echo '{"containerimage.digest":"${DIGEST}"}' > "$2"
+  shift
+done
+exit 0
+`,
 );
 writeFileSync(join(root, "railpack"), `#!/bin/sh\nprintf '%s\\0' "$@" > "${argvLog}.railpack"\n`);
 chmodSync(join(root, "docker"), 0o755);
@@ -46,7 +55,20 @@ const fakeStepValue = (value: string) => {
 /* oxlint-enable node/no-process-env */
 
 const { parseCompose } = await import("@otterdeploy/api/stack/compose/parse");
+const { encryptForDomain } = await import("@otterdeploy/api/lib/crypto");
 const { buildComposeService } = await import("../compose-build-service");
+
+const REGISTRY_PASSWORD = "registry-password";
+/** Where a remote BuildKit pushes `web`. */
+const pushTarget = {
+  imageRepository: "registry.example.com/acme/web",
+  registry: {
+    kind: "stored" as const,
+    host: "registry.example.com",
+    username: "robot",
+    encryptedPassword: await encryptForDomain(REGISTRY_PASSWORD, "registry-creds"),
+  },
+};
 
 let lines: string[] = [];
 const sink: LogSink = {
@@ -68,10 +90,17 @@ function argvOf(file: string): string[] {
   return readFileSync(file, "utf8").split("\0");
 }
 
-/** Build the `web` service of `compose`; returns its `--build-arg` values. */
+/** Build the `web` service of `compose`, on a remote BuildKit with `remote`;
+ *  returns its `--build-arg` values. */
 async function build(
   args: string,
-  opts: { vars?: Record<string, string>; secretKeys?: string[]; dockerfile?: string | null } = {},
+  opts: {
+    vars?: Record<string, string>;
+    secretKeys?: string[];
+    dockerfile?: string | null;
+    remote?: boolean;
+    commitSha?: string;
+  } = {},
 ): Promise<string[]> {
   const parsed = parseCompose(
     `services:\n  web:\n    build:\n      context: .\n      args:\n${args}\n`,
@@ -92,9 +121,10 @@ async function build(
     projectId: "prj",
     imageRepository: "local/stack",
     registry: null,
+    pushTarget: opts.remote ? pushTarget : null,
     workDir,
     gitSha: "0123456789abcdef0123456789abcdef01234567",
-    commitSha: null,
+    commitSha: opts.commitSha ?? null,
     cacheBuilder: null,
     sink,
   });
@@ -208,5 +238,64 @@ describe("a service without a Dockerfile", () => {
     expect(log).toContain("during the build: API_URL");
     expect(log).toContain("BARE not set");
     expect(log).not.toContain("s3cret-host");
+  });
+});
+
+describe("on a remote BuildKit", () => {
+  const vars = { TOKEN: "s3cret-token" };
+  const secretKeys = ["TOKEN"];
+
+  /** The build pushed to the service's own repository, and neither the arg's
+   *  secret nor the registry's password shows in its log. */
+  function expectPushedAndMasked(): string {
+    const argv = argvOf(argvLog);
+    expect(argv).toContain("--push");
+    expect(argv).not.toContain("--load");
+    expect(argv.some((arg) => arg.startsWith(`${pushTarget.imageRepository}:`))).toBe(true);
+    const log = lines.join("\n");
+    expect(log).toContain(`@${DIGEST}`);
+    expect(log).toContain("ENV TOKEN=***");
+    expect(log).not.toContain("s3cret-token");
+    return log;
+  }
+
+  test("a Dockerfile gets its args, and the log hides the secret ones", async () => {
+    fakeStepValue("s3cret-token");
+    const commitSha = "0123456789abcdef0123456789abcdef01234567";
+    const passed = await build(
+      "        PLAIN: visible-value\n        TOKEN:\n        SOURCE_COMMIT: mine",
+      {
+        remote: true,
+        vars,
+        secretKeys,
+        commitSha,
+        dockerfile: "FROM scratch\nARG PLAIN\nARG TOKEN\nARG SOURCE_COMMIT\n",
+      },
+    );
+    // A person's own value wins over the commit.
+    expect(passed.toSorted()).toEqual([
+      "PLAIN=visible-value",
+      "SOURCE_COMMIT=mine",
+      "TOKEN=s3cret-token",
+    ]);
+    expect(expectPushedAndMasked()).toContain("PLAIN=visible-value");
+  });
+
+  test("Railpack gets them as build-time env, and the log hides the secret ones", async () => {
+    fakeStepValue("s3cret-token");
+    await build("        TOKEN:", { remote: true, vars, secretKeys, dockerfile: null });
+    const prepare = argvOf(`${argvLog}.railpack`);
+    expect(prepare.filter((_, i) => prepare[i - 1] === "--env")).toContain("TOKEN");
+    expect(argvOf(argvLog).filter((arg) => arg.startsWith("id=TOKEN,"))).toHaveLength(1);
+    expect(expectPushedAndMasked()).toContain("during the build: TOKEN");
+  });
+
+  test("the registry's password stays hidden beside them", async () => {
+    fakeStepValue(REGISTRY_PASSWORD);
+    for (const dockerfile of ["FROM scratch\n", null]) {
+      await build("        TOKEN:", { remote: true, vars, secretKeys, dockerfile });
+      expect(lines.join("\n")).toContain("ENV TOKEN=***");
+      expect(lines.join("\n")).not.toContain(REGISTRY_PASSWORD);
+    }
   });
 });

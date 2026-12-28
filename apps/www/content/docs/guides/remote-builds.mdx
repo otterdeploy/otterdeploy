@@ -1,0 +1,112 @@
+---
+title: Build on another machine
+seoTitle: Build images on a separate BuildKit machine
+description: Point Otterdeploy at your own BuildKit over TLS. It builds there, pushes straight to your registry, and nothing large passes through the control plane.
+---
+
+By default Otterdeploy builds images on the control plane. You can hand that
+work to a BuildKit you run on another machine. Otterdeploy still starts every
+build, shows its log and rolls the result out, but the image never touches the
+control plane: BuildKit pushes it straight to your registry, and your servers
+pull it from there.
+
+<Callout title="This or a build server?">
+  A [build server](/docs/guides/servers#build-servers) runs a whole Otterdeploy
+  builder, needs access to the platform's database, and can be chosen per
+  service. This needs only BuildKit on the other machine, and applies to every
+  build of the install.
+</Callout>
+
+## What you need
+
+- A machine running [BuildKit](https://github.com/moby/buildkit) that the
+  control plane can reach. A private network is enough.
+- A registry reachable over HTTPS, with a certificate they all trust, from the
+  build machine, the control plane and your servers.
+- An **image repository** on every service you build, such as
+  `ghcr.io/acme/web`, with a matching credential under **Registries**. For
+  `ghcr.io` that is a GitHub personal access token (classic) with
+  `write:packages`. GitHub's registry refuses the token of a GitHub App for
+  private packages, whatever its permissions.
+- The same CPU architecture on the build machine as on your servers. Images are
+  built for the machine BuildKit runs on.
+
+## 1. Run BuildKit with client certificates
+
+BuildKit's guide covers
+[creating the certificates](https://github.com/moby/buildkit#expose-buildkit-as-a-tcp-service).
+The server certificate has to name the address you will put in
+`BUILDKIT_HOST`. Then, on the build machine:
+
+```bash
+docker run -d --name buildkitd --restart unless-stopped --privileged \
+  -p 10.0.0.5:1234:1234 \
+  -v /etc/buildkit/certs:/certs:ro \
+  -v buildkit:/var/lib/buildkit \
+  moby/buildkit:v0.23.2 \
+  --addr tcp://0.0.0.0:1234 \
+  --tlscacert /certs/ca.pem --tlscert /certs/cert.pem --tlskey /certs/key.pem
+```
+
+Publish the port on the private address only, as above. The `buildkit` volume
+keeps the layer cache between restarts.
+
+## 2. Point Otterdeploy at it
+
+Put the client's certificates on the control plane, named `ca.pem`, `cert.pem`
+and `key.pem`:
+
+```bash
+sudo mkdir -p /etc/otterdeploy/buildkit-tls
+sudo cp ca.pem cert.pem key.pem /etc/otterdeploy/buildkit-tls/
+sudo chmod 600 /etc/otterdeploy/buildkit-tls/key.pem
+```
+
+Add two lines to `/data/otterdeploy/platform/source/.env`:
+
+```bash
+BUILDKIT_HOST=tcp://10.0.0.5:1234
+BUILDKIT_TLS_DIR=/etc/otterdeploy/buildkit-tls
+```
+
+Then restart with `update`:
+
+```bash
+/data/otterdeploy/platform/source/install.sh update
+```
+
+| Setting | |
+| --- | --- |
+| `BUILDKIT_HOST` | Address of your BuildKit. Empty (the default) builds on the control plane |
+| `BUILDKIT_TLS_DIR` | Directory on the control plane with `ca.pem`, `cert.pem` and `key.pem` |
+
+<Callout type="warn" title="Don't leave out the certificates">
+  Without `BUILDKIT_TLS_DIR`, anyone who can reach that port can run builds on
+  the machine, and your code, build secrets and registry credentials travel to
+  it unencrypted. Otterdeploy still builds, but says so in every build log and
+  under System health.
+</Callout>
+
+## What happens on a deploy
+
+1. The control plane clones the repository and sends the source to BuildKit.
+2. BuildKit builds, keeps its own layer cache, and pushes the commit tag and
+   `latest` to the service's image repository.
+3. Otterdeploy deploys that exact image by its digest,
+   `ghcr.io/acme/web:<commit>@sha256:…`. A later push to the same tag changes
+   nothing that is running, and a rollback brings back the same image.
+
+The registry credential is given to that one build and removed afterwards. It
+isn't written to the build machine's disk, the image or the log.
+
+## Limits
+
+- **A service without an image repository is refused** before its build starts.
+  There is nowhere to put the image.
+- **Compose stacks:** a service with `build:` also needs an
+  `image: <registry>/<repository>` in the compose file. That repository is
+  where its image is pushed.
+- **[Deploy hooks](/docs/reference/manifest#common-service-fields) run on the
+  control plane**, so a service with a `preDeploy` or `postDeploy` hook has its
+  image pulled there first. On a cluster it is removed again afterwards. Leave
+  room for it, or run that work from the app itself.
