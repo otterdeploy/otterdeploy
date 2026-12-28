@@ -73,10 +73,10 @@ export const serviceEnvRouter = {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ServiceNotFoundError: () => errors.NOT_FOUND(),
-          RefMissingResourceError: () => errors.REF_MISSING(),
-          RefCycleError: () => errors.REF_CYCLE(),
-          RefParseError: () => errors.INVALID_INPUT(),
-          RefUnknownVarError: () => errors.INVALID_INPUT(),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
           // Caught at the write, so the message names the key and the token.
           RefSelfReferenceError: (e) => errors.INVALID_INPUT({ message: e.message }),
           // The value IS saved; only the stack roll failed. See the mapper.
@@ -155,10 +155,10 @@ export const serviceEnvRouter = {
         throw matchError(result.error, {
           ProjectNotFoundError: () => errors.NOT_FOUND(),
           ServiceNotFoundError: () => errors.NOT_FOUND(),
-          RefMissingResourceError: () => errors.REF_MISSING(),
-          RefCycleError: () => errors.REF_CYCLE(),
-          RefParseError: () => errors.INVALID_INPUT(),
-          RefUnknownVarError: () => errors.INVALID_INPUT(),
+          RefMissingResourceError: (e) => errors.REF_MISSING({ message: e.message }),
+          RefCycleError: (e) => errors.REF_CYCLE({ message: e.message }),
+          RefParseError: (e) => errors.INVALID_INPUT({ message: e.message }),
+          RefUnknownVarError: (e) => errors.INVALID_INPUT({ message: e.message }),
           // Caught at the write, so the message names the key and the token.
           RefSelfReferenceError: (e) => errors.INVALID_INPUT({ message: e.message }),
           // The value IS saved; only the stack roll failed. See the mapper.

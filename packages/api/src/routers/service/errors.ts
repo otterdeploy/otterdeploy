@@ -2,6 +2,8 @@ import type { DeploymentId, ProxyRouteId, ResourceId } from "@otterdeploy/shared
 
 import { TaggedError } from "better-result";
 
+import { describeExports } from "../../lib/variables/describe-exports";
+
 // ---------------------------------------------------------------------------
 // Service lifecycle errors
 // ---------------------------------------------------------------------------
@@ -222,11 +224,12 @@ export class RefUnknownVarError extends TaggedError("RefUnknownVarError")<{
   refResourceName: string;
   refVarName: string;
 }>() {
-  constructor(args: { refResourceName: string; refVarName: string }) {
+  /** `available`: names the resource does export, so the operator can pick one. */
+  constructor(args: { refResourceName: string; refVarName: string; available: readonly string[] }) {
     super({
       refResourceName: args.refResourceName,
       refVarName: args.refVarName,
-      message: `${args.refResourceName} does not export ${args.refVarName}`,
+      message: `${args.refResourceName} does not export ${args.refVarName}. ${describeExports(args.available)}`,
     });
   }
 }

@@ -61,7 +61,11 @@ export async function substituteTokens(
     const value = exportsResult.value[token.var];
     if (value === undefined) {
       return Result.err(
-        new RefUnknownVarError({ refResourceName: token.resource, refVarName: token.var }),
+        new RefUnknownVarError({
+          refResourceName: token.resource,
+          refVarName: token.var,
+          available: Object.keys(exportsResult.value),
+        }),
       );
     }
     out += value;
