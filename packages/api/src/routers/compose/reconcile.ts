@@ -273,7 +273,7 @@ export async function reconcileStackServices(
     progress(`Repointed ${rewritten.value} variable(s) at renamed stack siblings.`);
   }
 
-  if (ctx.followEnv) await followEnvOf(parsed, ctx, materialized, progress);
+  await followEnvOf(parsed, ctx, materialized, progress);
 
   // ── Pass 1.5: every new service's PUBLIC ROUTE, before anything deploys.
   //
@@ -323,7 +323,6 @@ export async function reconcileStackServices(
   return { deployed, failed };
 }
 
-<<<<<<< HEAD
 /** Pass 1.4, part two: the children's variables follow the file. A failure
  *  leaves them as they are, which is no reason not to deploy. */
 async function followEnvOf(
@@ -332,6 +331,7 @@ async function followEnvOf(
   materialized: readonly MaterializedService[],
   progress: (line: string) => void,
 ): Promise<void> {
+  if (!ctx.followEnv) return;
   const followed = await Result.tryPromise(() =>
     followFileEnv(
       {
@@ -349,7 +349,8 @@ async function followEnvOf(
   if (followed.isErr()) {
     progress(`Variables were not brought in line with the file: ${followed.error.message}`);
   }
-=======
+}
+
 /** Tear down swarm + routes + the resource row (cascade-drops its
  *  sidecar/env/ports/deployments). */
 async function removeService(
@@ -362,7 +363,6 @@ async function removeService(
   });
   await deleteProxyRoutesByResource(row.resourceId);
   await deleteResourceById(row.resourceId);
->>>>>>> fix/compose-redeploy-overtakes
 }
 
 /**
