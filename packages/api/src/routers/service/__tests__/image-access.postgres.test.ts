@@ -13,16 +13,26 @@ import { deployment, serviceResource } from "@otterdeploy/db/schema/project";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const world = vi.hoisted(() => ({
-  access: "refused",
+interface World {
+  access: string;
   /** What a request without a login gets, when it differs. */
-  anonymous: null as null | string,
+  anonymous: string | null;
   /** Whether the last rollout carried a login. */
+  pulledWithLogin: boolean;
+  probed: { image: string; username: string | null }[];
+  rolled: number;
+  outcome: { status: string; errorMessage?: string };
+  app: { username: string; password: string } | null;
+}
+
+const world = vi.hoisted((): World => ({
+  access: "refused",
+  anonymous: null,
   pulledWithLogin: false,
-  probed: new Array<{ image: string; username: string | null }>(),
+  probed: [],
   rolled: 0,
-  outcome: { status: "running" } as { status: string; errorMessage?: string },
-  app: null as null | { username: string; password: string },
+  outcome: { status: "running" },
+  app: null,
 }));
 
 vi.mock("../../registry/image-probe", () => ({

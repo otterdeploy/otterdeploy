@@ -115,6 +115,9 @@ async function timedFetch(
   }
 }
 
+/** The registry said nothing about this login, so nothing was refused. */
+const noAnswer = (message: string) => new RegistryTagsError({ status: undefined, message });
+
 /** Honest message for a failed tags/token response. */
 function statusError(input: {
   host: string;
@@ -162,11 +165,7 @@ async function authorize(input: {
   const challenge = parseAuthChallenge(input.wwwAuthenticate);
   if (!challenge) {
     return Result.err(
-      new RegistryTagsError({
-        // Not an answer about this login, so not a refusal of it.
-        status: undefined,
-        message: `${host} returned 401 without an auth challenge this client can follow`,
-      }),
+      noAnswer(`${host} returned 401 without an auth challenge this client can follow`),
     );
   }
 
@@ -184,11 +183,7 @@ async function authorize(input: {
     });
   } catch {
     return Result.err(
-      new RegistryTagsError({
-        // Not an answer about this login, so not a refusal of it.
-        status: undefined,
-        message: `${host} sent a malformed auth challenge (realm "${challenge.realm}" is not a URL)`,
-      }),
+      noAnswer(`${host} sent a malformed auth challenge (realm "${challenge.realm}" is not a URL)`),
     );
   }
 
