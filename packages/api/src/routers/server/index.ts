@@ -1,6 +1,7 @@
 import { matchError } from "better-result";
 
 import { orgScopedProcedure, requirePermission } from "../..";
+import { recordAuditChanges } from "../../audit/changes";
 import { authorizeCapability } from "../../authz/capability";
 import { listOrganizationRoutePlacements, reportDomainPlacement } from "../../caddy/dns-placement";
 import { chooseServerBucketSeconds, queryServerMetrics } from "../../metrics/server-query";
@@ -20,6 +21,7 @@ import { getServerHealth } from "./health";
 import { streamProvisionLogs } from "./provision-stream";
 import { getServerInOrg } from "./queries";
 import { removeServerNode } from "./remove-node";
+import { renameServer } from "./rename";
 import { setServerRole } from "./role";
 import { getServerStats } from "./stats";
 import { listSwarmNodes } from "./swarm-nodes";
@@ -110,6 +112,26 @@ export const serverRouter = {
           SwarmNodeUpdateError: () => errors.UPDATE_FAILED(),
         });
       }
+      return result.value;
+    },
+  ),
+
+  rename: requirePermission({ server: ["update"] }).server.rename.handler(
+    async ({ input, context, errors }) => {
+      context.log.set({ target: { type: "server", id: input.id } });
+      const { activeOrganizationId: organizationId } = context;
+      const before = await getServerInOrg({ serverId: input.id, organizationId });
+      const result = await renameServer({ ...input, organizationId });
+      if (result.isErr()) {
+        throw matchError(result.error, {
+          ServerNotFoundError: () => errors.NOT_FOUND(),
+          ServerNameTakenError: (e) => errors.NAME_TAKEN({ message: e.message }),
+        });
+      }
+      recordAuditChanges(context, {
+        before: { name: before?.name },
+        after: { name: result.value.server.name },
+      });
       return result.value;
     },
   ),

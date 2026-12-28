@@ -28,6 +28,12 @@ disappearing.
 Node status (`ready`, `draining`, `down`) is the cluster's own view, reported
 as-is.
 
+## Renaming a server
+
+Change the name in the server's **Settings**. Nothing moves or restarts. Stored
+manifests that name the server under `server` change with it. A manifest file
+you keep in a repo doesn't, so change the name there as well before you apply it.
+
 ## Adding a node
 
 A node is enrolled over SSH with a rotating join token. Two safety nets run
