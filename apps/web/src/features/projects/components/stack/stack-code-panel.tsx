@@ -11,6 +11,7 @@ import type { ProjectId } from "@otterdeploy/shared/id";
 
 import { useState } from "react";
 
+import { CodeEditor } from "@/shared/components/code-editor/code-editor";
 import { cn } from "@/shared/lib/utils";
 
 import { ActivityPanel } from "./activity-panel";
@@ -19,7 +20,6 @@ import { PanelHeader } from "./panel-header";
 import { TrafficPanel } from "./traffic-panel";
 import { PANEL_COLLAPSED_HEIGHT, type StackPanelState } from "./use-panel-state";
 import { useStackState } from "./use-stack-state";
-import { YamlEditor } from "./yaml-editor";
 import { YamlView } from "./yaml-view";
 
 export interface StackCodePanelProps {
@@ -142,11 +142,15 @@ function StackBody({
   }
   if (editing) {
     return (
-      <YamlEditor
+      <CodeEditor
+        sizing="fill"
+        language="yaml"
+        label="Stack file"
         value={buffer}
         onChange={onBufferChange}
-        onSubmit={onSubmit}
-        disabled={disabled}
+        onSave={onSubmit}
+        readOnly={disabled}
+        className="min-h-0 rounded-none border-0"
       />
     );
   }

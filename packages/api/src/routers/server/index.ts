@@ -4,7 +4,7 @@ import { orgScopedProcedure, requirePermission } from "../..";
 import { authorizeCapability } from "../../authz/capability";
 import { listOrganizationRoutePlacements, reportDomainPlacement } from "../../caddy/dns-placement";
 import { chooseServerBucketSeconds, queryServerMetrics } from "../../metrics/server-query";
-import { setServerAvailability } from "./availability";
+import { serverChangeRouter } from "./change-router";
 import { serverEnrollmentRouter } from "./enrollment-router";
 import { createDatabaseFailure } from "./errors";
 import {
@@ -20,7 +20,6 @@ import { getServerHealth } from "./health";
 import { streamProvisionLogs } from "./provision-stream";
 import { getServerInOrg } from "./queries";
 import { removeServerNode } from "./remove-node";
-import { setServerRole } from "./role";
 import { getServerStats } from "./stats";
 import { listSwarmNodes } from "./swarm-nodes";
 import { getServerUnits } from "./units";
@@ -85,54 +84,6 @@ export const serverRouter = {
       if (result.isErr()) {
         throw matchError(result.error, {
           ServerNotFoundError: () => errors.NOT_FOUND(),
-        });
-      }
-      return result.value;
-    },
-  ),
-
-  setAvailability: requirePermission({ server: ["update"] }).server.setAvailability.handler(
-    async ({ input, context, errors }) => {
-      context.log.set({ target: { type: "server", id: input.id } });
-      const result = await setServerAvailability(
-        {
-          id: input.id,
-          availability: input.availability,
-          organizationId: context.activeOrganizationId,
-        },
-        context.log,
-      );
-      if (result.isErr()) {
-        throw matchError(result.error, {
-          ServerNotFoundError: () => errors.NOT_FOUND(),
-          SwarmUnavailableError: () => errors.SWARM_UNAVAILABLE(),
-          SwarmNodeNotFoundError: () => errors.NODE_NOT_FOUND(),
-          SwarmNodeUpdateError: () => errors.UPDATE_FAILED(),
-        });
-      }
-      return result.value;
-    },
-  ),
-
-  setRole: requirePermission({ server: ["update"] }).server.setRole.handler(
-    async ({ input, context, errors }) => {
-      context.log.set({ target: { type: "server", id: input.id } });
-      const result = await setServerRole(
-        {
-          id: input.id,
-          role: input.role,
-          organizationId: context.activeOrganizationId,
-        },
-        context.log,
-      );
-      if (result.isErr()) {
-        throw matchError(result.error, {
-          ServerNotFoundError: () => errors.NOT_FOUND(),
-          SwarmUnavailableError: () => errors.SWARM_UNAVAILABLE(),
-          SwarmNodeNotFoundError: () => errors.NODE_NOT_FOUND(),
-          SwarmLastManagerError: () => errors.LAST_MANAGER(),
-          SwarmLeaderDemoteError: () => errors.LEADER(),
-          SwarmNodeUpdateError: () => errors.UPDATE_FAILED(),
         });
       }
       return result.value;
@@ -208,6 +159,7 @@ export const serverRouter = {
     });
   }),
 
+  ...serverChangeRouter,
   ...serverEnrollmentRouter,
 
   provision: requirePermission({ server: ["create"] }).server.provision.handler(

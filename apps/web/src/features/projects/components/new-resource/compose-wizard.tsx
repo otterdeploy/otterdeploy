@@ -18,7 +18,7 @@
  * The wizard chrome lives in ./compose-wizard-body (+ ./compose-wizard-fields,
  * ./compose-vars-step, ./compose-preview, ./compose-file-panel); shared
  * types/the form hook in ./compose-wizard-shared; the parse hook in
- * ./compose-wizard-parse; CodeMirror config in ./compose-wizard-editor.
+ * ./compose-wizard-parse.
  *
  * Layout is services-first: ComposePreview renders the parsed service list
  * above ComposeFilePanel, which folds the file itself behind a disclosure
@@ -26,7 +26,6 @@
  * "the operator did not write this file", and it drives both.
  */
 import type { ProjectId, ProjectSlug } from "@otterdeploy/shared/id";
-import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 
 import { useRef, useState } from "react";
 
@@ -166,7 +165,6 @@ export function ComposeWizard({
   const navigate = useNavigate();
   const { envSlug: canvasEnvSlug } = usePanelRouteContext();
   const fileInput = useRef<HTMLInputElement>(null);
-  const editorRef = useRef<ReactCodeMirrorRef>(null);
 
   const stage = useStageManifestChange(projectId);
 
@@ -179,7 +177,6 @@ export function ComposeWizard({
   const form = useComposeForm(prefill);
   const { preview, parseContent } = useComposeParse(
     projectId,
-    editorRef,
     form,
     prefill?.generate,
     prefill?.exposed,
@@ -254,7 +251,6 @@ export function ComposeWizard({
       onBack={() => setStep("file")}
       onCancel={onCancel}
       fileInput={fileInput}
-      editorRef={editorRef}
       parseContent={parseContent}
     />
   );

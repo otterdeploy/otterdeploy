@@ -15,10 +15,9 @@ export const PLATFORM = {
   files: {
     // Host path that file-type mounts get materialized under. Each service
     // gets a subdirectory named by its swarm service name; individual
-    // file-mount rows write to relative paths beneath that. Must exist
-    // and be writable on every swarm node that could schedule a task.
-    // Either via a shared filesystem or by bind-mounting the same host
-    // path on every node. Override via OTTERDEPLOY_FILES_ROOT for tests.
+    // file-mount rows write to relative paths beneath that. Only on this
+    // node: swarm/shipped-files.ts brings them to a service that runs on
+    // another one. Override via OTTERDEPLOY_FILES_ROOT for tests.
     // oxlint-disable-next-line node/no-process-env -- leaf config constant evaluated at import; this is a test-only override not part of the validated env schema, and importing @otterdeploy/env into this near-universally-imported module would pull full env validation into the import graph.
     root: process.env.OTTERDEPLOY_FILES_ROOT ?? "/var/lib/otterdeploy/files",
   },

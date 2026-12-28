@@ -18,7 +18,6 @@
  */
 
 import type { ProjectId, ProjectSlug } from "@otterdeploy/shared/id";
-import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import type { TFunction } from "i18next";
 
 import { useSelector } from "@tanstack/react-form";
@@ -207,7 +206,6 @@ export function ComposeWizardBody({
   onBack,
   onCancel,
   fileInput,
-  editorRef,
   parseContent,
 }: {
   form: ComposeForm;
@@ -225,7 +223,6 @@ export function ComposeWizardBody({
   onBack: () => void;
   onCancel?: () => void;
   fileInput: React.RefObject<HTMLInputElement | null>;
-  editorRef: React.RefObject<ReactCodeMirrorRef | null>;
   parseContent: (value: string) => Promise<string | undefined>;
 }) {
   // Read the source straight off the form: it drives which field group renders
@@ -261,7 +258,6 @@ export function ComposeWizardBody({
         form={form}
         projectId={projectId}
         fileInput={fileInput}
-        editorRef={editorRef}
         parseContent={parseContent}
         parsing={parsing}
         preview={preview}

@@ -38,6 +38,7 @@ import {
 } from "../../stack/compose";
 import { deleteResourceById } from "../project/queries";
 import { interpolate } from "./env";
+import { followFileEnv } from "./env-follow";
 import { toServiceFields } from "./reconcile-map";
 import { materializeServiceRow } from "./reconcile-materialize";
 import {
@@ -82,6 +83,8 @@ export interface StackReconcileContext {
   placementServerId: ServerId | null;
   projectSlug: string;
   stackName: string;
+  /** The stack's resource name, which is what its manifest entry goes by. */
+  stackResourceName?: string;
   /** Project env bag for `${VAR:-default}` interpolation. */
   projectVars: Record<string, string>;
   /** Built image tags for `build:` services (compose name → ref). */
@@ -103,6 +106,13 @@ export interface StackReconcileContext {
    *  (deployCompose wires this to the deployment_log writer). Optional so
    *  other callers stay unchanged. */
   deployLog?: (line: string) => void;
+  /** The file's variables are all known, so children may follow them
+   *  (./env-follow.ts). Omitted for a git stack rolled without its checkout:
+   *  what its env_files hold would read as removed. */
+  followEnv?: boolean;
+  /** Fires when a newer deploy of this stack took over: no further service is
+   *  started and none is removed, that deploy does both. */
+  overtaken?: AbortSignal;
 }
 
 export interface StackReconcileResult {
@@ -263,6 +273,8 @@ export async function reconcileStackServices(
     progress(`Repointed ${rewritten.value} variable(s) at renamed stack siblings.`);
   }
 
+  await followEnvOf(parsed, ctx, materialized, progress);
+
   // ── Pass 1.5: every new service's PUBLIC ROUTE, before anything deploys.
   //
   // Same argument as the pass 1/pass 2 split, one step further out.
@@ -299,20 +311,58 @@ export async function reconcileStackServices(
   deployed += rollout.deployed;
   failed.push(...rollout.failed);
 
-  // Remove services the file no longer declares: tear down swarm + routes +
-  // the resource row (cascade-drops its sidecar/env/ports/deployments).
-  for (const [serviceName, row] of existingByName) {
-    if (desired.has(serviceName)) continue;
-    progress(`Service ${serviceName}: removed (no longer in the compose file).`);
-    await Result.tryPromise({
-      try: () => runtime().destroy({ serviceName }, log),
-      catch: (e) => e,
-    });
-    await deleteProxyRoutesByResource(row.resource.id);
-    await deleteResourceById(row.resource.id);
+  // A newer deploy of this stack removes what ITS file no longer declares.
+  if (!ctx.overtaken?.aborted) {
+    const undeclared = [...existingByName].filter(([serviceName]) => !desired.has(serviceName));
+    for (const [serviceName, row] of undeclared) {
+      progress(`Service ${serviceName}: removed (no longer in the compose file).`);
+      await removeService({ serviceName, resourceId: row.resource.id }, log);
+    }
   }
 
   return { deployed, failed };
+}
+
+/** Pass 1.4, part two: the children's variables follow the file. A failure
+ *  leaves them as they are, which is no reason not to deploy. */
+async function followEnvOf(
+  parsed: ParsedCompose,
+  ctx: StackReconcileContext,
+  materialized: readonly MaterializedService[],
+  progress: (line: string) => void,
+): Promise<void> {
+  if (!ctx.followEnv) return;
+  const followed = await Result.tryPromise(() =>
+    followFileEnv(
+      {
+        stackResourceId: ctx.stackResourceId,
+        parsed,
+        projectVars: ctx.projectVars,
+        created: new Set(materialized.flatMap((m) => (m.isCreate ? [m.resourceId] : []))),
+        project: ctx,
+        stackName: ctx.stackResourceName ?? ctx.stackName,
+        inManifest: (service) => ctx.manifestServiceEnv?.has(service) ?? false,
+      },
+      progress,
+    ),
+  );
+  if (followed.isErr()) {
+    progress(`Variables were not brought in line with the file: ${followed.error.message}`);
+  }
+}
+
+/** Tear down swarm + routes + the resource row (cascade-drops its
+ *  sidecar/env/ports/deployments). */
+async function removeService(
+  row: { serviceName: string; resourceId: ResourceId },
+  log?: RequestLogger,
+): Promise<void> {
+  await Result.tryPromise({
+    try: () => runtime().destroy({ serviceName: row.serviceName }, log),
+    catch: (e) => e,
+  });
+  await deleteProxyRoutesByResource(row.resourceId);
+  await deleteResourceById(row.resourceId);
 }
 
 /**
@@ -328,12 +378,5 @@ export async function removeStackServices(
     .from(resource)
     .innerJoin(serviceResource, eq(serviceResource.resourceId, resource.id))
     .where(eq(serviceResource.stackId, stackResourceId));
-  for (const row of rows) {
-    await Result.tryPromise({
-      try: () => runtime().destroy({ serviceName: row.serviceName }, log),
-      catch: (e) => e,
-    });
-    await deleteProxyRoutesByResource(row.resourceId);
-    await deleteResourceById(row.resourceId);
-  }
+  for (const row of rows) await removeService(row, log);
 }

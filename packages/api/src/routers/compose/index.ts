@@ -4,13 +4,13 @@
  */
 import { projectScopedProcedure, requireInstallAdminPermission, requirePermission } from "../..";
 import { recordAuditChanges } from "../../audit/changes";
-import { parseCompose, summarizeCompose } from "../../stack/compose";
+import { claimAction } from "../../lib/action-claim";
+import { parseCompose, readableComposeFile, summarizeCompose } from "../../stack/compose";
 import { syncManifestComposeContent } from "../project/manifest";
 import { getProjectInOrg } from "../project/queries";
 import { enqueueComposeBuild, enqueueInlineComposeBuild } from "./build-trigger";
 import { createComposeResource } from "./create";
 import { deleteComposeStack } from "./delete-stack";
-import { deployCompose } from "./deploy";
 import { collectVarRefs, interpolate } from "./env";
 import {
   type ComposeRecord,
@@ -20,6 +20,7 @@ import {
   stackHostBindGrants,
   updateComposeContent,
 } from "./queries";
+import { startStackRedeploy } from "./redeploy-stack";
 import { composeVariablesRouter } from "./router-variables";
 import { listProjectEnvKeys } from "./stack-env";
 
@@ -33,6 +34,18 @@ function toView(rec: ComposeRecord) {
     services: rec.compose.services,
     exposed: rec.compose.exposed,
     dockerSocketGranted: stackHostBindGrants(rec.compose).dockerSocket,
+  };
+}
+
+/** The rollout is on its way; its outcome lands on the deployment row. */
+const DEPLOYING = { ok: true, error: null, status: "deploying" };
+
+/** One stack, with every file it is made of. */
+function toDetail(rec: ComposeRecord) {
+  return {
+    ...toView(rec),
+    composePath: rec.compose.composePath,
+    files: rec.compose.files.map(({ path, content }) => ({ path, content })),
   };
 }
 
@@ -101,7 +114,7 @@ export const composeRouter = {
   get: projectScopedProcedure.compose.get.handler(async ({ input, context, errors }) => {
     const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
     if (!rec) throw errors.NOT_FOUND();
-    return toView(rec);
+    return toDetail(rec);
   }),
 
   // A compose stack is a group of services, so it rides the `service`
@@ -127,6 +140,8 @@ export const composeRouter = {
     async ({ input, context, errors }) => {
       const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
       if (!rec) throw errors.NOT_FOUND();
+      const claim = await claimAction("compose-redeploy", input.resourceId, input.actionId);
+      if (claim.repeated) return DEPLOYING;
 
       // Git-sourced stacks always redeploy through the build worker: it
       // re-clones at the branch head, rebuilds any `build:` services, and
@@ -171,14 +186,10 @@ export const composeRouter = {
           : { ok: false, error: enq.error, status: "failed" };
       }
 
-      const d = await deployCompose(
-        { projectId: input.projectId, resourceId: input.resourceId },
-        "redeploy",
-        context.log,
-      );
-      return d.isOk()
-        ? { ok: true, error: null, status: d.value.status }
-        : { ok: false, error: d.error.message, status: "failed" };
+      const started = await startStackRedeploy(input, context.log);
+      if (started.isOk()) return { ...DEPLOYING, warnings: started.value.warnings };
+      await claim.release();
+      return { ok: false, error: started.error.message, status: "failed" };
     },
   ),
 
@@ -195,26 +206,34 @@ export const composeRouter = {
           message: "This stack is built from a repo, edit its compose file there, not here.",
         });
       }
-      const parsed = parseCompose(input.composeContent);
+      const composeContent = readableComposeFile(input.composeContent);
+      const parsed = parseCompose(composeContent);
       if (parsed.isErr()) {
         throw errors.INVALID_INPUT({ message: parsed.error.message });
       }
       const services = summarizeCompose(parsed.value);
+      const edited = new Map(input.files?.map((f) => [f.path, f.content]));
+      const known = new Set(rec.compose.files.map((f) => f.path));
+      const unknown = [...edited.keys()].find((path) => !known.has(path));
+      if (unknown !== undefined) {
+        throw errors.INVALID_INPUT({ message: `This stack has no file "${unknown}".` });
+      }
 
       // Multi-file stack: the compose file is one entry in `files`, mirrored by
       // `composeContent`. Keep both in sync so the materialized tree the deploy
       // writes matches what we parsed. Single-file stacks carry no `files`.
       const composePath = rec.compose.composePath;
       const files =
-        rec.compose.files.length > 0 && composePath
-          ? rec.compose.files.map((f) =>
-              f.path === composePath ? { ...f, content: input.composeContent } : f,
-            )
+        rec.compose.files.length > 0
+          ? rec.compose.files.map((f) => ({
+              ...f,
+              content: f.path === composePath ? composeContent : (edited.get(f.path) ?? f.content),
+            }))
           : undefined;
 
       await updateComposeContent({
         resourceId: input.resourceId,
-        composeContent: input.composeContent,
+        composeContent,
         services,
         files,
       });
@@ -223,11 +242,11 @@ export const composeRouter = {
       await syncManifestComposeContent(
         { projectId: input.projectId, organizationId: context.activeOrganizationId },
         rec.resource.name,
-        input.composeContent,
+        composeContent,
         files,
       );
       const updated = (await getComposeRecordInOrg(context.activeOrganizationId, input)) ?? rec;
-      return toView(updated);
+      return toDetail(updated);
     },
   ),
 

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Copy01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
+import { DotenvEditor } from "@/shared/components/code-editor/dotenv-editor";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -17,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { Textarea } from "@/shared/components/ui/textarea";
 
 import type { DraftRow } from "./use-editor-state";
 
@@ -91,12 +91,11 @@ function BulkEditBody({ rows, onClose, onApply }: Omit<BulkEditDialogProps, "ope
         </button>
       </div>
 
-      <Textarea
+      <DotenvEditor
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        spellCheck={false}
+        onChange={setText}
         placeholder={`# KEY=value pairs, one per line\nDATABASE_URL=postgres://...\nDEBUG=1`}
-        className="min-h-[300px] resize-y font-mono text-[12px] leading-relaxed"
+        className="max-h-[50vh] min-h-72"
         autoFocus
       />
 

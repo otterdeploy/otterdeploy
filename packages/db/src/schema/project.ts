@@ -1319,8 +1319,8 @@ export const projectEnvVar = pgTable(
 //   1. this table, for the stack being deployed
 //   2. the (project, stack's environment) bag in `projectEnvVar`
 //   3. the file's own `${VAR:-default}`
-// A child service's own `serviceEnvVar` rows sit above all three: they are
-// seeded from the interpolated file once, then owned by the operator.
+// A child service's own `serviceEnvVar` rows sit above all three: they follow
+// the interpolated file until the operator changes them (`composeChildEnv`).
 //
 // Keyed by the stack resource, which already belongs to exactly one
 // environment, so there is no environment column to drift from it. Cascades
@@ -1353,6 +1353,26 @@ export const stackEnvVar = pgTable(
     index("stack_env_var_stack_resource_id_idx").on(table.stackResourceId),
   ],
 );
+
+/**
+ * What a compose file last gave one of its services as environment, as an
+ * encrypted JSON object. A row in `serviceEnvVar` that still has this value was
+ * never touched by the operator and follows the file; any other is theirs. A
+ * key in here without a row is one the operator deleted. No row at all: the
+ * service was created before this was recorded.
+ */
+export const composeChildEnv = pgTable("compose_child_env", {
+  serviceResourceId: text("service_resource_id")
+    .primaryKey()
+    .$type<ResourceId>()
+    .references(() => serviceResource.resourceId, { onDelete: "cascade" }),
+  // Encrypted at rest: see the matching column on `serviceEnvVar`.
+  fileEnv: text("file_env").notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => /* @__PURE__ */ new Date())
+    .notNull(),
+});
 
 // Explicit subscription: this service receives this project key at runtime.
 // Without a row, the service does NOT get the value. Even if it exists at

@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { Textarea } from "@/shared/components/ui/textarea";
+import { DotenvEditor } from "@/shared/components/code-editor/dotenv-editor";
 
 import type { EnvironmentRef, EnvVarRow } from "./variables-types";
 
@@ -138,7 +138,7 @@ function BulkEditBody({
       )}
 
       <div className="grid grid-cols-[1fr_280px] divide-x">
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <div className="flex items-center gap-2 border-b px-3 py-2 text-[11px]">
             <span className="text-muted-foreground">{t("variables.dotenvHint")}</span>
             {restoredFromDraft && (
@@ -174,11 +174,10 @@ function BulkEditBody({
           </div>
           <form.Field name="text">
             {(field) => (
-              <Textarea
+              <DotenvEditor
                 value={field.state.value}
-                onChange={(e) => setText(e.target.value)}
-                spellCheck={false}
-                className="min-h-[360px] resize-none rounded-none border-0 bg-muted/20 font-mono text-xs leading-7"
+                onChange={setText}
+                className="max-h-[55vh] min-h-90 flex-1 rounded-none border-0"
               />
             )}
           </form.Field>

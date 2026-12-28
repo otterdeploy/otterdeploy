@@ -456,6 +456,26 @@ export const serverContract = {
     .meta({ path: `${basePath}/{id}/availability`, tag, method: "POST" })
     .input(setAvailabilityInput)
     .output(serverSchema),
+  // Changes the name everywhere it is stored, manifests included. Moves
+  // nothing: placements hold the server's id.
+  rename: oc
+    .meta(projectRefs({ id: "none" }))
+    .errors({
+      NOT_FOUND: { status: 404, message: "Server not found" as const },
+      NAME_TAKEN: {
+        status: 409,
+        message: "Another server already has this name or hostname" as const,
+      },
+    })
+    .meta({ path: `${basePath}/{id}/rename`, tag, method: "POST" })
+    .input(z.object({ id: serverIdField, name: z.string().trim().min(1).max(100) }))
+    .output(
+      z.object({
+        server: serverSchema,
+        /** Slugs of the projects whose stored manifest named it. */
+        projects: z.array(z.string()),
+      }),
+    ),
   setRole: oc
     .meta(projectRefs({ id: "none" }))
     .errors({

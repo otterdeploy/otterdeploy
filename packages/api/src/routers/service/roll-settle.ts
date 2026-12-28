@@ -33,6 +33,8 @@ export async function settleBaseRoll(
   reachedRuntime: boolean,
   envReadAt: Date,
 ): Promise<void> {
+  // Overtaken before it touched anything: the newer roll settles this.
+  if (result.undecided && !reachedRuntime) return;
   const resourceId = record.service.resourceId;
   await updateServiceResourceStatus(resourceId, resourceStatusAfter(result));
   if (!reachedRuntime || result.rolledBack) return;

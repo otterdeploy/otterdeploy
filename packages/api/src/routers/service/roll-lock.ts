@@ -9,9 +9,10 @@
  * roll of a service waits for the one before it; each reads the service's
  * record when its turn comes, so the last one rolls the latest saved config.
  *
- * Waiting your turn is wrong for a pause or a resume: a rollout can gate for
- * 20 minutes, and its verdict no longer matters. Such a roll overtakes: every
- * earlier one is told to stop waiting and leave things as they are.
+ * Waiting your turn is wrong for a pause, a resume or a stack's redeploy: a
+ * rollout can gate for 20 minutes, and its verdict no longer matters. Such a
+ * roll overtakes: every earlier one is told to stop waiting and leave things as
+ * they are. A stack's deploys line up the same way, under a key of their own.
  *
  * In-process is enough for the order: the API and the `service.rollout` worker
  * run in the one control-plane process (apps/server). The builder rolls from
@@ -54,6 +55,11 @@ export async function serializeRoll<T>(
     line.waiting.delete(mine);
     if (line.waiting.size === 0) lines.delete(key);
   }
+}
+
+/** The lock key for a compose stack's deploys. */
+export function stackKey(stackResourceId: string): string {
+  return `stack:${stackResourceId}`;
 }
 
 /** The lock key for a service's base roll, or one PR preview's. */

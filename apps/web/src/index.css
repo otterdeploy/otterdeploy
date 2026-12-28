@@ -316,6 +316,13 @@
      terminals keep their own (dark) theme. */
   --terminal: #f4f4f2;
   --terminal-foreground: #141412;
+  /* Syntax colours for every code editor (shared/components/code-editor).
+     Each clears 4.5:1 on its own canvas, which one fixed set cannot. */
+  --code-key: #0550ae;
+  --code-string: #116329;
+  --code-number: #953800;
+  --code-keyword: #b3202c;
+  --code-meta: #7a3fd1;
   /* The logo's slash. Distinct from `--primary` because the dark cut of
      `--primary` (oklch 0.424) only reaches 2.1:1 on the dark canvas, fine
      behind white button text, unreadable as a standalone mark. Light uses
@@ -375,6 +382,11 @@
   /* Near-black console surface. Preserves the prior hardcoded terminal look. */
   --terminal: oklch(0.12 0 0);
   --terminal-foreground: #f5f5f0;
+  --code-key: #79c0ff;
+  --code-string: #7ee787;
+  --code-number: #ffa657;
+  --code-keyword: #ff7b72;
+  --code-meta: #d2a8ff;
   --brand-accent: var(--sidebar-primary);
 }
 

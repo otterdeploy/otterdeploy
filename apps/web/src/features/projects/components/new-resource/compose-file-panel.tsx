@@ -29,15 +29,17 @@ import {
   ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { useTranslation } from "react-i18next";
 
+import { formatOrExplain } from "@/features/resources/components/compose/format-action";
+import { CodeEditor, type CodeProblem } from "@/shared/components/code-editor/code-editor";
+import { CodeWrapToggle } from "@/shared/components/code-editor/code-wrap-toggle";
 import { Button } from "@/shared/components/ui/button";
+import { cn } from "@/shared/lib/utils";
 
 import type { ComposeForm } from "./compose-wizard-shared";
 
 import { ComposeExtraFiles } from "./compose-extra-files";
-import { editorExtensions } from "./compose-wizard-editor";
 
 /** Lines in the collapsed row's summary. Empty content is 0, not 1. */
 function lineCount(content: string): number {
@@ -47,13 +49,14 @@ function lineCount(content: string): number {
 export function ComposeFilePanel({
   form,
   fileInput,
-  editorRef,
+  problem,
   parseContent,
   hasPrefill,
 }: {
   form: ComposeForm;
   fileInput: React.RefObject<HTMLInputElement | null>;
-  editorRef: React.RefObject<ReactCodeMirrorRef | null>;
+  /** The last parse's error, marked on its line. */
+  problem: CodeProblem | null;
   parseContent: (value: string) => Promise<string | undefined>;
   /** A template seeded the content: fold the file and lock it. */
   hasPrefill: boolean;
@@ -78,20 +81,19 @@ export function ComposeFilePanel({
     >
       {(field) => {
         const lines = lineCount(field.state.value);
-        const reveal = () => {
-          setOpen(true);
-          // CodeMirror holds parse diagnostics only while it is mounted, so a
-          // parse that ran with the panel folded left no marker to come back
-          // to. Re-run it on the way open so the error lands on its line.
-          void parseContent(field.state.value);
+        const format = () => {
+          const formatted = formatOrExplain(field.state.value, t);
+          if (formatted !== null) field.handleChange(formatted);
         };
 
         return (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2">
+          // Open, it takes whatever height the step has left: `flex-1` with the
+          // default min-height, so it never shrinks below its own contents.
+          <div className={cn("flex flex-col gap-2", open ? "flex-1" : "shrink-0")}>
+            <div className="flex shrink-0 items-center gap-2 rounded-lg border bg-card px-3 py-2">
               <button
                 type="button"
-                onClick={() => (open ? setOpen(false) : reveal())}
+                onClick={() => setOpen(!open)}
                 className="flex min-w-0 flex-1 items-center gap-2 text-left"
               >
                 <HugeiconsIcon
@@ -112,7 +114,7 @@ export function ComposeFilePanel({
                   size="sm"
                   type="button"
                   className="h-7 gap-1.5"
-                  onClick={reveal}
+                  onClick={() => setOpen(true)}
                 >
                   <HugeiconsIcon icon={ViewIcon} className="size-3.5" />
                   {t("compose.view")}
@@ -137,6 +139,19 @@ export function ComposeFilePanel({
                   variant="outline"
                   size="sm"
                   type="button"
+                  className="h-7"
+                  disabled={!field.state.value.trim() || problem !== null}
+                  onClick={format}
+                >
+                  {t("codeEditor.format")}
+                </Button>
+              ) : null}
+
+              {open && editing ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
                   className="h-7 gap-1.5"
                   onClick={() => fileInput.current?.click()}
                 >
@@ -145,11 +160,13 @@ export function ComposeFilePanel({
                 </Button>
               ) : null}
 
+              {open ? <CodeWrapToggle /> : null}
+
               {/* Always mounted: `fileInput` is the ref Upload clicks through. */}
               <input
                 ref={fileInput}
                 type="file"
-                accept=".yml,.yaml,text/yaml"
+                accept=".yml,.yaml,.json,text/yaml,application/json"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -160,32 +177,16 @@ export function ComposeFilePanel({
 
             {open ? (
               <>
-                <div
-                  className={
-                    editing
-                      ? "overflow-hidden rounded-lg border border-input bg-input/30 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
-                      : "overflow-hidden rounded-lg border border-input bg-muted/20"
-                  }
-                >
-                  <CodeMirror
-                    ref={editorRef}
-                    value={field.state.value}
-                    onChange={(v) => field.handleChange(v)}
-                    editable={editing}
-                    theme="none"
-                    extensions={editorExtensions}
-                    basicSetup={{
-                      lineNumbers: true,
-                      foldGutter: false,
-                      highlightActiveLine: editing,
-                      highlightActiveLineGutter: false,
-                      autocompletion: false,
-                      bracketMatching: true,
-                    }}
-                    spellCheck={false}
-                    className="max-h-[44vh] min-h-64 overflow-auto text-[12.5px]"
-                  />
-                </div>
+                <CodeEditor
+                  sizing="fill"
+                  language="yaml"
+                  label={t("compose.fileLabel")}
+                  value={field.state.value}
+                  onChange={(v) => field.handleChange(v)}
+                  readOnly={!editing}
+                  problem={problem}
+                  className="min-h-96"
+                />
                 <ComposeExtraFiles form={form} />
               </>
             ) : null}

@@ -25,7 +25,8 @@ import { cn } from "@/shared/lib/utils";
 
 import { PanelRail } from "./panel-rail";
 import { PanelSectionsProvider } from "./panel-sections";
-import { PANEL_TAB_BODY_CLASS } from "./panel-tab";
+import { PANEL_TAB_BODY_CLASS, PANEL_TAB_FILL_CLASS } from "./panel-tab";
+import { PanelTabMark } from "./panel-tab-mark";
 import { usePanelExpanded } from "./panel-width";
 
 export interface PanelTabDef<T extends string = string> {
@@ -35,6 +36,12 @@ export interface PanelTabDef<T extends string = string> {
   /** Count shown at the rail's trailing edge. The horizontal strip has no room
    *  for it, which is part of what the rail buys. */
   count?: number;
+  /** The tab takes the pane's exact height and scrolls inside itself, for an
+   *  editor. Everything else grows down the pane, which scrolls. */
+  fill?: boolean;
+  /** Puts a dot after the label, and says what it means to a screen reader
+   *  ("unsaved changes"). */
+  mark?: string;
 }
 
 export interface PanelRailChild {
@@ -97,6 +104,7 @@ export function PanelTabsChrome<T extends string>({
                   disabled={tab.disabled}
                 >
                   {tab.label}
+                  <PanelTabMark mark={tab.mark} />
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -126,17 +134,19 @@ export function PanelTabsLayout<T extends string>({
 }) {
   return (
     <PanelTabsChrome {...chrome}>
-      <PaneBody>{children}</PaneBody>
+      <PaneBody fill={chrome.tabs.find((tab) => tab.value === chrome.value)?.fill ?? false}>
+        {children}
+      </PaneBody>
     </PanelTabsChrome>
   );
 }
 
-function PaneBody({ children }: { children: ReactNode }) {
+function PaneBody({ children, fill }: { children: ReactNode; fill: boolean }) {
   const scrollRef = useContext(PaneScrollContext);
   return (
     <div className="relative min-h-0 min-w-0 flex-1">
       <div ref={scrollRef} className="h-full overflow-y-auto">
-        <div className={PANEL_TAB_BODY_CLASS}>{children}</div>
+        <div className={fill ? PANEL_TAB_FILL_CLASS : PANEL_TAB_BODY_CLASS}>{children}</div>
       </div>
     </div>
   );

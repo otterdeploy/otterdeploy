@@ -3,8 +3,8 @@
  * today, and the facts they cannot. Scheduling and cluster role are swarm
  * procedures and are not shown on plain Docker, where they could only explain
  * that they do not apply; the firewall re-apply and removal work on every
- * runtime. Name, thresholds and reporting cadence have no
- * write procedure yet and are not offered as editable.
+ * runtime. Thresholds and reporting cadence have no write procedure yet and
+ * are not offered as editable.
  */
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ import { orpc } from "@/shared/server/orpc";
 
 import { machineRegistration } from "./server-detail-overview-parts";
 import { KeyValueList } from "./server-detail-parts";
+import { ServerRename } from "./server-rename";
 import { AvailabilitySelect } from "./servers-row";
 import { ServerDeleteButton } from "./servers-row-delete";
 import { RemoveFromSwarmAction, RoleChangeAction } from "../../-components/servers-swarm-actions";
@@ -160,6 +161,14 @@ export function ServerSettingsTab({
   const local = isControlPlaneRow(server);
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <SettingsSection title="General">
+        <SettingsRow
+          title="Name"
+          description="Nothing moves or restarts. Stored manifests that name this server change with it."
+          control={<ServerRename key={server.id} server={server} />}
+        />
+      </SettingsSection>
+
       {swarmView?.swarm ? (
         <SwarmSections server={server} node={node} swarmView={swarmView} onRemoved={onRemoved} />
       ) : null}

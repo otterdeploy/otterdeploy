@@ -24,6 +24,7 @@ import {
   ManifestVersionConflictError,
   ProjectNotFoundError,
 } from "./errors";
+import { withReadableComposeFiles } from "./manifest-compose-enrich";
 import { forgetAppliedEverywhere } from "./manifest-environment-applied";
 import { publishManifestChanged } from "./project-event-bus";
 
@@ -140,7 +141,7 @@ export async function saveManifest(
   const [updatedRow] = await db
     .update(project)
     .set({
-      manifest: input.manifest,
+      manifest: withReadableComposeFiles(input.manifest),
       manifestVersion: sql`${project.manifestVersion} + 1`,
     })
     .where(

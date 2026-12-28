@@ -21,7 +21,7 @@ import type {
 } from "./create";
 import type { StackVariableSeed } from "./stack-env";
 
-import { parseCompose, summarizeCompose } from "../../stack/compose";
+import { parseCompose, readableComposeEntry, summarizeCompose } from "../../stack/compose";
 import { isUniqueViolation } from "../project/views";
 import { enqueueInlineComposeBuild } from "./build-trigger";
 import { deployCompose } from "./deploy";
@@ -46,13 +46,15 @@ interface ResolvedInline {
 function resolveInlineInput(
   input: ComposeCreateInput,
 ): Result<ResolvedInline, ComposeCreateFailure> {
-  const files = input.files ?? [];
-  const picked = files.length > 0 ? pickComposeFile(files, input.composePath) : null;
-  const composeContent = picked?.content ?? input.composeContent;
+  const sent = input.files ?? [];
+  const picked = sent.length > 0 ? pickComposeFile(sent, input.composePath) : null;
+  const raw = picked?.content ?? input.composeContent;
   const composePath = picked?.path ?? input.composePath ?? null;
-  if (!composeContent) {
+  if (!raw) {
     return Result.err(invalid("Compose file is empty"));
   }
+  // An API client may send JSON or one-line YAML. It is stored readable.
+  const { content: composeContent, files } = readableComposeEntry(raw, sent, composePath);
   const parsed = parseCompose(composeContent);
   if (parsed.isErr()) {
     return Result.err(invalid(parsed.error.message));

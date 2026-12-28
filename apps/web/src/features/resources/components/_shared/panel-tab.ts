@@ -42,6 +42,14 @@ export function resolvePanelTab<T extends string>(
  */
 export const PANEL_TAB_BODY_CLASS = "relative pb-12";
 
+/**
+ * The body of a tab that fills the pane instead of growing down it: the
+ * content is a flex column of exactly the pane's height and scrolls whatever it
+ * wants to scroll itself. When its minimum heights do not fit (a very short
+ * window), it overflows into the pane's own scroll rather than being cut off.
+ */
+export const PANEL_TAB_FILL_CLASS = "relative flex h-full flex-col";
+
 /** Which log the Logs tab shows. `runtime` is the container's live output;
  *  `build` and `deploy` are a specific deployment's pipeline / rollout logs. */
 export type LogSource = "runtime" | "build" | "deploy";

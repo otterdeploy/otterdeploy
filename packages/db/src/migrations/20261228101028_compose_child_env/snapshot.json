@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "70923047-a6b9-4c1a-88d4-a34fae7fc6e5",
+  "prevIds": [
+    "ae2aa4a6-ccec-4900-93d0-6a9120548824"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "compose_child_env"
+      ],
+      "writes": [
+        "s|tbl|public.compose_child_env",
+        "n|tbl|public.compose_child_env",
+        "e|tbl|public.compose_child_env",
+        "n|rel|public.compose_child_env",
+        "n|type|public.compose_child_env",
+        "n|rel|public.compose_child_env_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "compose_child_env"
+      ],
+      "writes": [
+        "s|fk|public.compose_child_env.compose_child_env_anlMx0RryRgU_fkey",
+        "n|fk|public.compose_child_env.compose_child_env_anlMx0RryRgU_fkey",
+        "e|fk|public.compose_child_env.compose_child_env_anlMx0RryRgU_fkey",
+        "n|con|public.compose_child_env.compose_child_env_anlMx0RryRgU_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.compose_child_env",
+        "n|sch|public",
+        "n|tbl|public.service_resource",
+        "n|sch|public",
+        "n|col|public.compose_child_env.service_resource_id",
+        "n|col|public.service_resource.resource_id",
+        "e|uniqueness|public.service_resource.resource_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "compose_child_env",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "compose_child_env",
+        "name": "service_resource_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "compose_child_env",
+        "name": "file_env",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "compose_child_env",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "compose_child_env",
+        "name": "compose_child_env_anlMx0RryRgU_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "service_resource_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "service_resource",
+        "columnsTo": [
+          "resource_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "compose_child_env",
+        "name": "compose_child_env_pkey",
+        "columns": [
+          "service_resource_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

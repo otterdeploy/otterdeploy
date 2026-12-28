@@ -6,7 +6,7 @@ import type { ResourceContext } from "../lib/resolve";
 import { shortId } from "../lib/format";
 import { cmd } from "../lib/name";
 import { resolveResource } from "../lib/resolve";
-import { abort, detail, hint, ok, paint, section } from "../lib/ui";
+import { abort, detail, hint, ok, paint, section, warn } from "../lib/ui";
 import { waitForDeployments } from "../lib/wait";
 import { redeployNonGit } from "./redeploy-source";
 
@@ -96,6 +96,7 @@ async function redeployCompose(
   const result = await ctx.client.compose.redeploy({
     projectId: ctx.projectId,
     resourceId: ctx.resourceId,
+    actionId: crypto.randomUUID(),
   });
 
   if (!result.ok) {
@@ -110,6 +111,7 @@ async function redeployCompose(
     );
   }
 
+  if (!opts.json) for (const warning of result.warnings ?? []) warn(warning);
   await announceAndWait(ctx, opts, { status: result.status, payload: result });
 }
 

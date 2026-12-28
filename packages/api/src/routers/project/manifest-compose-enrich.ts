@@ -1,6 +1,12 @@
 import type { Change, Manifest } from "../../stack/manifest";
 
-import { parseCompose, summarizeCompose } from "../../stack/compose";
+import {
+  parseCompose,
+  readableComposeEntry,
+  readableComposeFile,
+  summarizeCompose,
+} from "../../stack/compose";
+import { pickComposeFile } from "../compose/util";
 
 /**
  * Attach a parsed service summary to each compose `create` change so the graph
@@ -27,4 +33,20 @@ export function enrichComposeCreates(changes: Change[], manifest: Manifest): Cha
       },
     };
   });
+}
+
+/** Inline stacks declared as JSON or one-line YAML are kept readable, so a
+ *  `pull` or an export hands back a file a person can edit. */
+export function withReadableComposeFiles(manifest: Manifest): Manifest {
+  return {
+    ...manifest,
+    composes: Object.fromEntries(
+      Object.entries(manifest.composes).map(([name, spec]) => {
+        if (spec.source !== "inline") return [name, spec];
+        if (!spec.files) return [name, { ...spec, content: readableComposeFile(spec.content) }];
+        const picked = pickComposeFile(spec.files, spec.composePath);
+        return [name, { ...spec, ...readableComposeEntry(spec.content, spec.files, picked?.path) }];
+      }),
+    ),
+  };
 }
