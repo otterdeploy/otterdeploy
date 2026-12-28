@@ -3,6 +3,7 @@
  * provisioner-shaped `SwarmServiceSpec` consumed by `swarm/*`.
  */
 
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type { ProjectId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
@@ -10,6 +11,8 @@ import { project } from "@otterdeploy/db/schema/project";
 import { Result } from "better-result";
 import { eq } from "drizzle-orm";
 
+import { mayAdd } from "../../lib/capabilities";
+import { deployLogOf } from "../../lib/deploy-log";
 import {
   previewIdOf,
   runtimeServiceName,
@@ -19,10 +22,11 @@ import {
 import { isGrantableHostBind, withoutUngrantedHostBinds } from "../../lib/host-binds";
 import { ensurePreviewDatabaseAccess } from "../../runtime/preview-network-access";
 import { resolveComposeKeyAlias } from "../../stack/compose";
+import { capabilityNotice } from "../../stack/compose/grants";
 import { materializeServiceMounts, type SpecMount, type SwarmServiceSpec } from "../../swarm";
 import { type ResolvedRegistryLogin, resolveRegistryLogin } from "../../swarm/registry-auth";
 import { resolvePlacementForProject } from "../../swarm/resolve-placement";
-import { loadStackHostBindGrants } from "../compose/queries";
+import { loadStackGrants } from "../compose/grants";
 import { getLatestDeploymentForResource } from "../project/deployments";
 import { type ServiceRecord } from "./queries";
 import { containerCommand } from "./start-command";
@@ -34,8 +38,30 @@ async function grantedMounts(record: ServiceRecord): Promise<ServiceRecord["moun
   if (!record.mounts.some((m) => m.type === "bind" && m.source && isGrantableHostBind(m.source))) {
     return record.mounts;
   }
-  const grants = await loadStackHostBindGrants(record.service.stackId);
+  const grants = await loadStackGrants(record.service.stackId);
   return withoutUngrantedHostBinds(record.mounts, grants);
+}
+
+/** The service's container options without the capabilities its stack was not
+ *  allowed. Checked here because every deploy comes through here: a grant taken
+ *  back is gone with the next one. */
+async function grantedOptions(
+  record: ServiceRecord,
+  deploymentId: string | undefined,
+): Promise<ContainerOptions | null> {
+  const options = record.service.containerOptions;
+  if (!options?.capAdd?.some((cap) => !mayAdd(cap, []))) return options;
+  const { capabilities } = await loadStackGrants(record.service.stackId);
+  const [allowed, refused] = [
+    options.capAdd.filter((cap) => mayAdd(cap, capabilities)),
+    options.capAdd.filter((cap) => !mayAdd(cap, capabilities)),
+  ];
+  if (refused.length > 0) {
+    const deployLog = deployLogOf(deploymentId, "deploy");
+    for (const capability of refused) deployLog.line(`Warning: ${capabilityNotice(capability)}`);
+    await deployLog.close();
+  }
+  return { ...options, capAdd: allowed };
 }
 
 const SHA256_DIGEST = /^sha256:[0-9a-f]{64}$/;
@@ -147,6 +173,7 @@ export async function buildSwarmSpec(
     command: containerCommand(record.service),
     entrypoint: record.service.entrypoint,
     user: record.service.containerUser,
+    options: await grantedOptions(record, latestDeployment?.id),
     env: resolvedEnv,
     replicas: record.service.replicas,
     restart: {

@@ -286,7 +286,7 @@ export async function planStackDeploy(
       record.compose.source !== "git" ||
       Boolean(input.sourceDir) ||
       parsed.value.services.every((svc) => svc.envFile.length === 0),
-    warnings: stackWarnings(parsed.value, record.compose),
+    warnings: await stackWarnings(parsed.value, record.compose, projectVars),
     // Not an error: the stack's own value is the one it should use. Said out
     // loud because the same name on the project page no longer reaches it.
     notes: [...shadowedProjectKeysNotes(stackVars.shadowedProjectKeys), ...envNotes],

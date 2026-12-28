@@ -7,6 +7,7 @@
  * one normal shape, which maps near-1:1 onto `SwarmServiceSpec` for deploy and
  * onto `ComposeServiceSummary` for the UI. See docs/designs/compose.md.
  */
+import type { JsonObject } from "@otterdeploy/shared/json";
 
 export interface ParsedPort {
   /** Container port the service listens on. */
@@ -71,6 +72,9 @@ export interface ParsedComposeService {
   entrypoint: string[] | null;
   /** Who the container runs as (`root`, `1000:1000`), null for the image's own. */
   user: string | null;
+  /** `shm_size`, `ulimits`, `cap_add` and the like, as the file has them:
+   *  their variables are only known at deploy (./container-options.ts). */
+  container: JsonObject;
   /** `environment` entries that carry a value (`KEY=value`, `KEY: value`). */
   env: Record<string, string>;
   /**

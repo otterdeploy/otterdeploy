@@ -79,6 +79,7 @@ const fakeRecord: ServiceRecord = {
     restartWindowMs: null,
     stopGracePeriodMs: null,
     containerUser: null,
+    containerOptions: null,
     stopSignal: null,
     healthcheckCmd: null,
     healthcheckIntervalMs: null,

@@ -112,24 +112,26 @@ function joinPath(fromDir: string, rel: string): string {
   return segments.join("/");
 }
 
-/** A `KEY=value` bag in either spelling, read into a map. `null` when the value
- *  is neither a mapping nor a list of strings. */
-function toKeyValueMap(value: JsonValue): Obj | null {
+/** A `KEY=value` bag in either spelling, read into a map (`host:address` in
+ *  `extra_hosts`). `null` when the value is neither a mapping nor a list of
+ *  strings. */
+function toKeyValueMap(value: JsonValue, key?: string): Obj | null {
   if (isObj(value)) return { ...value };
   if (!Array.isArray(value)) return null;
   const out: Obj = {};
   for (const entry of value) {
     if (typeof entry !== "string") return null;
-    const eq = entry.indexOf("=");
+    const eq =
+      key === "extra_hosts" && !entry.includes("=") ? entry.indexOf(":") : entry.indexOf("=");
     if (eq === -1) out[entry] = null;
     else out[entry.slice(0, eq)] = entry.slice(eq + 1);
   }
   return out;
 }
 
-function mergeKeyValues(base: JsonValue, local: JsonValue): JsonValue {
-  const baseMap = toKeyValueMap(base);
-  const localMap = toKeyValueMap(local);
+function mergeKeyValues(base: JsonValue, local: JsonValue, key: string): JsonValue {
+  const baseMap = toKeyValueMap(base, key);
+  const localMap = toKeyValueMap(local, key);
   // An unreadable shape is author error; the local value is what they wrote
   // last, so let it stand rather than guessing at a merge.
   if (!baseMap || !localMap) return local;
@@ -185,7 +187,7 @@ function mergeMapping(base: Obj, local: Obj): Obj {
       out[key] = value;
       continue;
     }
-    if (KEY_VALUE.has(key)) out[key] = mergeKeyValues(existing, value);
+    if (KEY_VALUE.has(key)) out[key] = mergeKeyValues(existing, value, key);
     else if (isObj(existing) && isObj(value)) out[key] = mergeMapping(existing, value);
     else out[key] = value;
   }
@@ -197,7 +199,7 @@ function mergeMapping(base: Obj, local: Obj): Obj {
  *  where the local value simply wins. */
 function mergeValue(key: string, base: JsonValue, local: JsonValue): JsonValue {
   if (key === "volumes") return mergeVolumes(base, local);
-  if (KEY_VALUE.has(key)) return mergeKeyValues(base, local);
+  if (KEY_VALUE.has(key)) return mergeKeyValues(base, local, key);
   if (CONCATENATED.has(key)) return concatUnique(base, local);
   if (MERGED_MAPPINGS.has(key)) {
     if (isObj(base) && isObj(local)) return mergeMapping(base, local);

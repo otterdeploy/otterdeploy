@@ -14,14 +14,15 @@ import { Result } from "better-result";
 import { createHash } from "node:crypto";
 
 import type { ParsedCompose } from "../../stack/compose";
+import type { ComposeRecord } from "./queries";
 
 import { createStackDeployLog } from "../../lib/deploy-log";
 import { insertDeployment, markDeploymentFailed } from "../project/deployments";
 import { markDeploymentOvertaken } from "../project/deployments-overtaken";
 import { serializeRoll, stackKey } from "../service/roll-lock";
 import { finalizeStackDeployment, type StackDeployStatus } from "./deploy-finalize";
+import { stackGrants } from "./grants";
 import { loadManifestServiceEnv } from "./manifest-service-env";
-import { type ComposeRecord, stackHostBindGrants } from "./queries";
 import { reconcileStackServices } from "./reconcile";
 
 export class ComposeDeployError extends Error {
@@ -74,9 +75,12 @@ const rolling = new Map<string, string>();
 
 /** Hashed, because the variables in it are secrets. */
 function fingerprint(plan: StackDeployPlan): string {
-  const { builtImages, files } = plan.record.compose;
+  const { compose } = plan.record;
+  const { builtImages, files } = compose;
   return createHash("sha256")
-    .update(JSON.stringify([plan.content, plan.projectVars, builtImages, files]))
+    .update(
+      JSON.stringify([plan.content, plan.projectVars, builtImages, files, stackGrants(compose)]),
+    )
     .digest("hex");
 }
 
@@ -202,7 +206,7 @@ async function rollOutNow(
             repoBindSources: plan.repoBindSources,
             // From the stack's row, written only by the install-admin grant
             // . Never from the file, which a member controls.
-            hostBindGrants: stackHostBindGrants(record.compose),
+            hostBindGrants: stackGrants(record.compose),
             deployLog: (line) => dlog.line(line),
             overtaken,
             followEnv: plan.followEnv,

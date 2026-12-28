@@ -1,3 +1,4 @@
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type { RequestLogger } from "evlog";
 
 import { Docker } from "@otterdeploy/docker";
@@ -88,6 +89,8 @@ export interface SwarmServiceSpec {
   command?: string[] | null; // CMD
   entrypoint?: string[] | null; // ENTRYPOINT
   user?: string | null; // USER; null/omitted = the image's own
+  /** Limits, capabilities, /etc/hosts and the like (compose stacks). */
+  options?: ContainerOptions | null;
   env: Record<string, string>;
 
   replicas: number;

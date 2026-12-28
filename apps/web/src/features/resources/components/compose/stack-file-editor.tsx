@@ -1,3 +1,5 @@
+import type { StackGrants } from "@otterdeploy/api/stack/compose/grants";
+
 /**
  * The Compose tab's editor: every file of an inline stack, one at a time, over
  * a footer that always says what is unsaved, what is wrong, and what a save
@@ -15,14 +17,18 @@ import { toast } from "sonner";
 import { CodeEditor, type CodeEditorHandle } from "@/shared/components/code-editor/code-editor";
 import { languageForPath } from "@/shared/components/code-editor/languages";
 
+import type { StackAccess } from "./stack-file-notices";
+
 import { formatOrExplain } from "./format-action";
 import { StackFileBar } from "./stack-file-bar";
 import { StackFileFooter } from "./stack-file-footer";
 import {
+  composeMissingGrants,
   composeProblem,
   composeWarnings,
   isEdited,
   isOutdated,
+  NO_GRANTS,
   savePayload,
   type StackFiles,
   textOf,
@@ -31,13 +37,31 @@ import { useStackFileEdits } from "./use-stack-file-edits";
 
 export type SaveStackFiles = (payload: ReturnType<typeof savePayload>) => Promise<StackFiles>;
 
+/** What the server knows of a deployed stack. */
+interface LiveStack {
+  /** About the file as it is saved: some of it only the server can tell. */
+  warnings: readonly string[];
+  held: StackGrants;
+  changeAccess: StackAccess["change"];
+}
+
+/** What the footer says about the compose file as it is on screen. */
+function noticesOf(text: string, edited: boolean, live: LiveStack | undefined) {
+  if (!live) return { warnings: composeWarnings(text, NO_GRANTS) };
+  const { held, changeAccess } = live;
+  return {
+    warnings: edited ? composeWarnings(text, held) : live.warnings,
+    access: { held, missing: composeMissingGrants(text, held), change: changeAccess },
+  };
+}
+
 export function StackFileEditor({
   stackKey,
   stack,
   onSave,
   saving,
   redeploy,
-  dockerSocketGranted = false,
+  live,
 }: {
   /** What unsaved edits are remembered under. */
   stackKey: string;
@@ -48,7 +72,7 @@ export function StackFileEditor({
   /** Absent for a staged stack: nothing is running yet, so saving only changes
    *  what the first deploy will use. */
   redeploy?: { run: () => void; pending: boolean };
-  dockerSocketGranted?: boolean;
+  live?: LiveStack;
 }) {
   const { t } = useTranslation();
   const editor = useRef<CodeEditorHandle>(null);
@@ -62,7 +86,8 @@ export function StackFileEditor({
   const open = files.find((file) => file.path === openPath) ?? files[0];
   if (!open || !compose) return null;
 
-  const problem = composeProblem(textOf(compose, edits));
+  const composeText = textOf(compose, edits);
+  const problem = composeProblem(composeText);
   const edited = files.filter((file) => isEdited(file, edits));
   const canSave = !problem && !saving && (edited.length > 0 || stack.converted);
 
@@ -125,7 +150,7 @@ export function StackFileEditor({
       />
       <StackFileFooter
         problem={problem}
-        warnings={composeWarnings(textOf(compose, edits), dockerSocketGranted)}
+        {...noticesOf(composeText, isEdited(compose, edits), live)}
         onGoToProblem={goToProblem}
         editedCount={edited.length}
         outdated={files.some((file) => isOutdated(file, edits))}

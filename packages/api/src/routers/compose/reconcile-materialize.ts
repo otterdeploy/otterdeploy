@@ -7,6 +7,7 @@
 
 import type { EnvironmentId, ResourceId } from "@otterdeploy/shared/id";
 
+import type { ServiceResourceRow } from "../service/queries";
 import type { StackReconcileContext } from "./reconcile";
 
 // Via the barrel, as reconcile.ts did before the split, importing the deep
@@ -19,6 +20,7 @@ import {
   upsertServiceMount,
 } from "../service/queries";
 import { pickInternalHostname, pickResourceName, type toServiceFields } from "./reconcile-map";
+import { withSettledHostname } from "./stack-hostname";
 
 /**
  * Re-apply the binds the platform owns on UPDATE, not just on create:
@@ -77,6 +79,11 @@ function isStagedRepoBind(
   return source.startsWith(`${ctx.stackDir.replace(/\/+$/, "")}/`);
 }
 
+type ExistingService = Pick<
+  ServiceResourceRow,
+  "resourceId" | "internalHostname" | "containerOptions"
+>;
+
 export /**
  * Bring ONE compose service's `service_resource` row in line with the file:
  * update the existing row's structure, or create it (plus its one-time seeds)
@@ -93,9 +100,8 @@ async function materializeServiceRow(input: {
   ctx: StackReconcileContext;
   composeServiceName: string;
   mapped: ReturnType<typeof toServiceFields>;
-  existingResourceId: ResourceId | undefined;
-  /** The existing row's stored hostname, when updating one. */
-  existingInternalHostname?: string;
+  /** The service's row, when it has one already. */
+  existing: ExistingService | undefined;
   /** The owning stack's environment. A child belongs wherever its stack does.
    *  Read from the stack row rather than threaded through every context
    *  construction site, so it cannot go missing on one path and it follows the
@@ -104,25 +110,29 @@ async function materializeServiceRow(input: {
   /** Owning stack's resource name. Children are namespaced by it. */
   stackResourceName: string;
 }): Promise<{ resourceId: ResourceId; isCreate: boolean; internalHostname: string }> {
-  const { ctx, mapped } = input;
-  if (input.existingResourceId) {
+  const { ctx, mapped, existing } = input;
+  if (existing) {
     // Structure (image/command/replicas/healthcheck/resources) tracks the
     // file. Ports + name are left alone; env follows the file as far as nobody
     // changed it, once every row exists (./env-follow.ts).
     // composeService rides along so pre-column children (NULL after the
     // backfill missed them) heal on their next reconcile.
-    await updateServiceRecord(input.existingResourceId, {
+    await updateServiceRecord(existing.resourceId, {
       ...mapped.fields,
+      containerOptions: withSettledHostname(
+        mapped.fields.containerOptions ?? {},
+        existing.containerOptions,
+      ),
       composeService: input.composeServiceName,
     });
-    await ensurePlatformBinds(input.existingResourceId, mapped.mounts, ctx);
+    await ensurePlatformBinds(existing.resourceId, mapped.mounts, ctx);
     // The stored hostname, not the mapped bare one: an existing child may have
     // been renamed on ITS create, and the rename map the caller builds has to
     // describe what DNS actually answers.
     return {
-      resourceId: input.existingResourceId,
+      resourceId: existing.resourceId,
       isCreate: false,
-      internalHostname: input.existingInternalHostname ?? mapped.internalHostname,
+      internalHostname: existing.internalHostname,
     };
   }
 

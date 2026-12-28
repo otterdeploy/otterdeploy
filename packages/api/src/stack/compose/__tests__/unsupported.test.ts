@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 
+import { withoutGrantNotices } from "../grants";
 import { parseCompose } from "../parse";
-import { withoutGrantNotices } from "../volumes";
 
 const parse = (yaml: string) => parseCompose(yaml).unwrap();
 /** One service `web`, with these lines in it. */
@@ -30,17 +30,10 @@ describe("user", () => {
 
 describe("a service's keys", () => {
   it.each([
-    "shm_size: 1gb",
-    "tmpfs: /run",
-    "ulimits: { nofile: 65535 }",
-    "cap_add: [NET_ADMIN]",
-    "cap_drop: [ALL]",
-    "sysctls: { net.core.somaxconn: 1024 }",
-    "init: true",
-    'extra_hosts: ["db:10.0.0.1"]',
     "privileged: true",
+    "devices: [/dev/dri]",
+    "domainname: example.com",
     "read_only: true",
-    "working_dir: /app",
     "container_name: web",
     "network_mode: host",
     "dns: 1.1.1.1",
@@ -54,13 +47,13 @@ describe("a service's keys", () => {
 
   it("nested ones by their path, all of a service in one line", () => {
     const file = web(
-      "init: true",
+      "read_only: true",
       "build: { context: ., target: prod }",
       "deploy: { replicas: 2, placement: { constraints: [a] }, resources: { reservations: { cpus: 1 } } }",
       "healthcheck: { test: [CMD, a], start_interval: 1s }",
     );
     expect(file.warnings).toEqual([
-      'service "web": not supported and ignored: `init`, `build.target`, `deploy.placement`, ' +
+      'service "web": not supported and ignored: `read_only`, `build.target`, `deploy.placement`, ' +
         "`deploy.resources.reservations`, `healthcheck.start_interval`",
     ]);
   });
@@ -88,38 +81,44 @@ describe("a service's keys", () => {
       "tty: false",
       "extra_hosts: []",
       "x-note: hi",
+      "hostname: broker",
+      "working_dir: /app",
+      "init: true",
+      "shm_size: 1gb",
+      "tmpfs: /run",
+      "ulimits: { nofile: 65535 }",
+      "cap_add: [NET_BIND_SERVICE]",
+      "cap_drop: [ALL]",
+      "sysctls: { net.core.somaxconn: 1024 }",
     );
     expect(file.warnings).toEqual([]);
   });
 
   it("the ones that would mislead say what happens instead", () => {
     const file = web(
-      "hostname: broker",
       "restart: on-failure:5",
       "depends_on: { db: { condition: service_healthy }, cache: { condition: service_started } }",
-      'volumes: ["/data", { type: tmpfs, target: /run }]',
+      'volumes: ["/data"]',
     );
     expect(file.services[0]?.restart).toBe("on-failure");
     expect(file.warnings).toEqual([
       expect.stringContaining("the retry limit in `restart: on-failure:5` is ignored"),
-      expect.stringContaining("`hostname` is ignored. The container always has the name of its"),
       expect.stringContaining("does not wait for db."),
       expect.stringContaining(
         "the volume at /data has no name and is not mounted. Name it (`data:/data`)",
       ),
-      expect.stringContaining("the tmpfs mount at /run is not supported"),
     ]);
   });
 
   it("a key that comes in through `extends` counts too", () => {
     const { warnings } = parse(`
 services:
-  base: { image: x, cap_add: [NET_ADMIN] }
+  base: { image: x, privileged: true }
   web: { extends: base }
 `);
     expect(warnings).toEqual([
-      'service "base": not supported and ignored: `cap_add`',
-      'service "web": not supported and ignored: `cap_add`',
+      'service "base": not supported and ignored: `privileged`',
+      'service "web": not supported and ignored: `privileged`',
     ]);
   });
 });
@@ -148,11 +147,16 @@ networks:
 it("a grant that was given is not asked for again, everything else stays", () => {
   const { warnings } = web(
     'volumes: ["/var/run/docker.sock:/var/run/docker.sock", "/etc:/host"]',
-    "init: true",
+    "cap_add: [NET_ADMIN, SYS_ADMIN]",
+    "privileged: true",
   );
-  expect(warnings).toHaveLength(3);
-  expect(withoutGrantNotices(warnings)).toEqual([
-    expect.stringContaining("`init`"),
+  expect(warnings).toHaveLength(5);
+  const some = withoutGrantNotices(warnings, { dockerSocket: true, capabilities: ["NET_ADMIN"] });
+  expect(some).toEqual([
+    expect.stringContaining("`privileged`"),
+    expect.stringContaining("`cap_add: SYS_ADMIN` is left out until an installation administrator"),
     expect.stringContaining('host path "/etc" is not mounted'),
   ]);
+  const none = withoutGrantNotices(warnings, { dockerSocket: false, capabilities: [] });
+  expect(none).toEqual(warnings);
 });

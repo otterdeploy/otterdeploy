@@ -4,6 +4,7 @@ import type {
   ComposeFile,
   ComposeServiceSummary,
 } from "@otterdeploy/shared/compose";
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type {
   ReleasePhase,
   ReleaseState,
@@ -705,6 +706,10 @@ export const serviceResource = pgTable(
     // Who the container runs as (compose `user`): a name or id the image knows,
     // `uid:gid` included. Null = the image's own USER.
     containerUser: text("container_user"),
+    // How the container is set up beyond that (compose `shm_size`, `ulimits`,
+    // `cap_add`, ...). Null = never asked, which for a stack's child also means
+    // it was last deployed before its file's `hostname` was honoured.
+    containerOptions: jsonb("container_options").$type<ContainerOptions>(),
     // The signal that asks the process to stop (compose `stop_signal`). Null =
     // the image's own STOPSIGNAL (Postgres: SIGINT), else SIGTERM.
     stopSignal: text("stop_signal"),
@@ -935,6 +940,14 @@ export const composeResource = pgTable(
     // silently revokes or orphans the decision it recorded.
     dockerSocketGrantedAt: timestamp("docker_socket_granted_at"),
     dockerSocketGrantedBy: text("docker_socket_granted_by"),
+    // The Linux capabilities beyond Docker's own set that an installation
+    // administrator allowed THIS stack, by name (`cap_add`). Written the same
+    // way as the socket grant, by `compose.setCapabilityGrant` alone.
+    grantedCapabilities: text("granted_capabilities")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    capabilitiesGrantedBy: text("capabilities_granted_by"),
     forceUpdateCounter: integer("force_update_counter").notNull().default(0),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")

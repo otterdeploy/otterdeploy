@@ -5,6 +5,7 @@
  * from the orchestration.
  */
 import type { BuildConfig } from "@otterdeploy/shared/build-config";
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type {
   EnvironmentId,
   GitRepoId,
@@ -46,6 +47,8 @@ export interface CreateServiceInput {
   entrypoint?: string[] | null;
   /** Who the container runs as; null = the image's own user. */
   containerUser?: string | null;
+  /** Limits, capabilities, /etc/hosts and the like; null = none asked for. */
+  containerOptions?: ContainerOptions | null;
   replicas?: number;
 
   restartCondition?: "none" | "on-failure" | "any";
@@ -114,6 +117,7 @@ export function serviceCoreColumns(input: CreateServiceInput) {
     command: input.command ?? null,
     entrypoint: input.entrypoint ?? null,
     containerUser: input.containerUser ?? null,
+    containerOptions: input.containerOptions ?? null,
     replicas: input.replicas ?? 1,
     extraNetworks: input.extraNetworks ?? [],
   };

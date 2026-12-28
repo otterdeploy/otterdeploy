@@ -178,7 +178,7 @@ services:
     # The Erlang node name is rabbit@<hostname>, and the node's data lives in
     # /var/lib/rabbitmq/mnesia/<node name>. That hostname has to stay the same
     # across redeploys, and it does: the platform names every container after
-    # its service. A \`hostname:\` here would not be read.
+    # its service unless the file sets a \`hostname\`.
     environment:
       RABBITMQ_DEFAULT_USER: \${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: \${RABBITMQ_PASSWORD}

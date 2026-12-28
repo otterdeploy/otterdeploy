@@ -15,6 +15,8 @@
  * apply. A pinned server (`placementServerId`) becomes a hard node
  * constraint, resolved by the caller to the otterd node id.
  */
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
+
 import {
   type ServiceSpec,
   type ServiceSpecInput,
@@ -23,10 +25,12 @@ import {
   serviceSpecInput,
   validateServiceSpec,
 } from "@otterdeploy/otterd-proto";
+import { omitUndefined } from "@otterdeploy/shared/object";
 import { Result } from "better-result";
 
 import type { ContainerSpec, DatabaseSpec } from "../runtime/types";
 
+import { swarmTmpfsMounts } from "../swarm/container-options";
 import { getEngineAdapter, resolveDatabaseMount } from "../swarm/database-engines";
 
 export interface TranslateRefusal {
@@ -78,11 +82,30 @@ function imageRef(image: string, stored: string | null | undefined) {
   return digest ? { reference, digest } : { reference };
 }
 
+/** What a service asks of its container that otterd's wire form has no field
+ *  for. Refused: a limit that silently is not there surfaces as an app that
+ *  fails under load. */
+function unsupportedOptions(options: ContainerOptions): string[] {
+  return [
+    ...(options.ulimits ? ["ulimits"] : []),
+    ...(options.extraHosts ? ["extra_hosts"] : []),
+    ...(options.tmpfs?.some((t) => t.mode !== undefined) ? ["tmpfs mode"] : []),
+  ];
+}
+
 /** A service (git, image or compose child) as an otterd ServiceSpec. */
 export function serviceToSpec(
   spec: ContainerSpec,
   placement: Placement,
 ): Result<ServiceSpec, TranslateRefusal> {
+  const options = spec.options ?? {};
+  const unsupported = unsupportedOptions(options);
+  if (unsupported.length > 0) {
+    return Result.err({
+      code: "invalid",
+      detail: `not supported on this runtime yet: ${unsupported.join(", ")}`,
+    });
+  }
   const named = [
     spec.serviceName,
     spec.internalHostname,
@@ -100,7 +123,14 @@ export function serviceToSpec(
         ...(spec.command ? { args: spec.command } : {}),
         ...(spec.user ? { user: spec.user } : {}),
         env: literalEnv(spec.env),
-        hostname: spec.internalHostname,
+        hostname: options.hostname ?? spec.internalHostname,
+        ...omitUndefined({
+          workdir: options.workingDir,
+          init: options.init,
+          capAdd: options.capAdd,
+          capDrop: options.capDrop,
+          sysctls: options.sysctls,
+        }),
         labels: {
           "otterdeploy.managed": "true",
           "otterdeploy.resource.id": spec.resourceId,
@@ -110,12 +140,19 @@ export function serviceToSpec(
         ...(spec.stopSignal ? { stopSignal: spec.stopSignal } : {}),
         ...(spec.stopGracePeriodMs ? { stopGraceMs: spec.stopGracePeriodMs } : {}),
       },
-      mounts: spec.mounts.map((m) => ({
-        kind: m.Type,
-        source: m.Source,
-        target: m.Target,
-        readOnly: m.ReadOnly,
-      })),
+      mounts: [
+        ...spec.mounts.map((m) => ({
+          kind: m.Type,
+          source: m.Source,
+          target: m.Target,
+          readOnly: m.ReadOnly,
+        })),
+        ...swarmTmpfsMounts(options).map((m) => ({
+          kind: m.Type,
+          target: m.Target,
+          ...omitUndefined({ tmpfsSizeBytes: m.TmpfsOptions?.SizeBytes }),
+        })),
+      ],
       resources: resources(spec.resources),
       restart: {
         condition: spec.restart.condition,

@@ -4,16 +4,7 @@ import { isJsonObject as isObj } from "@otterdeploy/shared/json";
 import type { ParsedMount } from "./types";
 
 import { allowedHostBindPaths, isGrantableHostBind } from "../../lib/host-binds";
-
-const GRANT_NOTICE =
-  "is mounted only after an installation administrator grants this stack access to it. " +
-  "It is root on the host.";
-
-/** The parser cannot know a stack's grants. Whoever does drops the notice that
- *  asks for one which was given. */
-export function withoutGrantNotices(warnings: readonly string[]): string[] {
-  return warnings.filter((warning) => !warning.endsWith(GRANT_NOTICE));
-}
+import { HOST_PATH_NOTICE } from "./grants";
 
 /**
  * Warn when a bind names a host path the platform will not mount.
@@ -32,17 +23,15 @@ function warnUnmountableBind(mount: ParsedMount, service: string, warnings: stri
   const head = `service "${service}": host path "${mount.source}"`;
   warnings.push(
     isGrantableHostBind(mount.source)
-      ? `${head} ${GRANT_NOTICE}`
+      ? `${head} ${HOST_PATH_NOTICE}`
       : `${head} is not mounted. Compose stacks are confined to their own files. Host paths ` +
           `an installation administrator can grant a stack: ${allowedHostBindPaths().join(", ")}`,
   );
 }
 
-/** Mounts that are read and then not made. */
+/** Mounts that are read and then not made. A tmpfs is (./container-options.ts). */
 function warnUnkeptMount(mount: ParsedMount, service: string, warnings: string[]): void {
-  if (mount.type === "tmpfs") {
-    warnings.push(`service "${service}": the tmpfs mount at ${mount.target} is not supported`);
-  } else if (mount.type === "volume" && !mount.source) {
+  if (mount.type === "volume" && !mount.source) {
     warnings.push(
       `service "${service}": the volume at ${mount.target} has no name and is not mounted. ` +
         `Name it (\`data:${mount.target}\`) to keep what is written there`,

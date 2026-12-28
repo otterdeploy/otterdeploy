@@ -24,6 +24,7 @@ import {
 import { projectNetworkName } from "../../swarm/network-name";
 import { type CreateServiceInput } from "../service/queries";
 import { sanitizeSlug } from "../service/views";
+import { containerFields } from "./container-fields";
 import { fileEnvOf, interpolate, interpolateKnown } from "./env";
 
 /** Compose `restart:` → the service resource's restart condition enum. */
@@ -206,13 +207,6 @@ function withExposedPort(ports: ServicePorts, exposedPort: number | undefined): 
   ];
 }
 
-/** `user:` filled in. `"${UID}:${GID}"` with neither set names nobody, and the
- *  engine would refuse it: the image's own user it is, as in Compose. */
-function containerUserOf(svc: ParsedComposeService, vars: Record<string, string>): string | null {
-  const user = svc.user === null ? "" : interpolate(svc.user, vars).trim();
-  return /^:?$/.test(user) ? null : user;
-}
-
 export function toServiceFields(
   svc: ParsedComposeService,
   ctx: StackReconcileContext,
@@ -227,6 +221,7 @@ export function toServiceFields(
     | "command"
     | "entrypoint"
     | "containerUser"
+    | "containerOptions"
     | "replicas"
     | "restartCondition"
     | "stopGracePeriodMs"
@@ -276,7 +271,7 @@ export function toServiceFields(
       image,
       command: svc.command?.map((c) => interpolate(c, ctx.projectVars)) ?? null,
       entrypoint: svc.entrypoint?.map((c) => interpolate(c, ctx.projectVars)) ?? null,
-      containerUser: containerUserOf(svc, ctx.projectVars),
+      ...containerFields(svc, ctx.projectVars),
       replicas: svc.replicas,
       restartCondition: toRestartCondition(svc.restart),
       stopGracePeriodMs: durationMs(svc.stopGracePeriod ?? undefined) ?? null,

@@ -1,3 +1,5 @@
+import type { StackGrants } from "@otterdeploy/api/stack/compose/grants";
+
 /**
  * The Compose tab: the files a stack is made of.
  *
@@ -26,7 +28,15 @@ import { orpc, queryClient } from "@/shared/server/orpc";
 
 import { StackFileBar } from "./stack-file-bar";
 import { StackFileEditor } from "./stack-file-editor";
-import { type savePayload, type StackFiles, stackFilesOf, withSavedFiles } from "./stack-files";
+import { type StackAccess, StackFileNotices } from "./stack-file-notices";
+import {
+  composeMissingGrants,
+  type savePayload,
+  type StackFiles,
+  stackFilesOf,
+  withSavedFiles,
+} from "./stack-files";
+import { useStackAccess } from "./use-stack-access";
 
 /** A staged stack's files, straight off the manifest. */
 export interface DraftStackFiles {
@@ -54,6 +64,11 @@ export function LiveComposeFileTab({
   const { t } = useTranslation();
   const input = { projectId, resourceId };
   const stack = useQuery(orpc.compose.get.queryOptions({ input }));
+  const held: StackGrants = {
+    dockerSocket: stack.data?.dockerSocketGranted ?? false,
+    capabilities: stack.data?.grantedCapabilities ?? [],
+  };
+  const changeAccess = useStackAccess(input, held);
 
   const save = useMutation({
     ...orpc.compose.updateContent.mutationOptions(),
@@ -83,14 +98,24 @@ export function LiveComposeFileTab({
   if (composeContent === null) return <NoFile repo={source === "git"} />;
 
   const files = stackFilesOf({ ...stack.data, composeContent });
-  if (source === "git") return <RepoFile stack={files} />;
+  const { warnings } = stack.data;
+  if (source === "git") {
+    const missing = composeMissingGrants(composeContent, held);
+    return (
+      <RepoFile
+        stack={files}
+        warnings={warnings}
+        access={{ held, missing, change: changeAccess }}
+      />
+    );
+  }
   return (
     <StackFileEditor
       stackKey={resourceId}
       stack={files}
       saving={save.isPending}
       redeploy={redeploy}
-      dockerSocketGranted={stack.data.dockerSocketGranted}
+      live={{ warnings, held, changeAccess }}
       onSave={async (payload) => {
         const stored = await save.mutateAsync({ ...input, ...payload });
         return stackFilesOf({ ...stored, composeContent: stored.composeContent ?? "" });
@@ -145,7 +170,15 @@ export function DraftComposeFileTab({
 }
 
 /** The compose file of a git stack: the same surface, read-only. */
-function RepoFile({ stack }: { stack: StackFiles }) {
+function RepoFile({
+  stack,
+  warnings,
+  access,
+}: {
+  stack: StackFiles;
+  warnings: readonly string[];
+  access: StackAccess;
+}) {
   const { t } = useTranslation();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = stack.files.find((file) => file.path === openPath) ?? stack.files[0];
@@ -161,9 +194,10 @@ function RepoFile({ stack }: { stack: StackFiles }) {
         value={open.saved}
         className="mx-4 sm:mx-6"
       />
-      <p className="px-4 pt-3 text-[12px] text-muted-foreground sm:px-6">
-        {t("resources.stackFromRepo")}
-      </p>
+      <div className="flex flex-col gap-0.5 px-4 pt-3 text-[12px] sm:px-6">
+        <StackFileNotices warnings={warnings} access={access} />
+        <p className="text-muted-foreground">{t("resources.stackFromRepo")}</p>
+      </div>
     </div>
   );
 }

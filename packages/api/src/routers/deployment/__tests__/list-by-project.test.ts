@@ -185,6 +185,7 @@ function serviceLookup(resourceId: ReturnType<typeof idSchema.resource.parse>): 
         restartWindowMs: null,
         stopGracePeriodMs: null,
         containerUser: null,
+        containerOptions: null,
         stopSignal: null,
         healthcheckCmd: null,
         healthcheckIntervalMs: null,

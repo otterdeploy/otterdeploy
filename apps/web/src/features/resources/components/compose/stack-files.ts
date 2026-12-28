@@ -1,11 +1,14 @@
+import type { StackGrants } from "@otterdeploy/api/stack/compose/grants";
+
 import { readableComposeFile } from "@otterdeploy/api/stack/compose/format";
+import { withoutGrantNotices } from "@otterdeploy/api/stack/compose/grants";
+import { missingGrants } from "@otterdeploy/api/stack/compose/missing-grants";
 /**
  * The files of an inline stack as the editor sees them, and what is true of
  * them: which are edited, what is wrong, what a save sends. Pure, so the rules
  * are tested without a browser.
  */
 import { parseCompose } from "@otterdeploy/api/stack/compose/parse";
-import { withoutGrantNotices } from "@otterdeploy/api/stack/compose/volumes";
 import { detectComposeFilename } from "@otterdeploy/shared/compose";
 
 import type { CodeProblem } from "@/shared/components/code-editor/code-editor";
@@ -88,11 +91,19 @@ export function composeProblem(text: string): CodeProblem | null {
 
 /** What this compose file asks for and does not get, in the words the deploy
  *  log uses. Empty while the file cannot be read at all. */
-export function composeWarnings(text: string, dockerSocketGranted: boolean): string[] {
+export function composeWarnings(text: string, held: StackGrants): string[] {
   const parsed = parseCompose(text);
   if (parsed.isErr()) return [];
-  const { warnings } = parsed.value;
-  return [...new Set(dockerSocketGranted ? withoutGrantNotices(warnings) : warnings)];
+  return [...new Set(withoutGrantNotices(parsed.value.warnings, held))];
+}
+
+/** What a stack has until an installation administrator allows it more. */
+export const NO_GRANTS: StackGrants = { dockerSocket: false, capabilities: [] };
+
+/** What this compose file asks for that the stack has not been allowed. */
+export function composeMissingGrants(text: string, held: StackGrants): StackGrants {
+  const parsed = parseCompose(text);
+  return parsed.isErr() ? NO_GRANTS : missingGrants(parsed.value.services, held);
 }
 
 /** A staged stack's file tree with a save applied to it. */
