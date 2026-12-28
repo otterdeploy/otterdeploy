@@ -39,7 +39,17 @@ export interface Task {
 
 /** A swarm task the scheduler has retired. Excluded from the live status/replica
  *  view. Plain-Docker instances have no `desiredState`, so they're never dropped. */
-const isRetired = (t: Task): boolean => t.desiredState === "shutdown";
+const isRetired = (t: Pick<Task, "desiredState">): boolean => t.desiredState === "shutdown";
+
+/** The tasks that say what a service is doing NOW. Swarm keeps the last few
+ *  replaced tasks of every service around, each "failed" or "shutdown", so
+ *  counting them reports a healthy service as crashed after any restart or
+ *  redeploy. When everything is retired the service is down, and the retired
+ *  tasks are what there is to say so. */
+export const currentTasks = <T extends Pick<Task, "desiredState">>(tasks: readonly T[]): T[] => {
+  const live = tasks.filter((t) => !isRetired(t));
+  return live.length > 0 ? live : [...tasks];
+};
 
 /** Total restarts for a service: sum of the per-task contributions the server
  *  already normalized across runtimes (Docker RestartCount / swarm retries). */
@@ -66,8 +76,7 @@ const withReplicas = (node: LiveNode, tasks: Task[]): LiveNode => {
   if (tasks.length === 0) return node;
   const live = tasks.filter((t) => !isRetired(t));
   const restarts = restartCount(tasks);
-  // Fall back to all tasks when everything's retired (the service is down).
-  const status = rollupStatus(live.length > 0 ? live : tasks);
+  const status = rollupStatus(currentTasks(tasks));
   const why = taskWhy(tasks);
   // A deploy in flight keeps its phase word, its bar AND its colour; otherwise
   // the tasks decide: a dead task with an exit code is "crashed", and says so.
@@ -117,7 +126,7 @@ export const childServiceStatus = (
   tasks: Task[],
   stackBase?: StackServiceStatus,
 ): StackServiceStatus => {
-  if (tasks.length > 0) return rollupStatus(tasks);
+  if (tasks.length > 0) return rollupStatus(currentTasks(tasks));
   switch (child.latestDeploymentStatus) {
     case "building":
       return "building";
@@ -183,7 +192,7 @@ const withStackStatus = (node: LiveNode, tasks: Task[]): LiveNode => {
         const status: StackServiceStatus =
           own && own.length > 0
             ? // error > building > running, scoped to this service's tasks.
-              rollupStatus(own)
+              rollupStatus(currentTasks(own))
             : // No task: keep a build-time base (building/error/pending), else
               // the stack is up but this one isn't → offline.
               (s.status ?? "offline");
@@ -279,10 +288,9 @@ export const buildLiveNodes = (
       const stackBase = memberBase(baseStackServiceStatus(r.latestDeploymentStatus));
       const liveCard = (c: ServiceResource, volumes: string[]): ComposeServiceInfo => {
         const all = tasksByResourceId.get(c.resourceId) ?? [];
-        const live = all.filter((t) => !isRetired(t));
         const restarts = restartCount(all);
         const hasBuild = c.source === "git";
-        const status = childServiceStatus(c, live.length > 0 ? live : all, stackBase);
+        const status = childServiceStatus(c, all, stackBase);
         // The same word + why the member strip and the stack panel show.
         const state = memberState(status, { hasBuild, tasks: all });
         return {

@@ -114,6 +114,27 @@ describe("buildLiveNodes stack member with no deployment of its own", () => {
   });
 });
 
+describe("childServiceStatus with replaced tasks in the history", () => {
+  const task = (state: Task["state"], desiredState: string): Task => ({
+    label: "api.1",
+    service: "api",
+    state,
+    desiredState,
+  });
+  const status = (tasks: Task[]) =>
+    childServiceStatus({ latestDeploymentStatus: "running" }, tasks);
+
+  // Swarm keeps replaced tasks. One failed attempt before a healthy start must
+  // not leave the service red for as long as Docker remembers it.
+  it("reads running when only replaced tasks failed", () => {
+    expect(status([task("running", "running"), task("error", "shutdown")])).toBe("running");
+  });
+
+  it("reads error when every task is retired", () => {
+    expect(status([task("error", "shutdown")])).toBe("error");
+  });
+});
+
 describe("buildLiveNodes deleting marker", () => {
   // The node has to SHOW the teardown, because the dialog no longer waits for
   // it: confirm closes at once and this marker is the only thing telling the
