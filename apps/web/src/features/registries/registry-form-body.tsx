@@ -30,6 +30,8 @@ export type RegistryForm = ReturnType<typeof useRegistryForm>;
 
 export function useRegistryForm(args: {
   existing: RegistryRow | null;
+  /** Host a new credential starts with. */
+  initialHost: string;
   onSubmit: (value: RegistryFormValues) => void;
 }) {
   return useForm({
@@ -38,7 +40,7 @@ export function useRegistryForm(args: {
     // on close clears it for the next open.
     defaultValues: {
       displayName: args.existing?.displayName ?? "",
-      host: args.existing?.host ?? "",
+      host: args.existing?.host ?? args.initialHost,
       username: args.existing?.username ?? "",
       password: "",
     },

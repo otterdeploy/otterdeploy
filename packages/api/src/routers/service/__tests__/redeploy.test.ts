@@ -26,6 +26,8 @@ vi.mock("../spec", () => ({
 vi.mock("../../../runtime", () => ({
   runtime: vi.fn(),
 }));
+// The image check asks the registry (image-access.postgres.test.ts drives it).
+vi.mock("../../registry/image-probe", () => ({ probeImage: async () => "readable" }));
 
 import type { RuntimeDriver } from "../../../runtime";
 import type { SwarmServiceSpec } from "../../../swarm";

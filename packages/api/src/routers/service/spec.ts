@@ -10,8 +10,6 @@ import { project } from "@otterdeploy/db/schema/project";
 import { Result } from "better-result";
 import { eq } from "drizzle-orm";
 
-import type { RegistryAuth } from "../../swarm";
-
 import {
   previewIdOf,
   runtimeServiceName,
@@ -22,7 +20,7 @@ import { isGrantableHostBind, withoutUngrantedHostBinds } from "../../lib/host-b
 import { ensurePreviewDatabaseAccess } from "../../runtime/preview-network-access";
 import { resolveComposeKeyAlias } from "../../stack/compose";
 import { materializeServiceMounts, type SpecMount, type SwarmServiceSpec } from "../../swarm";
-import { resolveRegistryAuth } from "../../swarm/registry-auth";
+import { type ResolvedRegistryLogin, resolveRegistryLogin } from "../../swarm/registry-auth";
 import { resolvePlacementForProject } from "../../swarm/resolve-placement";
 import { loadStackHostBindGrants } from "../compose/queries";
 import { getLatestDeploymentForResource } from "../project/deployments";
@@ -128,12 +126,13 @@ export async function buildSwarmSpec(
   // on any failure, so this can only ever turn an anonymous pull into an
   // authenticated one.
   const image = imageOverride ?? record.service.image;
-  const registryAuth = await resolveRegistryAuthForProject(image, record.resource.projectId);
+  const registry = await resolveRegistryForProject(image, record.resource.projectId);
 
   return {
     resourceId: record.resource.id,
     placementNodeId: placement.nodeId,
-    registryAuth,
+    registryAuth: registry?.auth ?? null,
+    registryLogin: registry?.login ?? { kind: "anonymous" },
     resourceName,
     projectSlug: sanitizeSlug(projectSlug),
     serviceName,
@@ -195,10 +194,10 @@ export async function buildSwarmSpec(
  * previously-working anonymous pull into a hard failure would be a far worse
  * regression than the one this fixes. Null on every unhappy path.
  */
-async function resolveRegistryAuthForProject(
+async function resolveRegistryForProject(
   image: string,
   projectId: ProjectId,
-): Promise<RegistryAuth | null> {
+): Promise<ResolvedRegistryLogin | null> {
   const [row] = await db
     .select({ organizationId: project.organizationId })
     .from(project)
@@ -207,7 +206,7 @@ async function resolveRegistryAuthForProject(
   if (!row) return null;
 
   const resolved = await Result.tryPromise({
-    try: () => resolveRegistryAuth({ image, organizationId: row.organizationId }),
+    try: () => resolveRegistryLogin({ image, organizationId: row.organizationId }),
     catch: (cause) => cause,
   });
   return resolved.isOk() ? resolved.value : null;
