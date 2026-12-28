@@ -155,6 +155,17 @@ describe("a rollout that may still work goes ahead", () => {
     expect((await service.roll()).status).toBe("running");
   });
 
+  it("when it scales to zero: a pause pulls nothing", async () => {
+    const service = await seed("ghcr.io/acme/web:2");
+    await db
+      .update(serviceResource)
+      .set({ replicas: 0 })
+      .where(eq(serviceResource.resourceId, service.resourceId));
+    await service.roll();
+    expect(world.rolled).toBe(1);
+    expect(world.probed).toEqual([]);
+  });
+
   it("when the image was built here and is in no registry", async () => {
     const service = await seed("otterdeploy-local/web:1");
     expect((await service.roll()).status).toBe("running");
