@@ -83,8 +83,8 @@ export /**
  * the first time the service is materialized.
  *
  * Split out of {@link reconcileStackServices} because the create/update fork
- * and the two "seeded once on create, user-owned from then on" rules that hang
- * off it (env, bind mounts) are a self-contained decision. The reconcile loop
+ * and the "seeded once on create" rules that hang off it (env, bind mounts) are
+ * a self-contained decision. The reconcile loop
  * only needs the resulting `(resourceId, isCreate)` pair, and every branch kept
  * inline there competes for attention with the per-service crash tolerance the
  * loop itself exists to provide.
@@ -107,7 +107,8 @@ async function materializeServiceRow(input: {
   const { ctx, mapped } = input;
   if (input.existingResourceId) {
     // Structure (image/command/replicas/healthcheck/resources) tracks the
-    // file. Env + ports + name are left alone. The user owns env post-create.
+    // file. Ports + name are left alone; env follows the file as far as nobody
+    // changed it, once every row exists (./env-follow.ts).
     // composeService rides along so pre-column children (NULL after the
     // backfill missed them) heal on their next reconcile.
     await updateServiceRecord(input.existingResourceId, {
@@ -158,9 +159,8 @@ async function materializeServiceRow(input: {
     ...mapped.fields,
   });
   const resourceId = created.resource.id;
-  // Seed bind mounts (multi-file inline stacks) ONCE, on create. Mirroring
-  // the env "user owns it post-create" convention, so a later compose edit
-  // never clobbers user-managed mounts and existing stacks are untouched.
+  // Seed bind mounts (multi-file inline stacks) ONCE, on create: the user owns
+  // them from then on, so a later compose edit never clobbers user-managed mounts and existing stacks are untouched.
   if (mapped.mounts.length > 0) {
     await bulkReplaceServiceMounts(resourceId, mapped.mounts);
   }

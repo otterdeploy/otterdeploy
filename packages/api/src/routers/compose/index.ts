@@ -175,7 +175,7 @@ export const composeRouter = {
       }
 
       const started = await startStackRedeploy(input, context.log);
-      if (started.isOk()) return DEPLOYING;
+      if (started.isOk()) return { ...DEPLOYING, warnings: started.value.warnings };
       await claim.release();
       return { ok: false, error: started.error.message, status: "failed" };
     },

@@ -52,6 +52,8 @@ export interface StackDeployPlan {
   projectVars: Record<string, string>;
   stackDir: string | undefined;
   repoBindSources: ReadonlySet<string> | undefined;
+  /** See StackReconcileContext.followEnv. */
+  followEnv: boolean;
   /** For the deploy log. */
   notes: string[];
 }
@@ -200,6 +202,8 @@ async function rollOutNow(
             hostBindGrants: stackHostBindGrants(record.compose),
             deployLog: (line) => dlog.line(line),
             overtaken,
+            followEnv: plan.followEnv,
+            stackResourceName: record.resource.name,
           },
           run.reason,
           run.log,

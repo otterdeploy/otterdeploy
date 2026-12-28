@@ -28,6 +28,7 @@ import type { ResourceState } from "@/features/resources/lib/resource-state";
 
 import { clearDeleting, markDeleting } from "@/features/projects/components/graph/deleting-store";
 import { invalidateManifestConsumers } from "@/features/projects/hooks/use-manifest-stage";
+import { announceStackRedeploy } from "@/features/resources/lib/stack-redeploy-toast";
 import { orpc } from "@/shared/server/orpc";
 
 import type { StackMember } from "../_shared/use-stack-members";
@@ -184,10 +185,8 @@ export function ComposeResourcePanel({
 
   const redeploy = useMutation({
     ...orpc.compose.redeploy.mutationOptions(),
-    onSuccess: () => {
-      toast.success("Redeploying stack", {
-        description: "Track progress in the Deployments tab.",
-      });
+    onSuccess: (result) => {
+      announceStackRedeploy("Redeploying stack", result.warnings);
       onTabChange("deployments");
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to redeploy"),

@@ -10,8 +10,8 @@ import type { ResourceId } from "@otterdeploy/shared/id";
  * Only CREATED children are rewritten. Their env was seeded from the compose
  * file moments ago, which is exactly the "rewrite seeded env values through the
  * rename map at materialize time" this is for — and it is the line that keeps
- * the pass off any value a human has since edited. env is user-owned after
- * create everywhere else in this reconcile; that stays true here.
+ * the pass off any value a human has since edited. An older child's values
+ * follow the file through ./env-follow.ts, which knows which are untouched.
  *
  * Best-effort per row: a stack coming up with one un-rewritten variable beats
  * a reconcile that aborts, and the caller logs what changed.

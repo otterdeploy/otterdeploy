@@ -18,19 +18,25 @@ import {
   openStackDeployment,
   rollOutStack,
 } from "./deploy-run";
+import { envNotFollowed } from "./env-follow";
 
 /** Checks the stack and starts its rollout. Ok once the deployment row exists;
  *  the outcome lands on that row. A stack that is rolling out exactly this
- *  already is left to it. */
+ *  already is left to it. The value says what the file does not change. */
 export async function startStackRedeploy(
   input: { projectId: ProjectId; resourceId: ResourceId },
   log: RequestLogger,
-): Promise<Result<void, ComposeDeployError>> {
+): Promise<Result<{ warnings: string[] }, ComposeDeployError>> {
   const plan = await planStackDeploy(input, log);
   if (plan.isErr()) return Result.err(plan.error);
+  const { followEnv, parsed, projectVars } = plan.value;
+  // Asked before the rollout brings the rest in line; the deploy log has it too.
+  const warnings = followEnv
+    ? await envNotFollowed({ stackResourceId: input.resourceId, parsed, projectVars })
+    : [];
   if (isAlreadyRolling(plan.value)) {
     log.set({ stackRedeploy: { alreadyRolling: true } });
-    return Result.ok();
+    return Result.ok({ warnings });
   }
   const deploymentId = await openStackDeployment(plan.value, "redeploy");
   // Not awaited, and never rejects: whatever goes wrong is on the row by then.
@@ -41,5 +47,5 @@ export async function startStackRedeploy(
       globalLog.error({ stackRedeploy: { deploymentId, error: rolled.error.message } });
     }
   });
-  return Result.ok();
+  return Result.ok({ warnings });
 }

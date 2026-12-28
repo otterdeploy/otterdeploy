@@ -12,10 +12,15 @@ import type { OrganizationId } from "@otterdeploy/shared/id";
 
 import { createProcedureClient } from "@orpc/server";
 import { db } from "@otterdeploy/db";
-import { composeResource, deployment, serviceResource } from "@otterdeploy/db/schema";
+import {
+  composeChildEnv,
+  composeResource,
+  deployment,
+  serviceResource,
+} from "@otterdeploy/db/schema";
 import { asc, eq } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Context } from "../../../context";
 import type { RolloutControl } from "../../../swarm/rollout-control";
@@ -25,8 +30,10 @@ interface World {
   writes: string[];
   /** Versions that never become ready. */
   stuck: Set<string>;
+  /** The variables of the last write. */
+  env: Record<string, string>;
 }
-const world = vi.hoisted((): World => ({ writes: [], stuck: new Set() }));
+const world = vi.hoisted((): World => ({ writes: [], stuck: new Set(), env: {} }));
 
 vi.mock("../../../authz/org-member", () => ({ isOrgMember: vi.fn(async () => true) }));
 vi.mock("@otterdeploy/auth", () => ({
@@ -47,12 +54,13 @@ vi.mock("../../service/image-access", async (importOriginal) => {
 vi.mock("../../../runtime", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../runtime")>();
   const roll = async (
-    spec: { serviceName: string; command?: string[] | null },
+    spec: { serviceName: string; command?: string[] | null; env: Record<string, string> },
     _log?: unknown,
     control: RolloutControl = {},
   ) => {
     const version = spec.command?.[0] ?? "";
     world.writes.push(version);
+    world.env = spec.env;
     const { signal } = control;
     if (world.stuck.has(version)) {
       await new Promise<void>((resolve) => {
@@ -75,6 +83,8 @@ vi.mock("../../../runtime", async (importOriginal) => {
 const { seedOrganization, seedProject } = await import("../../../__tests__/postgres-seed");
 const { createComposeResource } = await import("../create");
 const { composeRouter } = await import("../index");
+const { deleteServiceEnvVar, upsertServiceEnvVar } = await import("../../service/queries");
+const { upsertStackEnvVar } = await import("../stack-env");
 
 const log = () => createRequestLogger({ method: "TEST", path: "/compose" });
 
@@ -102,7 +112,7 @@ const file = (version: string, services = ["web"]) =>
     .map((name) => `  ${name}:\n    image: app:1\n    command: ["${version}"]\n`)
     .join("")}`;
 
-async function stack(services?: string[]) {
+async function stack(services?: string[], content = file("v1", services)) {
   const organizationId = await seedOrganization("redeploy");
   const { projectId } = await seedProject(organizationId);
   const created = await createComposeResource({
@@ -110,7 +120,7 @@ async function stack(services?: string[]) {
       projectId,
       name: "app",
       source: "inline",
-      composeContent: file("v1", services),
+      composeContent: content,
       variables: [],
       exposed: [],
       deploy: true,
@@ -131,6 +141,7 @@ async function stack(services?: string[]) {
   return {
     save: (version: string) => saveRaw(file(version, services)),
     saveRaw,
+    resourceId,
     redeploy: (actionId?: string) => redeploy({ projectId, resourceId, actionId }),
     async deploys() {
       const [service] = await db
@@ -155,7 +166,7 @@ beforeEach(() => {
   world.stuck = new Set();
 });
 
-const deploying = { ok: true, error: null, status: "deploying" };
+const deploying = expect.objectContaining({ ok: true, error: null, status: "deploying" });
 
 it("a corrected redeploy takes over from the one that never gets ready", async () => {
   const app = await stack();
@@ -231,4 +242,83 @@ it("a file that cannot be deployed is refused in the answer, and may be sent aga
   await app.save("v2");
   expect(await app.redeploy("click-1")).toEqual(deploying);
   await vi.waitFor(() => expect(world.writes).toEqual(["v2"]));
+});
+
+describe("a service's variables", () => {
+  /** `web` with these variables; a new command each time, so every redeploy
+   *  shows up as a write of its own. */
+  let edition = 0;
+  const withEnv = (env: Record<string, string>) => {
+    edition += 1;
+    const lines = Object.entries(env).map(([key, value]) => `      ${key}: "${value}"\n`);
+    return (
+      `services:\n  web:\n    image: app:1\n    command: ["e${edition}"]\n` +
+      `    environment:\n${lines.join("")}`
+    );
+  };
+
+  async function appWith(env: Record<string, string>) {
+    const app = await stack(undefined, withEnv(env));
+    const [web] = await db
+      .select({ id: serviceResource.resourceId })
+      .from(serviceResource)
+      .where(eq(serviceResource.stackId, app.resourceId));
+    if (!web) throw new Error("the stack has no service");
+    return {
+      ...app,
+      web: web.id,
+      /** Save this file, redeploy, and wait for the write. */
+      async redeployWith(next: Record<string, string>) {
+        await app.saveRaw(withEnv(next));
+        const answer = await app.redeploy();
+        await vi.waitFor(() => expect(world.writes.at(-1)).toBe(`e${edition}`));
+        return { env: world.env, warnings: answer.warnings };
+      },
+    };
+  }
+
+  it("follow the file while nobody changed them on the service", async () => {
+    const app = await appWith({ LEVEL: "info", OLD: "1" });
+    expect(await app.redeployWith({ LEVEL: "debug", NEW: "2" })).toEqual({
+      env: { LEVEL: "debug", NEW: "2" },
+      warnings: [],
+    });
+    expect((await app.redeployWith({ LEVEL: "warn" })).env).toEqual({ LEVEL: "warn" });
+  });
+
+  it("stay the operator's once changed or deleted, and the answer says so", async () => {
+    const app = await appWith({ LEVEL: "info", GONE: "1", PLAIN: "1" });
+    await upsertServiceEnvVar({ serviceResourceId: app.web, key: "LEVEL", value: "s3cret" });
+    await deleteServiceEnvVar({ serviceResourceId: app.web, key: "GONE" });
+    const { env, warnings } = await app.redeployWith({ LEVEL: "debug", GONE: "2", PLAIN: "2" });
+    expect(env).toEqual({ LEVEL: "s3cret", PLAIN: "2" });
+    expect(warnings).toHaveLength(1);
+    expect(warnings?.[0]).toContain("web keeps its own LEVEL, GONE");
+    expect(warnings?.[0]).not.toContain("s3cret");
+    // Said once; the next redeploy changes nothing about them.
+    const again = await app.redeployWith({ LEVEL: "debug", GONE: "2", PLAIN: "2" });
+    expect(again).toEqual({ env, warnings: [] });
+  });
+
+  it("follow a changed stack variable, too", async () => {
+    const app = await appWith({ URL: "https://${HOST:-one}" });
+    await upsertStackEnvVar({
+      stackResourceId: app.resourceId,
+      key: "HOST",
+      value: "two",
+      isSecret: false,
+    });
+    expect((await app.redeployWith({ URL: "https://${HOST:-one}" })).env).toEqual({
+      URL: "https://two",
+    });
+  });
+
+  it("of a service from before this was recorded follow as far as can be told", async () => {
+    const app = await appWith({ LEVEL: "info", MINE: "1" });
+    await upsertServiceEnvVar({ serviceResourceId: app.web, key: "MINE", value: "custom" });
+    await db.delete(composeChildEnv).where(eq(composeChildEnv.serviceResourceId, app.web));
+    const { env, warnings } = await app.redeployWith({ LEVEL: "debug", MINE: "2", NEW: "3" });
+    expect(env).toEqual({ LEVEL: "debug", MINE: "custom", NEW: "3" });
+    expect(warnings?.[0]).toContain("web keeps its own MINE");
+  });
 });
