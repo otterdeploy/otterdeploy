@@ -4,7 +4,7 @@ import type { InferSelectModel } from "drizzle-orm";
 import { db } from "@otterdeploy/db";
 import { project, resource, serviceResource } from "@otterdeploy/db/schema/project";
 import { server } from "@otterdeploy/db/schema/server";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import os from "node:os";
 
 import { hostHostname } from "../../system-health/host-identity";
@@ -304,14 +304,14 @@ export async function bootstrapLocalhostIfMissing(organizationId: OrgId): Promis
     .from(server)
     .where(and(eq(server.organizationId, organizationId), eq(server.host, "127.0.0.1")))
     .limit(1);
-  if (existing && existing.name === "localhost" && existing.hostname === hostname) return;
+  if (existing && existing.hostname === hostname) return;
 
   const cpuCount = os.cpus().length;
   const memTotalGb = Math.max(1, Math.round(os.totalmem() / 1024 ** 3));
 
   // Insert new orgs; back-fill the canonical name/hostname pair on rows
   // created before the schema split (when the OS hostname was stored as
-  // `name`).
+  // `name`). Any later row keeps its name: the operator may have changed it.
   await db
     .insert(server)
     .values({
@@ -329,6 +329,9 @@ export async function bootstrapLocalhostIfMissing(organizationId: OrgId): Promis
     })
     .onConflictDoUpdate({
       target: [server.organizationId, server.host],
-      set: { name: "localhost", hostname },
+      set: {
+        name: sql`case when ${server.hostname} is null then 'localhost' else ${server.name} end`,
+        hostname,
+      },
     });
 }
