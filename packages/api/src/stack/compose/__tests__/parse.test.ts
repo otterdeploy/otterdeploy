@@ -137,6 +137,60 @@ services:
     expect(api.image).toBe("registry/api:cached");
   });
 
+  it("reads build args in both spellings, and keeps an arg without a value apart", () => {
+    const build = (args: string) =>
+      ok(`services:\n  web:\n    build:\n      context: .\n      args:\n${args}`).services[0]
+        ?.build;
+    const map = build(`
+        PLAIN: "a=b=c"
+        NUMBER: 24
+        FLAG: true
+        BLANK: ""
+        REF: \${API_URL:-https://example.com}
+        BARE:
+`);
+    const list = build(`
+        - PLAIN=a=b=c
+        - NUMBER=24
+        - FLAG=true
+        - BLANK=
+        - REF=\${API_URL:-https://example.com}
+        - BARE
+`);
+    expect(map).toEqual({
+      context: ".",
+      args: {
+        PLAIN: "a=b=c",
+        NUMBER: "24",
+        FLAG: "true",
+        BLANK: "",
+        REF: "${API_URL:-https://example.com}",
+      },
+      // Not `BARE: ""`: the Dockerfile's default has to survive it.
+      passthroughArgs: ["BARE"],
+    });
+    expect(list).toEqual(map);
+  });
+
+  it("merges build args across `extends`, whichever way each side spells them", () => {
+    const c = ok(`
+services:
+  base:
+    build:
+      context: .
+      args: [SHARED=base, KEPT=1, BARE]
+  web:
+    extends: { service: base }
+    build:
+      args: { SHARED: web }
+`);
+    expect(c.services.find((s) => s.name === "web")?.build).toEqual({
+      context: ".",
+      args: { SHARED: "web", KEPT: "1" },
+      passthroughArgs: ["BARE"],
+    });
+  });
+
   it("records host bind mounts (resolved to the materialized tree at deploy)", () => {
     const c = ok(`
 services:

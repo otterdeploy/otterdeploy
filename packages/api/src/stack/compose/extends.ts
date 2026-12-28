@@ -65,9 +65,8 @@ const CONCATENATED = new Set([
 /**
  * `KEY=value` bags. Each accepts a mapping OR a list, on either side, so both
  * are read into a map before merging and the result is emitted as a map. That
- * shape change is invisible downstream: `normalizeKeyVals` accepts both, and a
- * bare list entry (`- FOO`, "inherit from the host") reads as an empty value in
- * either spelling.
+ * shape change is invisible downstream: the normalizers accept both, and a bare
+ * list entry (`- FOO`) becomes `FOO:` with no value, which they read the same.
  */
 const KEY_VALUE = new Set([
   "environment",

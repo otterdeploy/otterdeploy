@@ -28,7 +28,12 @@ export interface ParsedBuild {
   /** Build context dir, relative to the compose file. */
   context: string;
   dockerfile?: string;
+  /** `args` entries that carry a value (`KEY=value`, `KEY: value`), as
+   *  written: `${VAR}` refs are resolved when the image is built. */
   args?: Record<string, string>;
+  /** `args` entries with no value (`- KEY`, `KEY:`): the same-named variable's
+   *  value, or not passed when there is none. Never an empty string. */
+  passthroughArgs?: string[];
 }
 
 export interface ParsedHealthcheck {
