@@ -320,7 +320,7 @@ describe("a service's variables", () => {
     const app = await appWith({ LEVEL: "info" });
     const web = (env: Record<string, string>) => ({
       composes: {
-        app: { source: "inline", content: "services: {}", services: { web: { env } } },
+        app: { source: "inline", content: "services: {}\n", services: { web: { env } } },
       },
     });
     const [row] = await db.select().from(project).where(eq(project.id, app.projectId));
