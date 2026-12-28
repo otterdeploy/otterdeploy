@@ -34,6 +34,7 @@ import {
   markDeploymentFailed,
   markDeploymentRunning,
 } from "../project/deployments";
+import { markDeploymentOvertaken } from "../project/deployments-overtaken";
 import { normalizePublicHostInput } from "../service/domain-rules";
 import { exposeService } from "../service/expose";
 import {
@@ -60,6 +61,8 @@ export interface RolloutContext {
   /** Compose-service name → its exposure seed (domain "" = generated host).
    *  See StackReconcileContext.exposedSeeds. */
   exposedSeeds: ReadonlyMap<string, ComposeExposed>;
+  /** See StackReconcileContext.overtaken. */
+  overtaken?: AbortSignal;
 }
 
 /** One service that pass 1 committed a row for, ready to roll out. */
@@ -258,6 +261,12 @@ async function settleServiceRollout<E>(input: {
     progress(`Service ${svcName}: failed, ${message}`);
     return false;
   }
+  if (rolled.value.undecided) {
+    // Neither came up nor failed: a newer deploy, or a pause, has it now.
+    await markDeploymentOvertaken(input.deploymentId);
+    progress(`Service ${svcName}: a newer change took over.`);
+    return true;
+  }
   if (rolled.value.status === "error") {
     // Prefer the swarm task's own failure reason (e.g. an image that can't
     // be pulled) over a generic "errored". That message is all the user
@@ -323,6 +332,7 @@ export async function rolloutMaterialized(input: {
       // in-flight deploy job, which this one is for as long as the stack deploy
       // runs. The code that opens the row owns closing it.
       let openDeploymentId: DeploymentId | null = null;
+      if (ctx.overtaken?.aborted) return { name: svc.name, ok: true };
       try {
         // One deployment row per service per reconcile → its own build/deploy
         // history + logs. buildSwarmSpec stamps this (latest) deployment's id onto
@@ -350,7 +360,10 @@ export async function rolloutMaterialized(input: {
               if (!record) return Result.err(new Error("Service row vanished after create"));
               return provisionFresh(ctx.projectId, record, ctx.projectSlug, log);
             })()
-          : await redeployOne(ctx.projectId, resourceId, ctx.projectSlug, log);
+          : await redeployOne(ctx.projectId, resourceId, ctx.projectSlug, log, {
+              overtake: true,
+              overtakenBy: ctx.overtaken,
+            });
 
         const rolledOut = await settleServiceRollout({
           deploymentId: dep.id,

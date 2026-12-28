@@ -14,7 +14,7 @@ import { loadPreviewScope } from "../../lib/environment/load";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { findTransitiveDependents, resolveServiceEnv } from "../../lib/variables";
 import { runtime } from "../../runtime";
-import { OutdatedSpecError } from "../../swarm/rollout-control";
+import { OutdatedSpecError, RollOvertakenError } from "../../swarm/rollout-control";
 import { ServiceNotFoundError, type ResolveError } from "./errors";
 import { type AppliedSpec, applySpec } from "./image-access";
 import {
@@ -116,8 +116,10 @@ export interface RedeployOptions {
    *  was pushed to a registry, null when it exists only on the build host. */
   imageDigest?: string | null;
   /** Take over from every earlier roll of this service instead of waiting for
-   *  it (a pause or a resume; see roll-lock.ts). */
+   *  it (a pause, a resume, a stack's redeploy; see roll-lock.ts). */
   overtake?: boolean;
+  /** Fires when what this roll is part of (a stack's deploy) was overtaken. */
+  overtakenBy?: AbortSignal;
   /** Stop waiting for the outcome after this long. The roll is not undone:
    *  what runs is reported as it stands. */
   waitMs?: number;
@@ -136,7 +138,8 @@ export async function redeployOne(
   const timeUp = opts?.waitMs === undefined ? null : AbortSignal.timeout(opts.waitMs);
   return serializeRoll(
     rollKey(resourceId, opts?.previewId),
-    async (overtaken) => {
+    async (byRoll) => {
+      const overtaken = opts?.overtakenBy ? AbortSignal.any([byRoll, opts.overtakenBy]) : byRoll;
       // Bump ForceUpdate BEFORE loading the record so buildSwarmSpec
       // serializes the new counter into TaskTemplate.ForceUpdate. Without
       // this, "redeploy" with no spec changes would no-op at swarm. The
@@ -206,7 +209,8 @@ async function writeSpec(
     const refused = applied.cause instanceof OutdatedSpecError;
     if (refused || (await runStateChanged(record))) return "outdated";
   }
-  return applied;
+  if (!(applied.cause instanceof RollOvertakenError)) return applied;
+  return { ...applied, runtime: { ...applied.runtime, undecided: true } };
 }
 
 /** One attempt. "outdated" when another process changed the service meanwhile

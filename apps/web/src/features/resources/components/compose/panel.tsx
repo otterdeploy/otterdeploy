@@ -231,6 +231,7 @@ export function ComposeResourcePanel({
             : redeploy.mutate({
                 projectId: resource.projectId,
                 resourceId: resource.resourceId,
+                actionId: crypto.randomUUID(),
               })
         }
         draft={pending}

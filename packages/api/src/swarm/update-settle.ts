@@ -72,8 +72,8 @@ async function leftAsIs(
   const inspected = await docker.services.getService(serviceId).inspect();
   const desired = inspected.isOk() ? inspected.value.Spec?.Mode?.Replicated?.Replicas : undefined;
   const live = await inspectSwarmService(docker, spec.serviceName, networkName);
-  if (live && desired !== 0) return live;
-  return stopped(spec, serviceId, networkName);
+  if (live && desired !== 0) return { ...live, undecided: true };
+  return { ...stopped(spec, serviceId, networkName), undecided: true };
 }
 
 function stopped(

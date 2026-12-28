@@ -96,6 +96,7 @@ async function redeployCompose(
   const result = await ctx.client.compose.redeploy({
     projectId: ctx.projectId,
     resourceId: ctx.resourceId,
+    actionId: crypto.randomUUID(),
   });
 
   if (!result.ok) {
