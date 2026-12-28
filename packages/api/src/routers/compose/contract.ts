@@ -67,6 +67,8 @@ const deployResultSchema = z.object({
   ok: z.boolean(),
   error: z.string().nullable(),
   status: z.string(),
+  /** What the deploy leaves as it is although the file says otherwise. */
+  warnings: z.array(z.string()).optional(),
 });
 
 /**

@@ -280,6 +280,11 @@ export async function planStackDeploy(
     projectVars,
     stackDir,
     repoBindSources,
+    // env_file targets of a git stack are only there during its build.
+    followEnv:
+      record.compose.source !== "git" ||
+      Boolean(input.sourceDir) ||
+      parsed.value.services.every((svc) => svc.envFile.length === 0),
     // Not an error: the stack's own value is the one it should use. Said out
     // loud because the same name on the project page no longer reaches it.
     notes: [...shadowedProjectKeysNotes(stackVars.shadowedProjectKeys), ...envNotes],

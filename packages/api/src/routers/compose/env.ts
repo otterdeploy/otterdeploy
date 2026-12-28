@@ -108,6 +108,15 @@ export function passthroughEnvValues(
   return out;
 }
 
+/** The variables the file itself gives a service. */
+export function fileEnvOf(
+  svc: { env: Record<string, string>; passthroughEnv: readonly string[] },
+  projectVars: Record<string, string>,
+): Record<string, string> {
+  const { env } = substituteComposeEnv(svc.env, projectVars);
+  return { ...env, ...passthroughEnvValues(svc.passthroughEnv, projectVars) };
+}
+
 export interface ComposeVarRef {
   name: string;
   /** What applies without a value, or null when the file has no answer (a value

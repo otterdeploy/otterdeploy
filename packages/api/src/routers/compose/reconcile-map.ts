@@ -24,7 +24,7 @@ import {
 import { projectNetworkName } from "../../swarm/network-name";
 import { type CreateServiceInput } from "../service/queries";
 import { sanitizeSlug } from "../service/views";
-import { interpolate, interpolateKnown, passthroughEnvValues, substituteComposeEnv } from "./env";
+import { fileEnvOf, interpolate, interpolateKnown } from "./env";
 
 /** Compose `restart:` → the service resource's restart condition enum. */
 function toRestartCondition(r: ParsedComposeService["restart"]): "none" | "on-failure" | "any" {
@@ -241,13 +241,11 @@ export function toServiceFields(
   const projectSlug = sanitizeSlug(ctx.projectSlug);
   // Interpolate compose env against the project bag, then flatten to the
   // {key,value} rows createServiceRecord seeds.
-  const { env: composeEnv } = substituteComposeEnv(svc.env, ctx.projectVars);
   // The manifest's per-child env wins over the file's default for the same
   // key: it is what an operator set on this child, recorded so a restore can
   // put it back (od-uhot). Seed only — the update branch never re-applies it.
   const resolvedEnv = {
-    ...composeEnv,
-    ...passthroughEnvValues(svc.passthroughEnv, ctx.projectVars),
+    ...fileEnvOf(svc, ctx.projectVars),
     ...ctx.manifestServiceEnv?.get(svc.name),
   };
   // Flag credentials as they are written. Nothing on the compose path ever set
