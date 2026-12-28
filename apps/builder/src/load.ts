@@ -35,6 +35,8 @@ import { and, eq } from "drizzle-orm";
 
 import type { RegistryCredentialSource } from "./registry-credential";
 
+import { GHCR_TOKEN_ADVICE } from "./push-failure";
+
 export interface PipelineContext {
   deployment: typeof deployment.$inferSelect;
   resource: typeof resource.$inferSelect;
@@ -232,7 +234,7 @@ export async function registrySourceFor(input: {
   throw new PipelineLoadError(
     "registry",
     host === GHCR_HOST
-      ? `no credential for ${host}. Connect the GitHub App to this workspace, or add a ${host} credential in Registries`
+      ? `no credential for ${host}. ${GHCR_TOKEN_ADVICE}`
       : `no registry credential for host ${host}. Add one in Registries or clear the image target`,
   );
 }

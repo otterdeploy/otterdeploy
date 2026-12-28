@@ -7,7 +7,7 @@
  * the registry config it was handed, so what is asserted is what the builder
  * really runs.
  */
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -64,6 +64,7 @@ const { encryptForDomain } = await import("@otterdeploy/api/lib/crypto");
 const { ensureBuildxBuilder } = await import("../buildx");
 const { composePushRepository, buildComposeService } = await import("../compose-build-service");
 const { buildkitTlsMountFlags } = await import("../helper-args");
+const { assertGhcrAcceptsPush } = await import("../ghcr-write-check");
 const { readImageVolumes } = await import("../image-volumes");
 const { buildImage } = await import("../pipeline-image-build");
 const { describePushFailure } = await import("../push-failure");
@@ -273,9 +274,62 @@ describe("a build that has nowhere to go", () => {
   });
 });
 
+describe("a push to ghcr.io with the GitHub App's login", () => {
+  const login = { host: "ghcr.io", username: "x-access-token", password: PASSWORD };
+  const realFetch = globalThis.fetch;
+  const asked: string[] = [];
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** ghcr.io as measured: the token is issued, `upload` answers the push. */
+  function ghcr(upload: () => Response) {
+    asked.length = 0;
+    const answer = async (url: string | URL | Request, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      asked.push(`${method} ${String(url)}`);
+      if (String(url).includes("/token?")) return Response.json({ token: "issued" });
+      return method === "POST" ? upload() : new Response(null, { status: 204 });
+    };
+    globalThis.fetch = Object.assign(answer, { preconnect: realFetch.preconnect });
+  }
+  const check = () =>
+    assertGhcrAcceptsPush("ghcr.io/acme/web", login).then(
+      () => "accepted",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+
+  test("is refused before the build, saying what to add", async () => {
+    ghcr(() => new Response(null, { status: 403 }));
+    const message = await check();
+    expect(message).toContain("push ghcr.io/acme/web with the GitHub App's login");
+    expect(message).toContain("personal access token (classic) that has write:packages");
+    expect(message).not.toContain(PASSWORD);
+  });
+
+  test("goes ahead when it is accepted, and drops the upload it opened", async () => {
+    const headers = { location: "/v2/acme/web/blobs/uploads/1" };
+    ghcr(() => new Response(null, { status: 202, headers }));
+    expect(await check()).toBe("accepted");
+    expect(asked.at(-1)).toBe("DELETE https://ghcr.io/v2/acme/web/blobs/uploads/1");
+  });
+
+  test("is left to the push itself when ghcr.io gives no clear answer", async () => {
+    ghcr(() => new Response(null, { status: 503 }));
+    expect(await check()).toBe("accepted");
+    ghcr(() => {
+      throw new Error("connection reset");
+    });
+    expect(await check()).toBe("accepted");
+  });
+});
+
 test("only a rejected push reads as one", () => {
   expect(describePushFailure("ERROR: failed to solve: process did not complete")).toBeNull();
   expect(
     describePushFailure("ERROR: failed to push registry:5000/a/b:tag: dial tcp: timeout"),
   ).toContain("able to reach that registry");
+  expect(
+    describePushFailure("ERROR: failed to push ghcr.io/acme/web:tag: 403 Forbidden"),
+  ).toContain("personal access token (classic)");
 });

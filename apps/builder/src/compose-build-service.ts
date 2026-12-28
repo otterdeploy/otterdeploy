@@ -155,7 +155,13 @@ export function buildComposeService(args: {
 
     if (pushTarget) {
       const pushed = yield* await Result.tryPromise({
-        try: () => buildAndPush({ registry: pushTarget.registry, sink, build: buildTo }),
+        try: () =>
+          buildAndPush({
+            registry: pushTarget.registry,
+            repository: repoBase,
+            sink,
+            build: buildTo,
+          }),
         catch: failed,
       });
       return Result.ok(pinnedImage(pushed.shaTag, pushed.digest));

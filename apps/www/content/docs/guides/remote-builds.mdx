@@ -24,8 +24,10 @@ pull it from there.
 - A registry reachable over HTTPS, with a certificate they all trust, from the
   build machine, the control plane and your servers.
 - An **image repository** on every service you build, such as
-  `ghcr.io/acme/web`, with a matching credential under **Registries**. A GitHub
-  App with package access covers `ghcr.io` by itself.
+  `ghcr.io/acme/web`, with a matching credential under **Registries**. For
+  `ghcr.io` that is a GitHub personal access token (classic) with
+  `write:packages`. GitHub's registry refuses the token of a GitHub App for
+  private packages, whatever its permissions.
 - The same CPU architecture on the build machine as on your servers. Images are
   built for the machine BuildKit runs on.
 

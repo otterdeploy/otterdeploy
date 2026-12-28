@@ -18,6 +18,7 @@ import * as z from "zod";
 import type { BuildOutput } from "./buildx";
 import type { LogSink } from "./log-stream";
 
+import { assertGhcrAcceptsPush } from "./ghcr-write-check";
 import { withRegistryAuth } from "./registry-auth";
 import { type RegistryCredentialSource, resolvePushCredentials } from "./registry-credential";
 
@@ -41,10 +42,15 @@ export function pinnedImage(tag: string, digest: string): string {
  */
 export async function buildAndPush<T extends { shaTag: string }>(opts: {
   registry: RegistryCredentialSource;
+  /** Where the image goes, such as `ghcr.io/acme/web`. */
+  repository: string;
   sink: LogSink;
   build: (output: BuildOutput) => Promise<T>;
 }): Promise<T & { digest: string }> {
   const credentials = await resolvePushCredentials(opts.registry);
+  if (opts.registry.kind === "github-app") {
+    await assertGhcrAcceptsPush(opts.repository, credentials);
+  }
   opts.sink.system(`BuildKit pushes the image straight to ${credentials.host}`);
   return withRegistryAuth(credentials, async (env, dir) => {
     const metadataFile = join(dir, "metadata.json");

@@ -137,6 +137,7 @@ export async function buildImage(
   }
   const built = await buildAndPush({
     registry,
+    repository: build.imageRepository,
     sink: build.sink,
     build: (output) => runImageBuild({ ...build, output }),
   });
