@@ -34,8 +34,8 @@ describe("collectVarRefs", () => {
       ],
     });
     expect(refs).toEqual([
-      { name: "PUBLIC_API_URL", default: null },
-      { name: "MODE", default: "production" },
+      { name: "PUBLIC_API_URL", default: null, bare: false },
+      { name: "MODE", default: "production", bare: false },
     ]);
   });
 });

@@ -17,7 +17,7 @@ import type { ComposeFile } from "@otterdeploy/shared/compose";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { interpolate } from "../env";
+import { interpolateFile } from "../env";
 
 /** The mapping `materializeInlineTree` (../deploy.ts) applies before writing
  *  the tree. Kept here as the unit under test so the rule is pinned even
@@ -29,7 +29,7 @@ function renderFiles(
 ): { files: ComposeFile[]; missing: string[] } {
   const missing = new Set<string>();
   const rendered = files.map((f) =>
-    f.interpolate ? { ...f, content: interpolate(f.content, vars, missing) } : f,
+    f.interpolate ? { ...f, content: interpolateFile(f.content, vars, missing) } : f,
   );
   return { files: rendered, missing: [...missing].sort() };
 }
@@ -71,7 +71,7 @@ describe("ComposeFile.interpolate", () => {
   });
 
   it("reports an unset ref instead of quietly rendering it empty", () => {
-    // `interpolate` still substitutes empty, the way compose does. What
+    // `interpolateFile` still substitutes empty, the way compose does. What
     // changed is that the caller now REFUSES the deploy when this set is
     // non-empty, because a config file is not env: NetBird read
     // `authSecret: ""` and crash-looped on a message about its own schema,

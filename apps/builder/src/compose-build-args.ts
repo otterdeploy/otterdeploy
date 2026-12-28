@@ -18,9 +18,9 @@ import type { StackBuildVars } from "@otterdeploy/api/routers/compose/build-vars
 import type { ParsedBuild } from "@otterdeploy/api/stack/compose/types";
 
 import {
-  collectFileVarRefs,
   passthroughEnvValues,
   substituteComposeEnv,
+  varNamesIn,
 } from "@otterdeploy/api/routers/compose/env";
 
 import { maskableValues } from "./run-process";
@@ -42,7 +42,7 @@ function secretSources(
   written: string | undefined,
   secretKeys: ReadonlySet<string>,
 ): string[] {
-  const names = written === undefined ? [key] : collectFileVarRefs(written).map((ref) => ref.name);
+  const names = written === undefined ? [key] : varNamesIn(written);
   return names.filter((name) => secretKeys.has(name));
 }
 

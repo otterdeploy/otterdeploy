@@ -41,7 +41,8 @@ function stackVarRefs(rec: ComposeRecord): ComposeVarRef[] {
   for (const file of rec.compose.files) {
     if (file.interpolate) collectFileVarRefs(file.content).forEach(add);
   }
-  return [...byName.values()];
+  // A `$NAME` without a value is the container's business, not a gap here.
+  return [...byName.values()].filter((ref) => !ref.bare);
 }
 
 /** Keys of the project bag the stack falls back to (its environment's). */

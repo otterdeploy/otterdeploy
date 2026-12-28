@@ -222,6 +222,15 @@ describe("the build log", () => {
   });
 });
 
+test("a secret read without braces is hidden like any other", async () => {
+  const passed = await build("        FEED: https://user:$TOKEN@feed.example.com", {
+    vars: { TOKEN: "s3cret-token" },
+    secretKeys: ["TOKEN"],
+  });
+  expect(passed).toEqual(["FEED=https://user:s3cret-token@feed.example.com"]);
+  expect(lines.join("\n")).not.toContain("s3cret-token");
+});
+
 describe("a service without a Dockerfile", () => {
   test("gets its args as environment variables of the Railpack build", async () => {
     await build("        API_URL: ${HOST}\n        BARE:", {

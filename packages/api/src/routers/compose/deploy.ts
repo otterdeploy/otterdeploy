@@ -23,7 +23,7 @@ import { parseCompose } from "../../stack/compose";
 import { insertDeployment, markDeploymentFailed } from "../project/deployments";
 import { getProjectById } from "../project/queries";
 import { finalizeStackDeployment } from "./deploy-finalize";
-import { interpolate } from "./env";
+import { interpolate, interpolateFile } from "./env";
 import {
   applyEnvFiles,
   type EnvFileHome,
@@ -90,7 +90,7 @@ async function materializeInlineTree(
   // this way.
   const missing = new Set<string>();
   const files = record.compose.files.map((f) =>
-    f.interpolate ? { ...f, content: interpolate(f.content, projectVars, missing) } : f,
+    f.interpolate ? { ...f, content: interpolateFile(f.content, projectVars, missing) } : f,
   );
   if (missing.size > 0) return { stackDir: undefined, missing: [...missing].sort() };
   const stackDir = await materializeComposeFiles(files, resourceDir(ref));
