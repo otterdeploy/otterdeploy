@@ -131,7 +131,8 @@ describe("cap_add", () => {
   it("is deployed only while the stack is allowed it, by name", async () => {
     const app = await stack(file("cap_add: [KILL, NET_ADMIN, SYS_ADMIN]"));
     expect(world.sent).toEqual([{ capAdd: ["KILL"] }]);
-    const notice = (cap: string) => expect.stringContaining(`\`cap_add: ${cap}\` is left out`);
+    const notice = (cap: string): unknown =>
+      expect.stringContaining(`\`cap_add: ${cap}\` is left out`);
     expect((await app.get()).warnings).toEqual([notice("NET_ADMIN"), notice("SYS_ADMIN")]);
 
     const { resourceId } = app;

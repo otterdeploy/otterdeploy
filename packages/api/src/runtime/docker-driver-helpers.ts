@@ -7,6 +7,7 @@
  */
 
 import type { CreateContainerOptions, HostConfig } from "@otterdeploy/docker";
+import type { ContainerOptions } from "@otterdeploy/shared/container-options";
 import type { RequestLogger } from "evlog";
 
 import { Docker } from "@otterdeploy/docker";
@@ -208,6 +209,21 @@ export function serviceAliases(spec: ContainerSpec): string[] {
   return [spec.serviceName, spec.internalHostname, spec.resourceName, ...composeKey];
 }
 
+/** The host's side of a container: limits, mounts and what it may do. */
+function hostConfigOf(spec: ContainerSpec, options: ContainerOptions): Partial<HostConfig> {
+  const hostConfig: Partial<HostConfig> = {
+    RestartPolicy: toRestartPolicy(spec.restart),
+    ...hostConfigOptions(options),
+  };
+  if (spec.resources?.memoryLimitMb != null)
+    hostConfig.Memory = spec.resources.memoryLimitMb * 1024 * 1024;
+  if (spec.resources?.cpuLimit != null)
+    hostConfig.NanoCpus = Math.round(spec.resources.cpuLimit * 1e9);
+  const mounts = [...spec.mounts, ...tmpfsMounts(options)];
+  if (mounts.length > 0) hostConfig.Mounts = mounts;
+  return hostConfig;
+}
+
 /** Build the `docker create` payload for a service container. */
 export function buildContainerOptions(
   spec: ContainerSpec,
@@ -229,16 +245,7 @@ export function buildContainerOptions(
   }
 
   const options = spec.options ?? {};
-  const hostConfig: Partial<HostConfig> = {
-    RestartPolicy: toRestartPolicy(spec.restart),
-    ...hostConfigOptions(options),
-  };
-  if (spec.resources?.memoryLimitMb != null)
-    hostConfig.Memory = spec.resources.memoryLimitMb * 1024 * 1024;
-  if (spec.resources?.cpuLimit != null)
-    hostConfig.NanoCpus = Math.round(spec.resources.cpuLimit * 1e9);
-  const mounts = [...spec.mounts, ...tmpfsMounts(options)];
-  if (mounts.length > 0) hostConfig.Mounts = mounts;
+  const hostConfig = hostConfigOf(spec, options);
   if (Object.keys(portBindings).length > 0) hostConfig.PortBindings = portBindings;
 
   return {

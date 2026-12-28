@@ -37,6 +37,24 @@ import { useStackFileEdits } from "./use-stack-file-edits";
 
 export type SaveStackFiles = (payload: ReturnType<typeof savePayload>) => Promise<StackFiles>;
 
+/** What the server knows of a deployed stack. */
+interface LiveStack {
+  /** About the file as it is saved: some of it only the server can tell. */
+  warnings: readonly string[];
+  held: StackGrants;
+  changeAccess: StackAccess["change"];
+}
+
+/** What the footer says about the compose file as it is on screen. */
+function noticesOf(text: string, edited: boolean, live: LiveStack | undefined) {
+  if (!live) return { warnings: composeWarnings(text, NO_GRANTS) };
+  const { held, changeAccess } = live;
+  return {
+    warnings: edited ? composeWarnings(text, held) : live.warnings,
+    access: { held, missing: composeMissingGrants(text, held), change: changeAccess },
+  };
+}
+
 export function StackFileEditor({
   stackKey,
   stack,
@@ -54,13 +72,7 @@ export function StackFileEditor({
   /** Absent for a staged stack: nothing is running yet, so saving only changes
    *  what the first deploy will use. */
   redeploy?: { run: () => void; pending: boolean };
-  /** What the server knows of a deployed stack. */
-  live?: {
-    /** About the file as it is saved: some of it only the server can tell. */
-    warnings: readonly string[];
-    held: StackGrants;
-    changeAccess: StackAccess["change"];
-  };
+  live?: LiveStack;
 }) {
   const { t } = useTranslation();
   const editor = useRef<CodeEditorHandle>(null);
@@ -75,7 +87,6 @@ export function StackFileEditor({
   if (!open || !compose) return null;
 
   const composeText = textOf(compose, edits);
-  const held = live?.held ?? NO_GRANTS;
   const problem = composeProblem(composeText);
   const edited = files.filter((file) => isEdited(file, edits));
   const canSave = !problem && !saving && (edited.length > 0 || stack.converted);
@@ -139,16 +150,7 @@ export function StackFileEditor({
       />
       <StackFileFooter
         problem={problem}
-        warnings={
-          live && !isEdited(compose, edits) ? live.warnings : composeWarnings(composeText, held)
-        }
-        access={
-          live && {
-            held,
-            missing: composeMissingGrants(composeText, held),
-            change: live.changeAccess,
-          }
-        }
+        {...noticesOf(composeText, isEdited(compose, edits), live)}
         onGoToProblem={goToProblem}
         editedCount={edited.length}
         outdated={files.some((file) => isOutdated(file, edits))}
