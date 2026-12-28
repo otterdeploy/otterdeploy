@@ -20,6 +20,24 @@ describe("collectVarRefs", () => {
     expect(byName.PORT).toBeNull(); // no default → required
     expect(byName.DATABASE_URL).toBeNull();
   });
+
+  it("collects a variable only `build.args` uses", () => {
+    const refs = collectVarRefs({
+      services: [
+        {
+          image: null,
+          command: null,
+          entrypoint: null,
+          env: {},
+          build: { args: { API_URL: "${PUBLIC_API_URL}", MODE: "${MODE:-production}" } },
+        },
+      ],
+    });
+    expect(refs).toEqual([
+      { name: "PUBLIC_API_URL", default: null },
+      { name: "MODE", default: "production" },
+    ]);
+  });
 });
 
 describe("interpolate", () => {

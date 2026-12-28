@@ -89,6 +89,14 @@ that exactly one stack references into that stack's own variables (value and
 flags verbatim) and leaves the project row in place, so every stack resolves
 the same value before and after. Keys two or more stacks reference stay shared.
 
+`build.args` read the same bag, loaded by the build worker before it builds
+(`routers/compose/build-vars.ts`, `apps/builder/src/compose-build-args.ts`). An
+arg without a value takes the same-named variable and is otherwise not passed;
+it is never read from the builder's own environment. Values that come from a
+secret variable are masked in the build log, but they do land in the image
+history. A service Railpack builds gets the args as build-time environment
+variables.
+
 ## Phases
 
 1. **Foundation (this PR)**: `resource_type` enum `compose`; `compose_resource`

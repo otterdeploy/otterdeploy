@@ -124,7 +124,7 @@ export function collectFileVarRefs(content: string): ComposeVarRef[] {
 
 /**
  * Every `${VAR}` ref across a parsed compose file's string fields (image,
- * command, entrypoint, env values). Drives the wizard's "fill in these
+ * command, entrypoint, env values, build args). Drives the wizard's "fill in these
  * variables" step.
  */
 export function collectVarRefs(parsed: {
@@ -133,6 +133,7 @@ export function collectVarRefs(parsed: {
     command: string[] | null;
     entrypoint: string[] | null;
     env: Record<string, string>;
+    build?: { args?: Record<string, string> } | null;
   }>;
 }): ComposeVarRef[] {
   const found = new Map<string, string | null>();
@@ -142,6 +143,7 @@ export function collectVarRefs(parsed: {
     svc.command?.forEach(scan);
     svc.entrypoint?.forEach(scan);
     Object.values(svc.env).forEach(scan);
+    Object.values(svc.build?.args ?? {}).forEach(scan);
   }
   return toRefs(found);
 }

@@ -25,10 +25,7 @@ import { resolveServiceEnvDetailed } from "@otterdeploy/api/lib/variables/resolv
 import type { ServiceBuildEnv } from "./railpack-env";
 
 import { BuildStepError } from "./errors";
-
-/** Masking a two-letter value would scramble unrelated log text (`on`, `1`)
- *  without protecting anything a secret that short could hold. */
-const MIN_MASKED_LENGTH = 6;
+import { maskableValues } from "./run-process";
 
 /**
  * Resolve the service's env for its build: the same bag (and the same preview
@@ -49,9 +46,7 @@ export async function resolveServiceBuildEnv(opts: {
   return resolved
     .map(({ env, secretKeys }): ServiceBuildEnv => ({
       env,
-      secretValues: [...secretKeys]
-        .map((key) => env[key] ?? "")
-        .filter((value) => value.length >= MIN_MASKED_LENGTH),
+      secretValues: maskableValues([...secretKeys].map((key) => env[key] ?? "")),
     }))
     .mapError((cause) => new BuildStepError({ step: "build-env", cause }));
 }
