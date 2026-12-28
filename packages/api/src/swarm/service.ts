@@ -11,6 +11,7 @@ import { asStepLogger } from "../lib/logger";
 import { ensureProjectNetwork } from "./client";
 import { engineSpecFor } from "./engine-spec";
 import { inspectSwarmService, waitForServiceReady } from "./internals";
+import { serviceDocker } from "./service-docker";
 import { dropUnusedFiles } from "./shipped-files";
 import { settleSwarmUpdate } from "./update-settle";
 import { replaceSpec } from "./update-write";
@@ -173,7 +174,7 @@ export async function provisionSwarmService(
   spec: SwarmServiceSpec,
   rlog?: RequestLogger,
 ): Promise<SwarmServiceRuntime> {
-  const docker = Docker.fromEnv();
+  const docker = serviceDocker();
 
   const networkName = await ensureProjectNetwork(
     spec.projectSlug,
@@ -220,7 +221,7 @@ export async function updateSwarmService(
   rlog?: RequestLogger,
   control: RolloutControl = {},
 ): Promise<SwarmServiceRuntime> {
-  const docker = Docker.fromEnv();
+  const docker = serviceDocker();
   try {
     const networkName = await ensureProjectNetwork(
       spec.projectSlug,

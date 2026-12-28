@@ -71,6 +71,8 @@ export interface FakeService {
   afterRollback: string[];
   tasks: Array<{ state: string; err?: string; createdAt: string; forceUpdate?: number }>;
   updates: Array<{ rollback: string | null }>;
+  /** The registry login the last update came with (`X-Registry-Auth`). */
+  registryAuth?: string | null;
   /** The spec it carries, and the one before it (`rollback=previous`). */
   live: FakeServiceSpec;
   previous: FakeServiceSpec | null;
@@ -402,6 +404,7 @@ export function startFakeDockerDaemon(socketPath: string): FakeDockerDaemon {
       svc.live = next ?? svc.live;
       svc.containerSpec = body.TaskTemplate?.ContainerSpec ?? svc.containerSpec;
       svc.updates.push({ rollback });
+      svc.registryAuth = request.headers.get("x-registry-auth");
       svc.version += 1;
       svc.updateState = null;
       svc.afterUpdate = rollback ? [...svc.afterRollback] : svc.afterUpdate;
