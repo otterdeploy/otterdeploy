@@ -124,6 +124,40 @@ RUN echo "$SOURCE_COMMIT" > /app/version
 - The Dockerfiles of a compose stack deployed from git get them too, unless the
   compose file sets the same name under `build.args`.
 
+#### Build args in a compose stack
+
+A service with `build:` in its compose file is built with the args listed under
+`build.args`, in either spelling, as `docker compose build` would:
+
+```yaml
+services:
+  web:
+    build:
+      context: ./web
+      args:
+        API_URL: https://${API_HOST}/v1
+        MODE: ${MODE:-production}
+        RELEASE:
+```
+
+- `${VAR}` and `${VAR:-default}` read the stack's variables, then the project's,
+  like everywhere else in the file. A variable that is set nowhere is blank, and
+  the build log names it.
+- An arg without a value (`RELEASE:` above, or `- RELEASE` in a list) takes the
+  variable of the same name. If there is none, the arg is not passed and the
+  Dockerfile's default applies.
+- `${{…}}` references do not work in `build.args`.
+- A new value takes effect when the stack is redeployed: every redeploy runs the
+  build again, also when the commit is the same.
+- A service without a Dockerfile is built by Railpack, which has no `ARG`. Its
+  build commands see the args as environment variables instead.
+
+<Callout type="warn" title="Do not put secrets in build.args">
+  Anyone who can pull the image can read its build args in `docker history`. The
+  build log hides the value of a variable marked secret, but the image does not.
+  Pass secrets to the running container with `environment` instead.
+</Callout>
+
 ### Monorepos
 
 A service in a monorepo sets `sourceSubdir` to its app folder. When the repo

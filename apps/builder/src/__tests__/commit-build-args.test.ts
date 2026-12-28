@@ -155,12 +155,14 @@ describe("the docker build a compose service runs", () => {
   async function build(opts: {
     commitSha: string | null;
     args?: Record<string, string>;
+    passthroughArgs?: string[];
   }): Promise<string[]> {
     const workDir = mkdtempSync(join(root, "compose-"));
     writeFileSync(join(workDir, "Dockerfile"), DECLARES);
     const built = await buildComposeService({
       serviceName: "web",
-      build: { context: ".", ...(opts.args ? { args: opts.args } : {}) },
+      build: { context: ".", args: opts.args, passthroughArgs: opts.passthroughArgs },
+      stackVars: { vars: {}, secretKeys: new Set() },
       organizationId: "org",
       projectId: "prj",
       imageRepository: "local/stack",
@@ -182,7 +184,15 @@ describe("the docker build a compose service runs", () => {
     expect(await build({ commitSha: null })).toEqual([]);
   });
 
-  test("never replaces a value the compose file sets", async () => {
-    expect(await build({ commitSha: SHA, args: { SOURCE_COMMIT: "mine" } })).toEqual([]);
+  test("a value the compose file sets wins, a blank one included", async () => {
+    const own = (value: string) => build({ commitSha: SHA, args: { SOURCE_COMMIT: value } });
+    expect(await own("mine")).toEqual(["SOURCE_COMMIT=mine"]);
+    expect(await own("")).toEqual(["SOURCE_COMMIT="]);
+  });
+
+  test("a bare name nothing sets still gets the commit", async () => {
+    expect(await build({ commitSha: SHA, passthroughArgs: ["SOURCE_COMMIT"] })).toEqual([
+      `SOURCE_COMMIT=${SHA}`,
+    ]);
   });
 });

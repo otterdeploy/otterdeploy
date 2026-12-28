@@ -109,6 +109,18 @@ function maskCommand(cmd: string, args: string[], secrets?: string[]): string {
   return maskSecrets(joined, secrets);
 }
 
+/** Masking a two-letter value would scramble unrelated log text (`on`, `1`)
+ *  without protecting anything a secret that short could hold. */
+const MIN_MASKED_LENGTH = 6;
+
+/** The secret values worth masking wherever they occur, longest first so that
+ *  one contained in another does not leave the rest of it readable. */
+export function maskableValues(values: Iterable<string>): string[] {
+  return [...values]
+    .filter((value) => value.length >= MIN_MASKED_LENGTH)
+    .sort((a, b) => b.length - a.length);
+}
+
 function maskSecrets(s: string, secrets?: string[]): string {
   if (!secrets || secrets.length === 0) return s;
   let out = s;

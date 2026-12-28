@@ -176,6 +176,7 @@ describe("a compose service", () => {
     const built = await buildComposeService({
       serviceName: "web",
       build: { context: "." },
+      stackVars: { vars: {}, secretKeys: new Set() },
       organizationId: "org",
       projectId: "prj",
       imageRepository: "otterdeploy-local/stack",

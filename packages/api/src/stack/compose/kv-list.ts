@@ -40,7 +40,7 @@ export function parseKeyValueList(entries: readonly unknown[]): Record<string, s
   return out;
 }
 
-/** A service's `environment`, split by what each entry asks for. */
+/** A service's `environment` (or its `build.args`), split by what each entry asks for. */
 export interface ParsedEnvironment {
   /** `KEY=value` entries. */
   values: Record<string, string>;

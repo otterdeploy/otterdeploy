@@ -1,6 +1,7 @@
 import type { ParsedComposeService } from "@otterdeploy/api/stack/compose/types";
 import type { DeploymentId } from "@otterdeploy/shared/id";
 
+import { loadStackBuildVars } from "@otterdeploy/api/routers/compose/build-vars";
 import { deployCompose } from "@otterdeploy/api/routers/compose/deploy";
 import { extendsFileRefs, resolveSiblingPath } from "@otterdeploy/api/stack/compose/extends";
 import { parseCompose } from "@otterdeploy/api/stack/compose/parse";
@@ -189,6 +190,19 @@ export async function runComposeBuild(
       );
     }
 
+    // `build.args` read the same variables the deploy below fills the rest of
+    // the file with.
+    const stackVars = yield* await Result.tryPromise({
+      try: () =>
+        loadStackBuildVars({
+          organizationId: idSchema.organization.parse(ctx.project.organizationId),
+          projectId: ctx.project.id,
+          environmentId: ctx.resource.environmentId ?? ctx.project.environmentId,
+          stackResourceId: ctx.resource.id,
+        }),
+      catch: (cause) => new BuildStepError({ step: "stack-variables", cause }),
+    });
+
     // Ready the isolated rootless build backend, shared across this stack's
     // services (each cache-namespaced by org/project/image below). FAILS CLOSED
     // on a configured install (od-48w); null only under the explicit opt-out.
@@ -213,6 +227,7 @@ export async function runComposeBuild(
       builtImages[svc.name] = yield* await buildComposeService({
         serviceName: svc.name,
         build: svc.build,
+        stackVars,
         organizationId: ctx.project.organizationId,
         projectId: ctx.project.id,
         imageRepository: ctx.imageRepository,

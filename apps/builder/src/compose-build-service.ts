@@ -8,38 +8,68 @@
  * stack will reference. Mirrors the pipeline's single-service builder.
  */
 
+import type { StackBuildVars } from "@otterdeploy/api/routers/compose/build-vars";
+
 import { type ParsedBuild } from "@otterdeploy/api/stack/compose/types";
 import { splitRef } from "@otterdeploy/shared/image-ref";
 import { Result } from "better-result";
 import { readFileSync } from "node:fs";
 
 import type { LogSink } from "./log-stream";
+import type { ServiceBuildEnv } from "./railpack-env";
 
 import { type BuildOutput, cachePathFor, LOAD_OUTPUT } from "./buildx";
 import { withCommitBuildArgs } from "./commit-build-args";
+import { type ComposeBuildArgs, resolveComposeBuildArgs } from "./compose-build-args";
 import { buildAndPush, pinnedImage } from "./direct-push";
 import { dockerPush } from "./docker-push";
 import { dockerfileBuild, resolveDockerfileBuild } from "./dockerfile";
 import { assertDockerfileValid } from "./dockerfile-validate";
 import { BuildStepError, RemoteBuildError } from "./errors";
 import { railpackBuild } from "./railpack";
-import { NO_SERVICE_BUILD_ENV } from "./railpack-env";
 import { type RegistryCredentialSource, resolvePushCredentials } from "./registry-credential";
 
-/**
- * The commit args this service's Dockerfile declares. A name the compose file
- * sets itself (`build.args`) is left out: that value is the person's, and the
- * builder does not forward compose `build.args`, so passing the commit under
- * the same name would quietly replace it.
- */
-function composeBuildArgs(input: {
-  build: ParsedBuild;
+/** Every `--build-arg` of one Dockerfile build: the compose file's own, plus
+ *  the commit args the Dockerfile declares and the file does not set. */
+function dockerfileArgs(input: {
+  own: ComposeBuildArgs;
   dockerfile: string;
   commitSha: string | null;
+  sink: LogSink;
 }): Record<string, string> {
-  const own = input.build.args ?? {};
-  const args = withCommitBuildArgs({ ...input, configured: {} });
-  return Object.fromEntries(Object.entries(args).filter(([name]) => !Object.hasOwn(own, name)));
+  const args = withCommitBuildArgs({ ...input, configured: input.own.values });
+  const unset = input.own.unset.filter((name) => !Object.hasOwn(args, name));
+  if (unset.length > 0) {
+    input.sink.system(
+      `build.args: ${unset.join(", ")} not passed: no value in the compose file, and no variable ` +
+        "of that name on this stack. The Dockerfile's default applies",
+    );
+  }
+  return args;
+}
+
+/**
+ * The same args for a service without a Dockerfile, which Railpack builds.
+ * There is no `ARG` to receive them, so the build commands see them as
+ * environment variables: that is what a person who writes
+ * `NEXT_PUBLIC_API_URL` under `build.args` wants. They are the only variables
+ * this build gets; the service's `environment` is for the running container.
+ */
+function railpackEnv(serviceName: string, own: ComposeBuildArgs, sink: LogSink): ServiceBuildEnv {
+  const names = Object.keys(own.values);
+  if (names.length > 0) {
+    sink.system(
+      `${serviceName} has no Dockerfile, so its build.args are set as environment variables ` +
+        `during the build: ${names.join(", ")}`,
+    );
+  }
+  if (own.unset.length > 0) {
+    sink.system(
+      `build.args: ${own.unset.join(", ")} not set: no value in the compose file, and no variable ` +
+        "of that name on this stack",
+    );
+  }
+  return { env: own.values, secretValues: own.secrets };
 }
 
 /** Where a remote BuildKit puts one compose service's image. */
@@ -77,6 +107,8 @@ export function composePushRepository(service: {
 export function buildComposeService(args: {
   serviceName: string;
   build: ParsedBuild;
+  /** What `${VAR}` in `build.args` resolves against. */
+  stackVars: StackBuildVars;
   organizationId: string;
   projectId: string;
   imageRepository: string;
@@ -109,6 +141,8 @@ export function buildComposeService(args: {
           })
         : null;
 
+    // Local and remote builds differ only in `output`, so the file's args and
+    // what the log must hide are the same for both.
     const buildTo = (output: BuildOutput) => {
       const resolution = resolveDockerfileBuild({
         builder: "auto",
@@ -117,6 +151,8 @@ export function buildComposeService(args: {
         sourceSubdir: subdir || null,
       });
       for (const w of resolution.warnings) sink.system(w);
+      const own = resolveComposeBuildArgs(build, args.stackVars);
+      for (const w of own.warnings) sink.system(w);
       if (resolution.kind === "dockerfile") {
         // Fail fast on unsupported instructions before docker runs.
         const dockerfile = readFileSync(resolution.dockerfilePath, "utf8");
@@ -129,7 +165,8 @@ export function buildComposeService(args: {
           relativePath: resolution.relativePath,
           imageRepository: repoBase,
           sha: gitSha,
-          buildArgs: composeBuildArgs({ build, dockerfile, commitSha: args.commitSha }),
+          buildArgs: dockerfileArgs({ own, dockerfile, commitSha: args.commitSha, sink }),
+          secrets: own.secrets,
           builderName: cacheBuilder,
           cachePath,
           output,
@@ -144,9 +181,7 @@ export function buildComposeService(args: {
         config: null,
         builderName: cacheBuilder,
         cachePath,
-        // A compose service's env lives in the compose file, not in service
-        // variables; this path forwards none, as before.
-        serviceEnv: NO_SERVICE_BUILD_ENV,
+        serviceEnv: railpackEnv(serviceName, own, sink),
         output,
         sink,
       });

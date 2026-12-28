@@ -333,8 +333,11 @@ export async function dockerfileBuild(opts: {
   /** Full image reference without tag, e.g. "ghcr.io/acme/web". */
   imageRepository: string;
   sha: string;
-  /** Configured `--build-arg`s from `BuildDockerfileConfig.buildArgs`. */
+  /** Configured `--build-arg`s from `BuildDockerfileConfig.buildArgs`, or a
+   *  compose service's `build.args`. */
   buildArgs?: Record<string, string>;
+  /** Strings to mask in the build log, the printed command included. */
+  secrets?: string[];
   /** Cache builder name + local cache dir (best-effort; both or neither). */
   builderName?: string | null;
   cachePath?: string | null;
@@ -363,7 +366,7 @@ export async function dockerfileBuild(opts: {
       output,
     }),
     env: output.env,
-    secrets: output.secrets,
+    secrets: [...output.secrets, ...(opts.secrets ?? [])],
     sink: opts.sink,
   });
   if (built.exitCode !== 0) {

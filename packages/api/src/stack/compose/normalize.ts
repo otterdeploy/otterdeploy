@@ -27,7 +27,7 @@ export type Obj = JsonObject;
 
 export const isObj: (v: unknown) => v is Obj = isJsonObject;
 
-import { parseEnvironment, parseKeyValueList } from "./kv-list";
+import { parseEnvironment } from "./kv-list";
 import { normalizeLabels } from "./labels";
 import { normalizeStop } from "./stop-signal";
 
@@ -67,8 +67,10 @@ function normalizeBuild(v: unknown): ParsedBuild | null {
   const context = typeof v.context === "string" ? v.context : ".";
   const out: ParsedBuild = { context };
   if (typeof v.dockerfile === "string") out.dockerfile = v.dockerfile;
-  const args = normalizeKeyVals(v.args);
-  if (Object.keys(args).length) out.args = args;
+  // `args` reads exactly like `environment`: a bare key is not an empty value.
+  const args = parseEnvironment(v.args);
+  if (Object.keys(args.values).length) out.args = args.values;
+  if (args.passthrough.length) out.passthroughArgs = args.passthrough;
   return out;
 }
 
@@ -105,23 +107,6 @@ function normalizeEnvFile(v: unknown): ParsedEnvFile[] {
   if (Array.isArray(v)) return v.map(one).filter((p): p is ParsedEnvFile => p != null);
   const single = one(v);
   return single ? [single] : [];
-}
-
-/** Accepts a `{K: v}` map or a `["K=v", "K"]` array; values coerced to string. */
-function normalizeKeyVals(v: unknown): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (isObj(v)) {
-    for (const [k, val] of Object.entries(v)) {
-      // Compose values are scalars; a nested map/list is author error, kept
-      // visible as JSON rather than an opaque "[object Object]".
-      if (val == null) out[k] = "";
-      else if (typeof val === "object") out[k] = JSON.stringify(val);
-      else out[k] = String(val);
-    }
-  } else if (Array.isArray(v)) {
-    return parseKeyValueList(v);
-  }
-  return out;
 }
 
 function normalizePorts(v: unknown, service: string, warnings: string[]): ParsedPort[] {
