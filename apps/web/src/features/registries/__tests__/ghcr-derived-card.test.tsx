@@ -1,54 +1,63 @@
 /**
- * When the derived GHCR entry is drawn.
- *
- * The predicate is the whole thing worth pinning: drawing it alongside a
- * stored ghcr.io credential would state two different answers to "what
- * authenticates my pushes", and the server resolves that the other way (a
- * stored row wins — see `shouldDeriveGhcr`).
+ * The GitHub App's ghcr.io card: when it is drawn, and that it never claims a
+ * login works that was not seen to work.
  */
+
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { type GhcrCapabilityView, shouldShowDerivedGhcr } from "../ghcr-derived-card";
+import {
+  GhcrDerivedCard,
+  type GhcrCapabilityView,
+  shouldShowDerivedGhcr,
+} from "../ghcr-derived-card";
 
-const covered: GhcrCapabilityView = {
+const proven: GhcrCapabilityView = {
   available: true,
   reason: "ok",
+  testedImage: "ghcr.io/acme/web:1",
   accountLogin: "acme",
   storedCredentialExists: false,
-  permissionUrl: null,
 };
 
 describe("shouldShowDerivedGhcr", () => {
-  it("shows it when the App covers GHCR and nothing is stored", () => {
-    expect(shouldShowDerivedGhcr(covered)).toBe(true);
+  it("shows it for an installed App, whatever ghcr.io thinks of its login", () => {
+    for (const reason of [
+      "ok",
+      "unproven",
+      "not-readable",
+      "missing-packages-permission",
+    ] as const) {
+      expect(shouldShowDerivedGhcr({ ...proven, available: reason === "ok", reason })).toBe(true);
+    }
   });
 
   // The server prefers the stored row, so the UI must not claim otherwise.
   it("yields to a stored ghcr.io credential", () => {
-    expect(shouldShowDerivedGhcr({ ...covered, storedCredentialExists: true })).toBe(false);
+    expect(shouldShowDerivedGhcr({ ...proven, storedCredentialExists: true })).toBe(false);
   });
 
-  it("stays hidden without a usable installation", () => {
+  it("stays hidden without a usable installation, and while loading", () => {
     for (const reason of ["no-app", "no-installation"] as const) {
-      expect(shouldShowDerivedGhcr({ ...covered, available: false, reason })).toBe(false);
+      expect(shouldShowDerivedGhcr({ ...proven, available: false, reason })).toBe(false);
     }
-  });
-
-  // Availability, not the permission snapshot, is the gate — the snapshot goes
-  // stale until every installation re-authorizes, so a missing grant still
-  // shows the entry, with the prompt to approve it.
-  it("still shows it when only the packages grant is missing", () => {
-    expect(
-      shouldShowDerivedGhcr({
-        ...covered,
-        reason: "missing-packages-permission",
-        permissionUrl: "https://github.com/settings/installations/42/permissions/update",
-      }),
-    ).toBe(true);
-  });
-
-  it("draws nothing while the capability is still loading", () => {
     expect(shouldShowDerivedGhcr(undefined)).toBe(false);
+  });
+});
+
+describe("GhcrDerivedCard", () => {
+  const drawn = (capability: GhcrCapabilityView) =>
+    renderToStaticMarkup(<GhcrDerivedCard capability={capability} onAddToken={() => undefined} />);
+
+  it("asks for a token when the App was refused an image, or never tried", () => {
+    const refused = { ...proven, available: false, reason: "not-readable" as const };
+    expect(drawn(refused)).toContain("<button");
+    const untried = { ...refused, reason: "unproven" as const, testedImage: null };
+    expect(drawn(untried)).toContain("<button");
+  });
+
+  it("asks for nothing once the login was seen to work", () => {
+    expect(drawn(proven)).not.toContain("<button");
   });
 });

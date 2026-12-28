@@ -51,6 +51,23 @@ are built first. Without one, its own `build` script runs alone. See
 `buildRunner`, `turboFilter`, `turboRemoteCache`, and `dockerfileContext`
 fields.
 
+### Private images
+
+Add a login for the registry under **Registries**. It is matched to an image by
+host and used for pulls, builds that push there, and the tag browser.
+
+For `ghcr.io`, use a **personal access token (classic)** with `read:packages`,
+plus `write:packages` if Otterdeploy also builds the image. It is the only token
+[GitHub's registry supports](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages#about-scopes-and-permissions-for-package-registries)
+outside GitHub Actions. Without one, Otterdeploy tries your GitHub App, which
+GitHub usually refuses for private images. The Registries page says whether it
+was seen to work.
+
+Before rolling out an image a service hasn't run yet, Otterdeploy asks the
+registry whether it may read it. If the registry refuses, the deploy fails with
+the image and the login it tried, and the version that was running keeps
+running.
+
 ### Push to deploy
 
 Once a service is bound to a branch, a push to that branch creates a

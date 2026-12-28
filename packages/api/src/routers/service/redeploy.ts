@@ -16,6 +16,7 @@ import { findTransitiveDependents, resolveServiceEnv } from "../../lib/variables
 import { runtime } from "../../runtime";
 import { OutdatedSpecError } from "../../swarm/rollout-control";
 import { ServiceNotFoundError, type ResolveError } from "./errors";
+import { type AppliedSpec, applySpec } from "./image-access";
 import {
   bumpForceUpdateCounter,
   getServiceRecord,
@@ -80,33 +81,21 @@ async function provisionFreshNow(
     sanitizeSlug(projectSlug),
     await resolveRuntimeScope(record.resource),
   );
-  // provisionSwarmService THROWS on any Docker/Swarm infra error (no
-  // reachable manager, network create failure, …). Letting that escape
-  // would crash the whole `manifest.apply` (a single unreachable swarm →
-  // HTTP 500, "Apply failed") and strand a draft row. Convert it into an
-  // errored runtime instead: the resource lands marked `invalid` and shows
-  // as an error node on the graph, recoverable via the panel's redeploy.
-  // Far better than a 500 that deploys nothing visible.
-  const provisioned = await Result.tryPromise({
-    try: () => runtime().provision(swarmSpec, log),
-    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+  // An infra error (no reachable manager, a refused image, …) comes back as an
+  // errored runtime, never a throw: that would crash the whole
+  // `manifest.apply` (HTTP 500, "Apply failed") and strand a draft row. The
+  // resource lands marked `invalid` instead, shown as an error node on the
+  // graph and recoverable via the panel's redeploy.
+  const { runtime: result, reachedRuntime } = await applySpec(swarmSpec, {
+    apply: (spec) => runtime().provision(spec, log),
+    networkName: record.service.networkName,
+    log,
   });
-  const result: SwarmServiceRuntime = provisioned.isOk()
-    ? provisioned.value
-    : erroredRuntime(record, provisioned.error);
-  if (provisioned.isErr()) {
-    log?.set({
-      provisionError: {
-        service: record.service.serviceName,
-        reason: provisioned.error,
-      },
-    });
-  }
   await updateServiceResourceStatus(
     record.service.resourceId,
     result.status === "error" ? "invalid" : "valid",
   );
-  if (provisioned.isOk()) await markServiceEnvApplied(record.service.resourceId, envReadAt);
+  if (reachedRuntime) await markServiceEnvApplied(record.service.resourceId, envReadAt);
 
   return Result.ok(result);
 }
@@ -194,51 +183,30 @@ interface RollInput {
   opts?: RedeployOptions;
 }
 
-/** The runtime as reported when the driver threw: nothing is known to run. */
-function erroredRuntime(record: ServiceRecord, errorMessage: string): SwarmServiceRuntime {
-  return {
-    serviceId: null,
-    serviceName: record.service.serviceName,
-    networkName: record.service.networkName,
-    status: "error",
-    health: null,
-    errorMessage,
-  };
-}
-
 /**
- * Hand the spec to the runtime.
- *
- * runtime().update() THROWS on any Docker/Swarm infra error (unreachable
- * manager, image pull failure, …). Exactly like provisionFresh's provision
- * call. Unwrapped, that throw escapes to the caller and 500s an operation
- * whose DB write already succeeded: `env set` persists the variable, then
- * this throw surfaces as INTERNAL_SERVER_ERROR even though the value was
- * saved (and the handler's manifest back-sync is skipped). Mirror
- * provisionFresh: convert the throw into an errored runtime so the write
- * reports success and the resource shows an error node, recoverable via a
- * later redeploy once the infra is reachable.
+ * Hand the spec to the runtime. An infra error becomes an errored runtime
+ * (see applySpec): `env set` persists the variable before it rolls, so a throw
+ * here would report a saved value as an INTERNAL_SERVER_ERROR.
  */
 async function writeSpec(
   { signal, overtaken, last, log, opts }: RollInput,
   record: ServiceRecord,
   swarmSpec: SwarmServiceSpec,
-): Promise<{ result: SwarmServiceRuntime; reachedRuntime: boolean } | "outdated"> {
+): Promise<AppliedSpec | "outdated"> {
   // A preview runs beside its base service: what is saved there is not its own.
   const isBase = !opts?.previewId;
   const control = isBase ? { signal, outdated: () => configChanged(record) } : { signal };
-  const updated = await Result.tryPromise({
-    try: () => runtime().update(swarmSpec, log, control),
-    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+  const applied = await applySpec(swarmSpec, {
+    apply: (spec) => runtime().update(spec, log, control),
+    networkName: record.service.networkName,
+    previewId: opts?.previewId,
+    log,
   });
   if (isBase && !last && !overtaken.aborted) {
-    const refused = updated.isErr() && updated.error instanceof OutdatedSpecError;
+    const refused = applied.cause instanceof OutdatedSpecError;
     if (refused || (await runStateChanged(record))) return "outdated";
   }
-  if (updated.isOk()) return { result: updated.value, reachedRuntime: true };
-  const reason = updated.error.message;
-  log?.set({ redeployError: { service: record.service.serviceName, reason } });
-  return { result: erroredRuntime(record, reason), reachedRuntime: false };
+  return applied;
 }
 
 /** One attempt. "outdated" when another process changed the service meanwhile
@@ -275,7 +243,7 @@ async function redeployOneNow(
   );
   const written = await writeSpec(input, record, swarmSpec);
   if (written === "outdated") return written;
-  const { result, reachedRuntime } = written;
+  const { runtime: result, reachedRuntime } = written;
   // Same guard: a preview roll's outcome never rewrites the base status. A
   // rolled-back rollout leaves the resource `valid`: its previous version is
   // still the one serving, only this deploy failed. It is also

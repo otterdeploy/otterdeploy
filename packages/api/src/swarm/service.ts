@@ -1,6 +1,7 @@
 import { Docker } from "@otterdeploy/docker";
 import { createError, type RequestLogger } from "evlog";
 
+import type { RegistryLogin } from "../lib/registry-login";
 import type { SpecMount } from "./file-mounts";
 import type { RegistryAuth } from "./image-pull";
 
@@ -144,6 +145,10 @@ export interface SwarmServiceSpec {
    * after (od-1ifu).
    */
   registryAuth?: RegistryAuth | null;
+
+  /** Which login `registryAuth` is, for the message when the registry refuses
+   *  it. Never the secret. */
+  registryLogin?: RegistryLogin;
 
   /**
    * Swarm node id this service is pinned to, already resolved from the

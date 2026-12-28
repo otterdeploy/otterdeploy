@@ -21,7 +21,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
-import { orpc } from "@/shared/server/orpc";
+import { orpc, queryClient } from "@/shared/server/orpc";
 
 import { registryCollection } from "./data/registries";
 import { RegistryFormBody, useRegistryForm, type RegistryFormValues } from "./registry-form-body";
@@ -32,9 +32,16 @@ interface RegistryDialogProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   existing: RegistryRow | null;
+  /** Registry a new credential is for, when something asked for one. */
+  presetKind?: RegistryKind | null;
 }
 
-export function RegistryDialog({ open, onOpenChange, existing }: RegistryDialogProps) {
+export function RegistryDialog({
+  open,
+  onOpenChange,
+  existing,
+  presetKind = null,
+}: RegistryDialogProps) {
   const isEdit = existing !== null;
 
   // Sticky kind from an explicit tile pick. Needed because picking e.g.
@@ -46,6 +53,7 @@ export function RegistryDialog({ open, onOpenChange, existing }: RegistryDialogP
 
   const form = useRegistryForm({
     existing,
+    initialHost: presetKind ? REGISTRY_KIND_META[presetKind].hostPrefill : "",
     onSubmit: (value) => {
       // Optimistic mutate: close instantly, surface the outcome off the
       // transaction's persisted promise. TanStack DB rolls back on reject.
@@ -77,9 +85,11 @@ export function RegistryDialog({ open, onOpenChange, existing }: RegistryDialogP
 
       setOpen(false);
       tx.isPersisted.promise
-        .then(() =>
-          toast.success(isEdit ? "Registry credential updated" : "Registry credential added"),
-        )
+        .then(() => {
+          toast.success(isEdit ? "Registry credential updated" : "Registry credential added");
+          // A stored ghcr.io login replaces the GitHub App's card.
+          void queryClient.invalidateQueries({ queryKey: orpc.registry.ghcrCapability.key() });
+        })
         .catch((err: unknown) =>
           toast.error(err instanceof Error ? err.message : "Failed to save registry"),
         );
