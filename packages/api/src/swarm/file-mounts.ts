@@ -19,11 +19,8 @@
  * own diffing if the spec is byte-identical, but the file itself is
  * always rewritten so the on-disk content matches what the row says.
  *
- * Multi-node note: in a multi-node swarm, every node that could host a
- * task needs read access to the same file path. The simplest deployment
- * is a shared filesystem (NFS, EFS) mounted at `PLATFORM.files.root` on
- * every node; alternatively `Constraints` on the service can pin tasks
- * to a single node.
+ * On a swarm with more than one node the files are only on this one. A service
+ * that runs elsewhere gets them another way: see ./shipped-files.ts.
  */
 
 import { mkdir, writeFile } from "node:fs/promises";

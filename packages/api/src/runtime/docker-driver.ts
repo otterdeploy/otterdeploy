@@ -22,12 +22,11 @@
 import type { RequestLogger } from "evlog";
 
 import { Docker } from "@otterdeploy/docker";
-import { hasPrefix, ID_PREFIX } from "@otterdeploy/shared/id";
 
 import type { Summary } from "./docker-driver-helpers";
 import type { ContainerSpec, RuntimeDriver, RuntimeStatus } from "./types";
 
-import { createStackDeployLog, nullStackDeployLog } from "../lib/deploy-log";
+import { deployLogOf } from "../lib/deploy-log";
 import { asStepLogger } from "../lib/logger";
 import { OutdatedSpecError, type RolloutControl, unlessOvertaken } from "../swarm/rollout-control";
 import { branchDatabaseOnDocker, destroyDatabaseBranchOnDocker } from "./docker-driver-branch";
@@ -51,14 +50,6 @@ import { exclusiveRollout } from "./exclusive-rollout";
 import { readinessPlan, readinessPort } from "./readiness";
 import { DATABASE_STOP_GRACE_S, serviceStopGraceSeconds } from "./stop-policy";
 
-function deployLogFor(spec: ContainerSpec, phase: "build" | "deploy") {
-  // `ContainerSpec.deploymentId` is a plain string; recover the brand with a
-  // real prefix check instead of a cast (mirrors docker-driver-db).
-  return spec.deploymentId && hasPrefix(spec.deploymentId, ID_PREFIX.deployment)
-    ? createStackDeployLog(spec.deploymentId, phase)
-    : nullStackDeployLog;
-}
-
 /**
  * Pull the service image, mirroring condensed pull progress into the
  * deployment's log channel so a slow multi-minute download live-tails in the
@@ -67,7 +58,7 @@ function deployLogFor(spec: ContainerSpec, phase: "build" | "deploy") {
  * row → the null log swallows the lines and the pull still runs.
  */
 async function pullWithDeployLog(docker: Docker, spec: ContainerSpec): Promise<void> {
-  const deployLog = deployLogFor(spec, "build");
+  const deployLog = deployLogOf(spec.deploymentId, "build");
   try {
     await pullImage(docker, spec.image, (line) => deployLog.line(line), spec.registryAuth);
   } finally {
@@ -101,7 +92,7 @@ async function rollOut(
 ): Promise<RuntimeStatus> {
   await unlessOvertaken(pullWithDeployLog(docker, spec), control.signal);
   if (await control.outdated?.()) throw new OutdatedSpecError(spec.serviceName);
-  const deployLog = deployLogFor(spec, "deploy");
+  const deployLog = deployLogOf(spec.deploymentId, "deploy");
   try {
     const host = createDockerRolloutHost(docker, {
       networkName,
