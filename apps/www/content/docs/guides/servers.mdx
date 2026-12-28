@@ -38,6 +38,23 @@ behind it:
 - An enrolment that is redeemed but expires before the joining node reports
   completion is rotated out.
 
+## Files on other servers
+
+A stack's supporting files (`./php.ini:/usr/local/etc/php/php.ini:ro`), files
+mounted from its repo and a service's file mounts are kept on the control plane.
+What happens to them depends on where the service runs:
+
+- **Placed on another server:** each file is sent along as a Swarm secret, and a
+  folder with everything in it. An edited file arrives with the next deploy, and
+  the files follow a service that moves. The container can't change them, and
+  what it writes into such a folder is gone when the container is replaced. Use
+  a named volume for data.
+- **Without a placement:** the service runs on the control plane's server, beside
+  its files.
+
+A file has to be smaller than 500 kB, and a service can have 200 of them. Put
+larger ones in the image.
+
 ## Build servers
 
 A server can be dedicated to **building** rather than running anything. Mark it

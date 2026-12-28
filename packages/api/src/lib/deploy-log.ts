@@ -15,6 +15,7 @@ import type { DeploymentId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { deploymentLog } from "@otterdeploy/db/schema/build";
+import { hasPrefix, ID_PREFIX } from "@otterdeploy/shared/id";
 import { log as globalLog } from "evlog";
 
 import { createRedis } from "./redis";
@@ -70,4 +71,15 @@ export function createStackDeployLog(
       publisher.close();
     },
   };
+}
+
+/** The log of the deployment a runtime spec serves. The spec carries the id as
+ *  a plain string, so the brand is recovered with a real prefix check. */
+export function deployLogOf(
+  deploymentId: string | null | undefined,
+  phase: "build" | "deploy",
+): StackDeployLog {
+  return deploymentId && hasPrefix(deploymentId, ID_PREFIX.deployment)
+    ? createStackDeployLog(deploymentId, phase)
+    : nullStackDeployLog;
 }

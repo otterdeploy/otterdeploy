@@ -10,6 +10,7 @@ import { omitUndefined } from "@otterdeploy/shared/object";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { SwarmServiceResources, SwarmServiceRuntime, SwarmServiceSpec } from "./service";
+import type { ShippedFiles } from "./shipped-files";
 import type {
   SwarmContainerSpec,
   SwarmResourceObject,
@@ -67,10 +68,10 @@ function mbToBytes(mb: number): number {
   return mb * 1024 * 1024;
 }
 
-function buildContainerSpec(
-  spec: SwarmServiceSpec,
-  labels: Record<string, string>,
-): SwarmContainerSpec {
+/** The spec, and the files that travel with it when it runs elsewhere. */
+type PlacedSpec = SwarmServiceSpec & { files?: ShippedFiles };
+
+function buildContainerSpec(spec: PlacedSpec, labels: Record<string, string>): SwarmContainerSpec {
   const containerSpec: SwarmContainerSpec = {
     Image: spec.image,
     Env: Object.entries(spec.env).map(([k, v]) => `${k}=${v}`),
@@ -102,9 +103,11 @@ function buildContainerSpec(
   // Mounts come pre-materialized from the caller. File-type mounts had
   // their content written to disk in materializeServiceMounts(), and the
   // SpecMount entries here all reference real paths or volume names.
-  if (spec.mounts.length > 0) {
-    containerSpec.Mounts = spec.mounts;
+  const folders = (spec.files?.folders ?? []).map((Target) => ({ Type: "tmpfs" as const, Target }));
+  if (spec.mounts.length + folders.length > 0) {
+    containerSpec.Mounts = [...spec.mounts, ...folders];
   }
+  if (spec.files && spec.files.secrets.length > 0) containerSpec.Secrets = spec.files.secrets;
 
   return containerSpec;
 }
@@ -138,7 +141,7 @@ function updateOrder(spec: SwarmServiceSpec): "start-first" | "stop-first" {
   return spec.mounts.some((m) => !m.ReadOnly) ? "stop-first" : "start-first";
 }
 
-export function buildServiceSpec(spec: SwarmServiceSpec, networkName: string) {
+export function buildServiceSpec(spec: PlacedSpec, networkName: string) {
   // Identity labels mirror onto BOTH the service spec (so `docker service ls`
   // filters work) AND the container spec (so they propagate to each live task.
   // The deployments query buckets tasks back to their deployment via the

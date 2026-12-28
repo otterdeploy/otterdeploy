@@ -9,9 +9,9 @@ import type { RolloutControl } from "./rollout-control";
 
 import { asStepLogger } from "../lib/logger";
 import { ensureProjectNetwork } from "./client";
-import { applyableSwarmExtraNetworks } from "./extra-networks";
-import { buildServiceSpec, inspectSwarmService, waitForServiceReady } from "./internals";
-import { pinLocalImage } from "./local-image-placement";
+import { engineSpecFor } from "./engine-spec";
+import { inspectSwarmService, waitForServiceReady } from "./internals";
+import { dropUnusedFiles } from "./shipped-files";
 import { settleSwarmUpdate } from "./update-settle";
 import { replaceSpec } from "./update-write";
 
@@ -186,12 +186,8 @@ export async function provisionSwarmService(
     return existing;
   }
 
-  // Filter the extras against the live daemon FIRST: swarm rejects the whole
-  // create if any Networks target is missing or not an overlay.
-  const extraNetworks = await applyableSwarmExtraNetworks(docker, spec, networkName, rlog);
-  const placed = await pinLocalImage(docker, spec);
   const createResult = await docker.services.create(
-    buildServiceSpec({ ...placed, extraNetworks }, networkName),
+    await engineSpecFor(docker, spec, networkName, rlog),
   );
 
   if (createResult.isErr()) {
@@ -235,14 +231,12 @@ export async function updateSwarmService(
     if (!existing) return await provisionSwarmService(spec, rlog);
 
     const serviceId = existing.serviceId ?? "";
-    // Same live filter as the provision path: a deleted extra network must
-    // degrade to a logged skip, not a failed rolling update.
-    const extraNetworks = await applyableSwarmExtraNetworks(docker, spec, networkName, rlog);
-    const placed = await pinLocalImage(docker, spec);
-    const newSpec = buildServiceSpec({ ...placed, extraNetworks }, networkName);
+    const newSpec = await engineSpecFor(docker, spec, networkName, rlog);
     const wasServing = await replaceSpec(docker, serviceId, newSpec, control);
     const target = { serviceId, networkName, wasServing, signal: control.signal };
-    return await settleSwarmUpdate(docker, spec, target);
+    const settled = await settleSwarmUpdate(docker, spec, target);
+    await dropUnusedFiles(docker, spec.serviceName, serviceId);
+    return settled;
   } finally {
     docker.destroy();
   }
@@ -380,6 +374,7 @@ export async function destroySwarmService(
 
   log.info({ swarm: { step: "remove-service", service: input.serviceName } });
   const removeResult = await docker.services.getService(service.ID).remove();
+  if (removeResult.isOk()) await dropUnusedFiles(docker, input.serviceName, null);
   docker.destroy();
 
   if (removeResult.isErr()) {

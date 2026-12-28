@@ -19,6 +19,17 @@ export type SwarmHealthcheck = {
 };
 
 // oxlint-disable-next-line typescript/consistent-type-definitions
+type SwarmTmpfsMount = { Type: "tmpfs"; Target: string };
+
+/** A swarm secret mounted as a file, at any path in the container. */
+// oxlint-disable-next-line typescript/consistent-type-definitions
+export type SwarmFileSecret = {
+  SecretID: string;
+  SecretName: string;
+  File: { Name: string; UID: string; GID: string; Mode: number };
+};
+
+// oxlint-disable-next-line typescript/consistent-type-definitions
 export type SwarmContainerSpec = {
   Image: string;
   Env: string[];
@@ -28,7 +39,9 @@ export type SwarmContainerSpec = {
   Command?: string[];
   Args?: string[];
   Healthcheck?: SwarmHealthcheck;
-  Mounts?: SpecMount[];
+  Mounts?: Array<SpecMount | SwarmTmpfsMount>;
+  /** Files the swarm brings to the task (./shipped-files.ts). */
+  Secrets?: SwarmFileSecret[];
 };
 
 // oxlint-disable-next-line typescript/consistent-type-definitions
