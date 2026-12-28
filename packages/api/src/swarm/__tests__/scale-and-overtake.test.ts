@@ -6,7 +6,6 @@
  * deadline and then rolled the service back, so a pause came undone after two
  * minutes, and a replica someone had started since was set to zero again.
  */
-import { Docker } from "@otterdeploy/docker";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 import type { SwarmServiceSpec } from "../service";

@@ -8,7 +8,7 @@ import type { RequestLogger } from "evlog";
 
 import { Result } from "better-result";
 
-import type { SwarmServiceRuntime } from "../../swarm";
+import type { SwarmServiceRuntime, SwarmServiceSpec } from "../../swarm";
 
 import { loadPreviewScope } from "../../lib/environment/load";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
@@ -93,14 +93,7 @@ async function provisionFreshNow(
   });
   const result: SwarmServiceRuntime = provisioned.isOk()
     ? provisioned.value
-    : {
-        serviceId: null,
-        serviceName: record.service.serviceName,
-        networkName: record.service.networkName,
-        status: "error",
-        health: null,
-        errorMessage: provisioned.error,
-      };
+    : erroredRuntime(record, provisioned.error);
   if (provisioned.isErr()) {
     log?.set({
       provisionError: {
@@ -201,12 +194,59 @@ interface RollInput {
   opts?: RedeployOptions;
 }
 
+/** The runtime as reported when the driver threw: nothing is known to run. */
+function erroredRuntime(record: ServiceRecord, errorMessage: string): SwarmServiceRuntime {
+  return {
+    serviceId: null,
+    serviceName: record.service.serviceName,
+    networkName: record.service.networkName,
+    status: "error",
+    health: null,
+    errorMessage,
+  };
+}
+
+/**
+ * Hand the spec to the runtime.
+ *
+ * runtime().update() THROWS on any Docker/Swarm infra error (unreachable
+ * manager, image pull failure, …). Exactly like provisionFresh's provision
+ * call. Unwrapped, that throw escapes to the caller and 500s an operation
+ * whose DB write already succeeded: `env set` persists the variable, then
+ * this throw surfaces as INTERNAL_SERVER_ERROR even though the value was
+ * saved (and the handler's manifest back-sync is skipped). Mirror
+ * provisionFresh: convert the throw into an errored runtime so the write
+ * reports success and the resource shows an error node, recoverable via a
+ * later redeploy once the infra is reachable.
+ */
+async function writeSpec(
+  { signal, overtaken, last, log, opts }: RollInput,
+  record: ServiceRecord,
+  swarmSpec: SwarmServiceSpec,
+): Promise<{ result: SwarmServiceRuntime; reachedRuntime: boolean } | "outdated"> {
+  // A preview runs beside its base service: what is saved there is not its own.
+  const isBase = !opts?.previewId;
+  const control = isBase ? { signal, outdated: () => configChanged(record) } : { signal };
+  const updated = await Result.tryPromise({
+    try: () => runtime().update(swarmSpec, log, control),
+    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+  });
+  if (isBase && !last && !overtaken.aborted) {
+    const refused = updated.isErr() && updated.error instanceof OutdatedSpecError;
+    if (refused || (await runStateChanged(record))) return "outdated";
+  }
+  if (updated.isOk()) return { result: updated.value, reachedRuntime: true };
+  const reason = updated.error.message;
+  log?.set({ redeployError: { service: record.service.serviceName, reason } });
+  return { result: erroredRuntime(record, reason), reachedRuntime: false };
+}
+
 /** One attempt. "outdated" when another process changed the service meanwhile
  *  (./roll-freshness.ts): what is saved now has to be rolled instead. */
 async function redeployOneNow(
   input: RollInput,
 ): Promise<Result<SwarmServiceRuntime, ServiceNotFoundError | ResolveError> | "outdated"> {
-  const { projectId, resourceId, projectSlug, signal, overtaken, last, log, opts } = input;
+  const { projectId, resourceId, projectSlug, opts } = input;
   const record = await getServiceRecord(projectId, resourceId);
   if (!record) {
     return Result.err(new ServiceNotFoundError({ resourceId }));
@@ -233,54 +273,15 @@ async function redeployOneNow(
     opts?.imageOverride,
     opts?.imageDigest,
   );
-  // runtime().update() THROWS on any Docker/Swarm infra error (unreachable
-  // manager, image pull failure, …). Exactly like provisionFresh's provision
-  // call. Unwrapped, that throw escapes to the caller and 500s an operation
-  // whose DB write already succeeded: `env set` persists the variable, then
-  // this throw surfaces as INTERNAL_SERVER_ERROR even though the value was
-  // saved (and the handler's manifest back-sync is skipped). Mirror
-  // provisionFresh: convert the throw into an errored runtime so the write
-  // reports success and the resource shows an error node, recoverable via a
-  // later redeploy once the infra is reachable.
-  // A preview runs beside its base service: what is saved there is not its own.
-  const isBase = !opts?.previewId;
-  const updated = await Result.tryPromise({
-    try: () =>
-      runtime().update(
-        swarmSpec,
-        log,
-        isBase ? { signal, outdated: () => configChanged(record) } : { signal },
-      ),
-    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-  });
-  if (isBase && !last && !overtaken.aborted) {
-    const refused = updated.isErr() && updated.error instanceof OutdatedSpecError;
-    if (refused || (await runStateChanged(record))) return "outdated";
-  }
-  const result: SwarmServiceRuntime = updated.isOk()
-    ? updated.value
-    : {
-        serviceId: null,
-        serviceName: record.service.serviceName,
-        networkName: record.service.networkName,
-        status: "error",
-        health: null,
-        errorMessage: updated.error.message,
-      };
-  if (updated.isErr()) {
-    log?.set({
-      redeployError: {
-        service: record.service.serviceName,
-        reason: updated.error.message,
-      },
-    });
-  }
+  const written = await writeSpec(input, record, swarmSpec);
+  if (written === "outdated") return written;
+  const { result, reachedRuntime } = written;
   // Same guard: a preview roll's outcome never rewrites the base status. A
   // rolled-back rollout leaves the resource `valid`: its previous version is
   // still the one serving, only this deploy failed. It is also
   // the one case where the update "succeeded" but the new env is NOT what the
   // container runs, so it does not count as applied.
-  if (isBase) await settleBaseRoll(record, result, updated.isOk(), envReadAt);
+  if (!opts?.previewId) await settleBaseRoll(record, result, reachedRuntime, envReadAt);
 
   return Result.ok(result);
 }
