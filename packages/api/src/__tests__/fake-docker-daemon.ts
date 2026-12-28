@@ -74,6 +74,8 @@ export interface FakeService {
   /** The spec it carries, and the one before it (`rollback=previous`). */
   live: FakeServiceSpec;
   previous: FakeServiceSpec | null;
+  /** Its container spec as last written, for tests of what is sent. */
+  containerSpec?: Record<string, unknown>;
   /** Runs before an update is applied: how a test lets another writer win. */
   beforeUpdate?: () => void;
   /** Runs after an update landed: how a test moves the tasks along. */
@@ -86,7 +88,12 @@ export interface FakeServiceSpec {
 }
 
 const updateBody = z.object({
-  TaskTemplate: z.object({ ForceUpdate: z.number().optional() }).optional(),
+  TaskTemplate: z
+    .object({
+      ForceUpdate: z.number().optional(),
+      ContainerSpec: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
   Mode: z.object({ Replicated: z.object({ Replicas: z.number() }) }).optional(),
 });
 
@@ -393,6 +400,7 @@ export function startFakeDockerDaemon(socketPath: string): FakeDockerDaemon {
           };
       svc.previous = svc.live;
       svc.live = next ?? svc.live;
+      svc.containerSpec = body.TaskTemplate?.ContainerSpec ?? svc.containerSpec;
       svc.updates.push({ rollback });
       svc.version += 1;
       svc.updateState = null;
