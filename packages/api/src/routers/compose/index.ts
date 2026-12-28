@@ -4,13 +4,13 @@
  */
 import { projectScopedProcedure, requireInstallAdminPermission, requirePermission } from "../..";
 import { recordAuditChanges } from "../../audit/changes";
+import { claimAction } from "../../lib/action-claim";
 import { parseCompose, summarizeCompose } from "../../stack/compose";
 import { syncManifestComposeContent } from "../project/manifest";
 import { getProjectInOrg } from "../project/queries";
 import { enqueueComposeBuild, enqueueInlineComposeBuild } from "./build-trigger";
 import { createComposeResource } from "./create";
 import { deleteComposeStack } from "./delete-stack";
-import { deployCompose } from "./deploy";
 import { collectVarRefs, interpolate } from "./env";
 import {
   type ComposeRecord,
@@ -20,6 +20,7 @@ import {
   stackHostBindGrants,
   updateComposeContent,
 } from "./queries";
+import { startStackRedeploy } from "./redeploy-stack";
 import { composeVariablesRouter } from "./router-variables";
 import { listProjectEnvKeys } from "./stack-env";
 
@@ -35,6 +36,9 @@ function toView(rec: ComposeRecord) {
     dockerSocketGranted: stackHostBindGrants(rec.compose).dockerSocket,
   };
 }
+
+/** The rollout is on its way; its outcome lands on the deployment row. */
+const DEPLOYING = { ok: true, error: null, status: "deploying" };
 
 export const composeRouter = {
   ...composeVariablesRouter,
@@ -124,6 +128,8 @@ export const composeRouter = {
     async ({ input, context, errors }) => {
       const rec = await getComposeRecordInOrg(context.activeOrganizationId, input);
       if (!rec) throw errors.NOT_FOUND();
+      const claim = await claimAction("compose-redeploy", input.resourceId, input.actionId);
+      if (claim.repeated) return DEPLOYING;
 
       // Git-sourced stacks always redeploy through the build worker: it
       // re-clones at the branch head, rebuilds any `build:` services, and
@@ -168,14 +174,10 @@ export const composeRouter = {
           : { ok: false, error: enq.error, status: "failed" };
       }
 
-      const d = await deployCompose(
-        { projectId: input.projectId, resourceId: input.resourceId },
-        "redeploy",
-        context.log,
-      );
-      return d.isOk()
-        ? { ok: true, error: null, status: d.value.status }
-        : { ok: false, error: d.error.message, status: "failed" };
+      const started = await startStackRedeploy(input, context.log);
+      if (started.isOk()) return DEPLOYING;
+      await claim.release();
+      return { ok: false, error: started.error.message, status: "failed" };
     },
   ),
 

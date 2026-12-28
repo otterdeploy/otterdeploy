@@ -127,7 +127,7 @@ export function useGraphContextMenu({
       const args = { projectId: node.data.projectId, resourceId: node.data.resourceId };
       if (node.data.kind === "database") dbRestart.mutate(args);
       else if (node.data.kind === "service") serviceRestart.mutate(args);
-      else if (node.data.kind === "compose") composeRedeploy.mutate(args);
+      else if (node.data.kind === "compose") composeRedeploy.mutate({ ...args, actionId: crypto.randomUUID() });
     },
     // Preview lifecycle. Reuses the panel's own mutations rather than
     // re-implementing them, so a rebuild from the graph and a rebuild from

@@ -12,10 +12,10 @@ export class OutdatedSpecError extends TaggedError("OutdatedSpecError")<{ messag
   }
 }
 
-/** Why a rollout was told to stop: a newer pause or resume took over. */
+/** Why a rollout was told to stop: a newer change to the service took over. */
 export class RollOvertakenError extends TaggedError("RollOvertakenError")<{ message: string }>() {
   constructor() {
-    super({ message: "a newer pause or resume of this service took over" });
+    super({ message: "a newer change to this service took over" });
   }
 }
 

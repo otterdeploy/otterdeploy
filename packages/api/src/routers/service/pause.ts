@@ -19,11 +19,11 @@
  */
 import type { RequestLogger } from "evlog";
 
-import { claimRequest, releaseRequest } from "@otterdeploy/db/request-claim";
 import { Result } from "better-result";
 
 import type { ProjectNotFoundError } from "../project/errors";
 
+import { claimAction } from "../../lib/action-claim";
 import { loadResource } from "./context";
 import { type ResolveError, ServiceNotFoundError } from "./errors";
 import { getService } from "./handlers";
@@ -43,9 +43,6 @@ export interface RunStateAction extends ResourceRef {
  *  does, so the caller reads what runs instead of a timeout. A service that
  *  needs longer keeps starting, and its live status says how that goes. */
 const ANSWER_WITHIN_MS = 90_000;
-
-/** How long a repeat of a request is still recognized. */
-const REPEAT_WINDOW_S = 24 * 60 * 60;
 
 export function pauseService(
   input: RunStateAction,
@@ -70,8 +67,8 @@ async function changeRunState(
   const ctx = await loadResource(input);
   if (ctx.isErr()) return Result.err(ctx.error);
 
-  const claim = input.actionId ? `service-${action}:${input.resourceId}:${input.actionId}` : null;
-  if (claim && !(await claimRequest(claim, REPEAT_WINDOW_S))) {
+  const claim = await claimAction(`service-${action}`, input.resourceId, input.actionId);
+  if (claim.repeated) {
     log.set({ [action]: { service: ctx.value.record.service.serviceName, repeated: true } });
     return getService(input);
   }
@@ -79,7 +76,7 @@ async function changeRunState(
   const saved = await Result.tryPromise(() => save(input.resourceId));
   if (saved.isErr()) {
     // Nothing happened, so sending it again must not read as a repeat.
-    if (claim) await Result.tryPromise(() => releaseRequest(claim));
+    await claim.release();
     throw saved.error;
   }
   // Already paused (or running), nothing to do.

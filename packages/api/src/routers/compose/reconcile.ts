@@ -103,6 +103,9 @@ export interface StackReconcileContext {
    *  (deployCompose wires this to the deployment_log writer). Optional so
    *  other callers stay unchanged. */
   deployLog?: (line: string) => void;
+  /** Fires when a newer deploy of this stack took over: no further service is
+   *  started and none is removed, that deploy does both. */
+  overtaken?: AbortSignal;
 }
 
 export interface StackReconcileResult {
@@ -302,7 +305,7 @@ export async function reconcileStackServices(
   // Remove services the file no longer declares: tear down swarm + routes +
   // the resource row (cascade-drops its sidecar/env/ports/deployments).
   for (const [serviceName, row] of existingByName) {
-    if (desired.has(serviceName)) continue;
+    if (desired.has(serviceName) || ctx.overtaken?.aborted) continue;
     progress(`Service ${serviceName}: removed (no longer in the compose file).`);
     await Result.tryPromise({
       try: () => runtime().destroy({ serviceName }, log),

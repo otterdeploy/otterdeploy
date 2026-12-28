@@ -33,6 +33,7 @@ import type { ResolveError } from "./errors";
 
 import { resolveServiceEnv } from "../../lib/variables";
 import { type DeploymentRow, insertDeployment, markDeploymentFailed } from "../project/deployments";
+import { markDeploymentOvertaken } from "../project/deployments-overtaken";
 import { reconcileDeploySuccess } from "../project/deployments-reconcile";
 import { loadResource } from "./context";
 import { updateServiceResourceStatus } from "./queries";
@@ -117,7 +118,7 @@ async function dispatchRollout(payload: ServiceRolloutPayload): Promise<void> {
   await runServiceRollout(payload);
 }
 
-type Outcome = { ok: true } | { ok: false; reason: string };
+type Outcome = { ok: true } | { ok: false; reason: string } | { overtaken: true };
 
 interface OwnRoll {
   outcome: Outcome;
@@ -138,8 +139,9 @@ async function rollOwn(payload: ServiceRolloutPayload, log: RequestLogger): Prom
     return { outcome: { ok: false, reason: rolled.error.message }, projectSlug: project.slug };
   }
   const runtime = rolled.value;
-  const outcome: Outcome =
-    runtime.status === "error"
+  const outcome: Outcome = runtime.undecided
+    ? { overtaken: true }
+    : runtime.status === "error"
       ? { ok: false, reason: runtime.errorMessage ?? "the runtime reported an error state" }
       : { ok: true };
   return { outcome, projectSlug: project.slug };
@@ -152,7 +154,8 @@ async function settle(
   resourceId: ResourceId,
   outcome: Outcome,
 ): Promise<void> {
-  if (outcome.ok) await reconcileDeploySuccess([deploymentId], resourceId);
+  if ("overtaken" in outcome) await markDeploymentOvertaken(deploymentId);
+  else if (outcome.ok) await reconcileDeploySuccess([deploymentId], resourceId);
   else await markDeploymentFailed(deploymentId, outcome.reason);
 }
 

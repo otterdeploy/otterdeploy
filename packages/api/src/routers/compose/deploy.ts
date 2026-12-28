@@ -18,11 +18,16 @@ import { Result } from "better-result";
 import { reconcile } from "../../caddy";
 import { deleteProxyRoutesByResource } from "../../caddy/queries";
 import { materializeComposeFiles } from "../../lib/compose-materialize";
-import { createStackDeployLog } from "../../lib/deploy-log";
 import { parseCompose } from "../../stack/compose";
-import { insertDeployment, markDeploymentFailed } from "../project/deployments";
 import { getProjectById } from "../project/queries";
-import { finalizeStackDeployment } from "./deploy-finalize";
+import {
+  ComposeDeployError,
+  type ComposeDeployResult,
+  openStackDeployment,
+  rollOutStack,
+  type StackDeployPlan,
+  type StackDeployReason,
+} from "./deploy-run";
 import { interpolate } from "./env";
 import {
   applyEnvFiles,
@@ -30,20 +35,11 @@ import {
   type EnvFileOutcome,
   missingEnvFilesMessage,
 } from "./env-files";
-import { loadManifestServiceEnv } from "./manifest-service-env";
-import { type ComposeRecord, getComposeRecord, stackHostBindGrants } from "./queries";
-import { reconcileStackServices } from "./reconcile";
+import { type ComposeRecord, getComposeRecord } from "./queries";
 import { stageGitStackBinds } from "./repo-binds";
 import { loadStackInterpolationVars, shadowedProjectKeysNotes } from "./stack-env";
 import { stackServiceImage } from "./stack-image";
 import { resolveVaultInProjectVars } from "./vault-project-vars";
-
-class ComposeDeployError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ComposeDeployError";
-  }
-}
 
 /** Message for an empty-content deploy. A git stack shouldn't reach a direct
  *  deploy (it goes through the builder), so empty content there means its first
@@ -54,14 +50,6 @@ function emptyContentError(source: string): ComposeDeployError {
       ? "This git stack hasn't finished its first build yet. Redeploy to build it."
       : "Compose file is empty",
   );
-}
-
-export interface ComposeDeployResult {
-  /** running = all services rolled out; partial = some failed; failed = none. */
-  status: "running" | "partial" | "failed";
-  deployed: number;
-  /** Compose service names that failed to roll out. */
-  failed: string[];
 }
 
 /**
@@ -166,21 +154,43 @@ async function mergeEnvFiles(
   return applyEnvFiles(parsed, { dir: dirs.sourceDir, home, stackVars });
 }
 
+interface ComposeDeployInput {
+  projectId: ProjectId;
+  resourceId: ResourceId;
+  /** Reuse an existing build deployment instead of opening a new one. The
+   *  build worker passes its own; the caller then owns status transitions. */
+  deploymentId?: DeploymentId;
+  /** A git stack's compose-file directory in the build checkout, where its
+   *  env_file targets resolve. Passed by the build worker only. */
+  sourceDir?: string;
+}
+
+/** Check, then roll out and wait for the outcome. */
 export async function deployCompose(
-  input: {
-    projectId: ProjectId;
-    resourceId: ResourceId;
-    /** Reuse an existing build deployment instead of opening a new one. The
-     *  build worker passes its own; the caller then owns status transitions. */
-    deploymentId?: DeploymentId;
-    /** A git stack's compose-file directory in the build checkout, where its
-     *  env_file targets resolve. Passed by the build worker only. */
-    sourceDir?: string;
-  },
-  reason: "create" | "redeploy" | "env-change",
+  input: ComposeDeployInput,
+  reason: StackDeployReason,
   rlog?: RequestLogger,
 ): Promise<Result<ComposeDeployResult, ComposeDeployError>> {
-  const ownsDeployment = !input.deploymentId;
+  const plan = await planStackDeploy(input, rlog);
+  if (plan.isErr()) return Result.err(plan.error);
+  const deploymentId = input.deploymentId ?? (await openStackDeployment(plan.value, reason));
+  return rollOutStack(plan.value, {
+    deploymentId,
+    ownsDeployment: !input.deploymentId,
+    reason,
+    log: rlog,
+  });
+}
+
+/**
+ * Everything about a stack deploy that can be refused, and nothing that waits
+ * for a container: read the file, the variables and the images, and lay down
+ * the files the services mount.
+ */
+export async function planStackDeploy(
+  input: Omit<ComposeDeployInput, "deploymentId">,
+  rlog?: RequestLogger,
+): Promise<Result<StackDeployPlan, ComposeDeployError>> {
   const record = await getComposeRecord(input.projectId, input.resourceId);
   if (!record) {
     return Result.err(new ComposeDeployError("Compose resource not found"));
@@ -261,112 +271,19 @@ export async function deployCompose(
     );
   }
 
-  // Stack-level deployment row: tracks the rollout as a whole (and is the row
-  // the build worker owns for git stacks). Each service ALSO gets its own
-  // deployment row inside the reconcile, for per-service history + logs.
-  // Direct deploys start at "pending", not "building". An image-only stack
-  // never builds anything, and the UI renders the states differently.
-  const depId =
-    input.deploymentId ??
-    (
-      await insertDeployment({
-        resourceId: input.resourceId,
-        image: record.compose.stackName,
-        reason,
-        status: "pending",
-        snapshot: { compose: content, services: record.compose.services },
-      })
-    ).id;
-
-  // Scrollback + live tail for the stack deployment. The builder already logs
-  // to this row for git/build stacks; the direct path used to write nothing,
-  // leaving the deployment's log view empty.
-  const dlog = createStackDeployLog(depId);
-  try {
-    dlog.line(
-      `Deploying stack ${record.compose.stackName}: ${parsed.value.services.length} service(s), reason: ${reason}`,
-    );
-    if (stackDir) {
-      dlog.line(`Materialized ${record.compose.files.length} inline file(s) to ${stackDir}`);
-    }
+  return Result.ok({
+    record,
+    projectSlug: project.slug,
+    organizationId,
+    content,
+    parsed: parsed.value,
+    projectVars,
+    stackDir,
+    repoBindSources,
     // Not an error: the stack's own value is the one it should use. Said out
     // loud because the same name on the project page no longer reaches it.
-    const notes = [...shadowedProjectKeysNotes(stackVars.shadowedProjectKeys), ...envNotes];
-    for (const note of notes) dlog.line(note);
-
-    // Materialize each compose service as a real service_resource owned by the
-    // stack, then deploy each via the normal per-service path. This is what makes
-    // logs / variables / settings / public-private work per service unchanged.
-    //
-    // Seed-only exposure: `record.compose.exposed` is the wizard/manifest's
-    // one-time selection of which compose services should start out public,
-    // never edited after create (there is no stack-level "Save exposures"
-    // path anymore; public exposure is owned exclusively by each child
-    // service's own Settings tab). reconcileStackServices applies this seed
-    // via the normal per-service `exposeService` primitive, ONLY the first
-    // time each service is materialized, so it never overwrites an operator's
-    // later imperative expose/unexpose. An entry's `domain` (when the
-    // wizard/manifest named one) is the public host the seed publishes at,
-    // and its `port` the container port the route fronts: a service whose
-    // file declares no `ports:` gets that port declared on create, which is
-    // what lets the seed expose it at all.
-    const exposedSeeds = new Map(record.compose.exposed.map((e) => [e.service, e]));
-    // The manifest's per-child env, layered over the file's defaults the first
-    // time each child materializes. See manifest-service-env.ts (od-uhot).
-    const manifestServiceEnv = await loadManifestServiceEnv(
-      input.projectId,
-      organizationId,
-      record.resource.name,
-    );
-
-    const reconciled = await Result.tryPromise({
-      try: () =>
-        reconcileStackServices(
-          parsed.value,
-          {
-            projectId: input.projectId,
-            organizationId,
-            exposedSeeds,
-            manifestServiceEnv,
-            stackResourceId: input.resourceId,
-            placementServerId: record.resource.placementServerId ?? null,
-            projectSlug: project.slug,
-            stackName: record.compose.stackName,
-            projectVars,
-            builtImages,
-            stackDir,
-            repoBindSources,
-            // From the stack's row, written only by the install-admin grant
-            // . Never from the file, which a member controls.
-            hostBindGrants: stackHostBindGrants(record.compose),
-            deployLog: (line) => dlog.line(line),
-          },
-          reason,
-          rlog,
-        ),
-      catch: (e) => (e instanceof Error ? e : new Error(String(e))),
-    });
-
-    if (reconciled.isErr()) {
-      dlog.line(`Stack deploy failed: ${reconciled.error.message}`);
-      if (ownsDeployment) await markDeploymentFailed(depId, reconciled.error.message);
-      return Result.err(new ComposeDeployError(reconciled.error.message));
-    }
-
-    const { deployed, failed } = reconciled.value;
-    const status = await finalizeStackDeployment({
-      depId,
-      ownsDeployment,
-      deployed,
-      failed,
-      total: parsed.value.services.length,
-      log: (line) => dlog.line(line),
-    });
-
-    return Result.ok({ status, deployed, failed });
-  } finally {
-    await dlog.close();
-  }
+    notes: [...shadowedProjectKeysNotes(stackVars.shadowedProjectKeys), ...envNotes],
+  });
 }
 
 /** Drop a stack's routes + re-render Caddy (used on stack delete, cleans up

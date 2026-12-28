@@ -177,6 +177,7 @@ export function ComposeGroupNode({ data, selected }: NodeProps<ResourceFlowNode>
     redeploy.mutate({
       projectId: data.projectId,
       resourceId: data.resourceId,
+      actionId: crypto.randomUUID(),
     });
   };
 
