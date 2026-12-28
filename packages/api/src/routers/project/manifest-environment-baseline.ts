@@ -33,7 +33,6 @@ export interface EnvironmentApplied {
 }
 
 type Section = "services" | "databases" | "composes";
-type OverlaySection = "services" | "databases";
 
 /** Which manifest sections a resource kind lives in. An `env` entry names its
  *  owner, which may be a service or a database. */
@@ -42,10 +41,6 @@ function sectionsOf(resource: SkippedResource["resource"]): Section[] {
   if (resource === "database") return ["databases"];
   if (resource === "compose") return ["composes"];
   return ["services", "databases"];
-}
-
-function overlayOf(section: Section): OverlaySection | null {
-  return section === "composes" ? null : section;
 }
 
 /** `map` with `name` set to `value`, or removed when `value` is undefined. */
@@ -61,21 +56,26 @@ function put<V>(map: Record<string, V> | undefined, name: string, value: V | und
  *  nothing reads as the plain mirror `{}`. */
 function withOverlayEntry(
   block: EnvironmentOverride,
-  section: OverlaySection,
+  section: Section,
   name: string,
   from: EnvironmentOverride | null | undefined,
 ): EnvironmentOverride {
-  const { services, databases } = block;
-  const next =
-    section === "services"
-      ? { services: put(services, name, from === null ? null : from?.services?.[name]), databases }
-      : {
-          services,
-          databases: put(databases, name, from === null ? null : from?.databases?.[name]),
-        };
+  // `null` pins the resource absent; otherwise take what `from` says, if anything.
+  const entry = <V>(map: Record<string, V> | undefined): V | null | undefined =>
+    from === null ? null : map?.[name];
+  const next = { ...block };
+  if (section === "services") {
+    next.services = put(block.services, name, entry(from?.services));
+  } else if (section === "databases") {
+    next.databases = put(block.databases, name, entry(from?.databases));
+  } else {
+    next.composes = put(block.composes, name, entry(from?.composes));
+  }
+  const { services, databases, composes } = next;
   return {
-    ...(next.services && Object.keys(next.services).length > 0 && { services: next.services }),
-    ...(next.databases && Object.keys(next.databases).length > 0 && { databases: next.databases }),
+    ...(services && Object.keys(services).length > 0 && { services }),
+    ...(databases && Object.keys(databases).length > 0 && { databases }),
+    ...(composes && Object.keys(composes).length > 0 && { composes }),
   };
 }
 
@@ -83,7 +83,7 @@ function withOverlayEntry(
 function setOverlay(
   manifest: Manifest,
   environment: string,
-  section: OverlaySection,
+  section: Section,
   name: string,
   from: EnvironmentOverride | null | undefined,
 ): Manifest {
@@ -130,12 +130,10 @@ export function documentAfterApply(args: {
   if (!environment) return next;
   for (const entry of args.skipped) {
     for (const section of sectionsOf(entry.resource)) {
-      const overlay = overlayOf(section);
-      if (!overlay) continue;
       next = setOverlay(
         next,
         environment,
-        overlay,
+        section,
         entry.name,
         args.previous?.environments?.[environment],
       );
@@ -173,7 +171,7 @@ export function untracedDeletes(
 function absentIn(
   baseline: Manifest | null,
   environment: string,
-  section: OverlaySection,
+  section: Section,
   name: string,
 ): boolean {
   const pinned = baseline?.environments?.[environment]?.[section]?.[name];
@@ -186,7 +184,7 @@ function absentIn(
 function sharedElsewhere(
   manifest: Manifest,
   environment: string,
-  section: OverlaySection,
+  section: Section,
   name: string,
   appliedElsewhere: readonly Manifest[],
 ): boolean {
@@ -224,21 +222,19 @@ export function manifestAfterEnvironmentDiscard(args: {
   let next = args.manifest;
   for (const entry of args.resources) {
     for (const section of sectionsOf(entry.resource)) {
-      const overlay = overlayOf(section);
       const name = entry.name;
       if (
         environment &&
-        overlay &&
-        next[overlay][name] !== undefined &&
-        absentIn(baseline, environment, overlay, name) &&
-        sharedElsewhere(next, environment, overlay, name, args.appliedElsewhere)
+        next[section][name] !== undefined &&
+        absentIn(baseline, environment, section, name) &&
+        sharedElsewhere(next, environment, section, name, args.appliedElsewhere)
       ) {
-        next = setOverlay(next, environment, overlay, name, null);
+        next = setOverlay(next, environment, section, name, null);
         continue;
       }
       next = setBase(next, section, name, baseline);
-      if (environment && overlay) {
-        next = setOverlay(next, environment, overlay, name, baseline?.environments?.[environment]);
+      if (environment) {
+        next = setOverlay(next, environment, section, name, baseline?.environments?.[environment]);
       }
     }
   }

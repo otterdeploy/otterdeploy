@@ -17,6 +17,7 @@ import { eq, useLiveQuery } from "@tanstack/react-db";
 
 import type { MarkStatus } from "@/shared/components/brand/mark-geometry";
 
+import { currentTasks } from "@/features/projects/components/graph/build-live-nodes";
 import { serviceTasksCollection } from "@/features/resources/data/service-tasks";
 import { useReportAppStatus } from "@/shared/lib/app-status";
 
@@ -51,7 +52,10 @@ export function useProjectStatus(projectId: ProjectId | null | undefined): MarkS
   );
 
   const status = useMemo(
-    () => (projectId ? rollup(rows.flatMap((row) => row.tasks.map((t) => t.state))) : "idle"),
+    () =>
+      projectId
+        ? rollup(rows.flatMap((row) => currentTasks(row.tasks).map((t) => t.state)))
+        : "idle",
     [projectId, rows],
   );
 

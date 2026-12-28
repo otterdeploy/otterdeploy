@@ -6,8 +6,9 @@
  * Implementation:
  *   1. Load service rows (resourceId + serviceName + environment) from the
  *      DB, and scope each name the way the deploy path named it.
- *   2. Ask the swarm for every task across those services (one filtered call).
- *   3. Group by serviceName, map back to resourceId, collapse docker task
+ *   2. Resolve those names to swarm service IDs, then ask for every task across
+ *      them (one filtered call).
+ *   3. Group by service ID, map back to resourceId, collapse docker task
  *      states into the running/building/error bucket the graph cares about.
  */
 import type { ComposeServiceSummary } from "@otterdeploy/shared/compose";
@@ -15,7 +16,7 @@ import type { ResourceId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { composeResource, resource, serviceResource } from "@otterdeploy/db/schema/project";
-import { Docker, type Task } from "@otterdeploy/docker";
+import { Docker } from "@otterdeploy/docker";
 import { Result } from "better-result";
 import { eq } from "drizzle-orm";
 
@@ -33,6 +34,7 @@ import {
   listResourceInstances,
   type ResourceInstance,
 } from "./resource-instances";
+import { groupSwarmTasks, type TaskOwner } from "./service-tasks-swarm";
 
 export interface ServiceTaskInfo {
   id: string;
@@ -60,11 +62,6 @@ export interface ServiceTaskInfo {
 export interface ServiceTasks {
   resourceId: ResourceId;
   tasks: ServiceTaskInfo[];
-}
-
-interface TaskOwner {
-  resourceId: ResourceId;
-  service: string | null;
 }
 
 // Build the swarm-service-name → owner index. Plain services map their swarm
@@ -111,79 +108,6 @@ function buildSwarmNameToOwner(
   return swarmNameToOwner;
 }
 
-// Tasks identify their service by name via Spec.Name, falling back to the swarm
-// label docker echoes for the service name we filtered by.
-function resolveTaskServiceName(task: Task): string | null {
-  // Task.Spec is a loose Record in the docker client's types, so the name has
-  // to be narrowed rather than assumed.
-  const specName = task.Spec?.Name;
-  if (typeof specName === "string") return specName;
-  return task.Labels?.["com.docker.swarm.service.name"] ?? null;
-}
-
-interface TaskStatusFields {
-  state: string | undefined;
-  rawState: string | null;
-  message: string | null;
-  error: string | null;
-  containerId: string | null;
-  exitCode: number | null;
-  timestamp: string | null;
-}
-
-interface DockerTaskStatus {
-  State?: string;
-  Message?: string;
-  Err?: string;
-  Timestamp?: string;
-  ContainerStatus?: { ContainerID?: string; ExitCode?: number };
-}
-
-// Normalize a docker task's `Status` block, mapping every missing field to null.
-function readTaskStatus(task: Task): TaskStatusFields {
-  const status: DockerTaskStatus = task.Status ?? {};
-  const container = status.ContainerStatus ?? {};
-  const exitCode = container.ExitCode;
-  return {
-    state: status.State,
-    rawState: status.State ?? null,
-    message: status.Message ?? null,
-    error: status.Err ?? null,
-    containerId: container.ContainerID ?? null,
-    exitCode: typeof exitCode === "number" ? exitCode : null,
-    timestamp: status.Timestamp ?? null,
-  };
-}
-
-// Map one docker task onto the graph's ServiceTaskInfo shape.
-function buildTaskInfo(task: Task, owner: TaskOwner, serviceName: string): ServiceTaskInfo {
-  const status = readTaskStatus(task);
-  const slot = task.Slot ?? null;
-  const nodeId = task.NodeID ?? null;
-  const desiredState = task.DesiredState ?? null;
-  // For a compose sub-service, label by the compose key (not the namespaced
-  // swarm name) so the group's per-service rows read cleanly.
-  const labelBase = owner.service ?? serviceName;
-  return {
-    id: task.ID ?? "",
-    slot,
-    label: slot != null ? `${labelBase}.${slot}` : labelBase,
-    service: owner.service,
-    state: collapseInstanceState(status.state),
-    rawState: status.rawState,
-    desiredState,
-    nodeId,
-    message: status.message,
-    error: status.error,
-    containerId: status.containerId,
-    exitCode: status.exitCode,
-    timestamp: status.timestamp,
-    // Swarm doesn't restart a task in place. Each retry is a fresh task and the
-    // old one is retired ("shutdown"). So one retired task ≈ one restart.
-    restarts: desiredState === "shutdown" ? 1 : 0,
-  };
-}
-
 // Map a plain-docker container instance onto the graph's ServiceTaskInfo shape.
 function instanceToServiceTaskInfo(
   instance: ResourceInstance,
@@ -209,26 +133,6 @@ function instanceToServiceTaskInfo(
     // is the exact restart tally.
     restarts: instance.restartCount ?? 0,
   };
-}
-
-// Swarm: one filtered `docker.tasks.list` covers every service (OR filter),
-// then group tasks back to their owner by resolved service name.
-async function groupSwarmTasks(
-  docker: Docker,
-  swarmNameToOwner: Map<string, TaskOwner>,
-  grouped: Map<ResourceId, ServiceTaskInfo[]>,
-): Promise<void> {
-  const tasksResult = await docker.tasks.list({
-    filters: { service: [...swarmNameToOwner.keys()] },
-  });
-  if (tasksResult.isErr()) return;
-  for (const task of tasksResult.value) {
-    const serviceName = resolveTaskServiceName(task);
-    if (!serviceName) continue;
-    const owner = swarmNameToOwner.get(serviceName);
-    if (!owner) continue;
-    grouped.get(owner.resourceId)?.push(buildTaskInfo(task, owner, serviceName));
-  }
 }
 
 // Plain Docker (default runtime): no swarm tasks, so enumerate each service's
