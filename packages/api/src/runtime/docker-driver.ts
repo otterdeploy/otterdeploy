@@ -29,6 +29,7 @@ import type { ContainerSpec, RuntimeDriver, RuntimeStatus } from "./types";
 
 import { createStackDeployLog, nullStackDeployLog } from "../lib/deploy-log";
 import { asStepLogger } from "../lib/logger";
+import { OutdatedSpecError, type RolloutControl, unlessOvertaken } from "../swarm/rollout-control";
 import { branchDatabaseOnDocker, destroyDatabaseBranchOnDocker } from "./docker-driver-branch";
 import { runDatabase } from "./docker-driver-db";
 import {
@@ -96,8 +97,10 @@ async function rollOut(
   spec: ContainerSpec,
   networkName: string,
   log?: RequestLogger,
+  control: RolloutControl = {},
 ): Promise<RuntimeStatus> {
-  await pullWithDeployLog(docker, spec);
+  await unlessOvertaken(pullWithDeployLog(docker, spec), control.signal);
+  if (await control.outdated?.()) throw new OutdatedSpecError(spec.serviceName);
   const deployLog = deployLogFor(spec, "deploy");
   try {
     const host = createDockerRolloutHost(docker, {
@@ -117,6 +120,7 @@ async function rollOut(
         port: readinessPort(spec.ports),
       }),
       exclusive: exclusiveRollout(spec),
+      signal: control.signal,
     });
   } finally {
     await deployLog.close();
@@ -155,7 +159,7 @@ export const dockerDriver: RuntimeDriver = {
     }
   },
 
-  async update(spec, log) {
+  async update(spec, log, control) {
     const docker = Docker.fromEnv();
     try {
       const networkName = await ensureBridgeNetwork(
@@ -163,8 +167,11 @@ export const dockerDriver: RuntimeDriver = {
         spec.projectSlug,
         spec.networkScopeSuffix,
       );
-      if (spec.replicas === 0) return await scaleToZero(docker, spec, networkName);
-      return await rollOut(docker, spec, networkName, log);
+      if (spec.replicas === 0) {
+        if (await control?.outdated?.()) throw new OutdatedSpecError(spec.serviceName);
+        return await scaleToZero(docker, spec, networkName);
+      }
+      return await rollOut(docker, spec, networkName, log, control);
     } finally {
       docker.destroy();
     }

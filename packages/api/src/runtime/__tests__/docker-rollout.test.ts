@@ -296,6 +296,38 @@ describe("blue-green cutover", () => {
   });
 });
 
+describe("a rollout nobody waits for any more", () => {
+  /** Lets go once the new version has been watched for 20 s. */
+  function letGoAfter20s(fake: ReturnType<typeof createFakeHost>) {
+    const letGo = new AbortController();
+    const sleep = fake.host.sleep;
+    fake.host.sleep = async (ms) => {
+      await sleep(ms);
+      if (fake.elapsed() >= 20_000) letGo.abort();
+    };
+    return letGo.signal;
+  }
+
+  test("ends its wait and drops the version it could not prove", async () => {
+    const fake = createFakeHost(serving());
+    const signal = letGoAfter20s(fake);
+    const status = await rollOutContainer(fake.host, rollout("port-mismatch", { signal }));
+    expect(fake.elapsed()).toBe(20_000);
+    expect(status).toMatchObject({ status: "error", rolledBack: true });
+    expect(status.errorMessage).toContain("was interrupted before it was ready");
+    expect([...fake.containers.keys()]).toEqual(["web"]);
+  });
+
+  test("leaves a resumed service starting: there is no version to go back to", async () => {
+    const fake = createFakeHost([]);
+    const signal = letGoAfter20s(fake);
+    const status = await rollOutContainer(fake.host, rollout("slow-start", { signal }));
+    expect(fake.elapsed()).toBe(20_000);
+    expect(status).toMatchObject({ status: "running", health: "starting" });
+    expect(fake.containers.has("web")).toBe(true);
+  });
+});
+
 describe("swap cutover (a host port, or a volume two copies must not share)", () => {
   test("a failed version is removed and the parked one restored under its name", async () => {
     const fake = createFakeHost(serving());

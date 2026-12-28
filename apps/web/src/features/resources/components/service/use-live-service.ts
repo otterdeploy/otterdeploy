@@ -69,6 +69,11 @@ export function usePauseControl({
     ]);
   };
 
+  // One id per click. A browser resends a request whose connection dropped
+  // before the answer came; the server knows it by this id and does not pause
+  // a service again that was resumed since.
+  const thisClick = () => ({ projectId, resourceId, actionId: crypto.randomUUID() });
+
   const resumeMut = useMutation({
     ...orpc.service.resume.mutationOptions(),
     onSuccess: () => toast.success("Service resuming"),
@@ -81,9 +86,9 @@ export function usePauseControl({
     // Reversible, so no confirm before it: the toast carries the way back
     // (typed confirm for data loss, a dialog for access loss, an undo for
     // a reversible change).
-    onSuccess: (_result, input) =>
+    onSuccess: () =>
       toast.success("Service paused. Replicas scaled to zero.", {
-        action: { label: "Undo", onClick: () => resumeMut.mutate(input) },
+        action: { label: "Undo", onClick: () => resumeMut.mutate(thisClick()) },
       }),
     onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to pause service"),
     onSettled: invalidate,
@@ -91,15 +96,10 @@ export function usePauseControl({
 
   if (!service) return null;
 
-  const input = {
-    projectId,
-    resourceId,
-  };
-
   return {
     paused: isServicePaused(service),
-    onPause: () => pauseMut.mutate(input),
-    onResume: () => resumeMut.mutate(input),
+    onPause: () => pauseMut.mutate(thisClick()),
+    onResume: () => resumeMut.mutate(thisClick()),
     busy: pauseMut.isPending || resumeMut.isPending,
   };
 }
