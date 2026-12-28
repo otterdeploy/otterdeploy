@@ -8,23 +8,70 @@
  */
 import type { ProjectSlug } from "@otterdeploy/shared/id";
 
+import { eq, useLiveQuery } from "@tanstack/react-db";
+import { useTranslation } from "react-i18next";
+
 import type { PanelFocus } from "@/features/resources/components/_shared/panel-tab";
 import type { ResourceState } from "@/features/resources/lib/resource-state";
 
-import { PanelTabsLayout } from "@/features/resources/components/_shared/panel-tabs-layout";
+import {
+  type PanelTabDef,
+  PanelTabsLayout,
+} from "@/features/resources/components/_shared/panel-tabs-layout";
 import { PANE_MEASURE_CLASS } from "@/features/resources/components/_shared/panel-width";
 import { ResourceLogsTab } from "@/features/resources/components/_shared/resource-logs-tab";
 import { ResourceTasksTab } from "@/features/resources/components/_shared/resource-tasks-tab";
+import { stackFileDraftsCollection } from "@/features/resources/data/stack-file-drafts";
 import { TabsContent } from "@/shared/components/ui/tabs";
 import { cn } from "@/shared/lib/utils";
 
 import type { StackMember } from "../_shared/use-stack-members";
 import type { ComposeService } from "./panel-parts";
 
-import { ComposeFileTab, ComposeSettingsTab } from "./panel-tabs";
+import {
+  DraftComposeFileTab,
+  draftStackKey,
+  type DraftStackFiles,
+  LiveComposeFileTab,
+} from "./compose-file-tab";
+import { ComposeSettingsTab } from "./panel-tabs";
 import { StackDraftVariablesTab } from "./stack-draft-variables-tab";
 import { StackOverviewTab } from "./stack-overview-tab";
 import { StackVariablesTab } from "./stack-variables-tab";
+
+/** The strip. The Compose tab is marked while any of the stack's files has
+ *  unsaved edits, so leaving the tab does not hide them. */
+function useComposeTabs(
+  pending: boolean,
+  resource: { projectId: string; resourceId: string; name: string },
+): PanelTabDef[] {
+  const { t } = useTranslation();
+  const stackKey = pending ? draftStackKey(resource.projectId, resource.name) : resource.resourceId;
+  const { data: unsavedFiles } = useLiveQuery(
+    (q) => q.from({ d: stackFileDraftsCollection }).where(({ d }) => eq(d.stackKey, stackKey)),
+    [stackKey],
+  );
+  return [
+    // Deployments, Logs and Settings genuinely need a resource row, so
+    // they stay closed while staged. Overview (the members), Variables
+    // and Compose do not: they are what an operator has to set BEFORE the
+    // first deploy (a template's domain among them).
+    { value: "overview", label: "Overview" },
+    { value: "deployments", label: "Deployments", disabled: pending },
+    { value: "logs", label: "Logs", disabled: pending },
+    { value: "variables", label: "Variables" },
+    { value: "settings", label: "Settings", disabled: pending },
+    {
+      value: "compose",
+      label: "Compose",
+      fill: true,
+      mark:
+        unsavedFiles.length > 0
+          ? t("resources.composeFile.unsaved", { count: unsavedFiles.length })
+          : undefined,
+    },
+  ];
+}
 
 export function ComposePanelTabs({
   tab,
@@ -38,9 +85,8 @@ export function ComposePanelTabs({
   projectSlug,
   focus,
   onOpenMember,
-  draftContent,
-  fileLoading,
-  fileContent,
+  draft,
+  redeploy,
   onDelete,
   deleting,
 }: {
@@ -64,30 +110,16 @@ export function ComposePanelTabs({
   projectSlug: ProjectSlug;
   focus: PanelFocus;
   onOpenMember: (resourceId: string) => void;
-  draftContent: string | null;
-  fileLoading: boolean;
-  fileContent: string | null | undefined;
+  /** The staged files, while this stack has not deployed yet. */
+  draft: DraftStackFiles;
+  redeploy: { run: () => void; pending: boolean };
   onDelete: (opts: { keepVolumes: boolean }) => void;
   deleting: boolean;
 }) {
+  const tabs = useComposeTabs(pending, resource);
   const memberIds = members.flatMap((m) => (m.resourceId ? [m.resourceId] : []));
   return (
-    <PanelTabsLayout
-      value={tab}
-      onValueChange={onTabChange}
-      tabs={[
-        // Deployments, Logs and Settings genuinely need a resource row, so
-        // they stay closed while staged. Overview (the members), Variables
-        // and Compose do not: they are what an operator has to set BEFORE the
-        // first deploy (a template's domain among them).
-        { value: "overview", label: "Overview" },
-        { value: "deployments", label: "Deployments", disabled: pending },
-        { value: "logs", label: "Logs", disabled: pending },
-        { value: "variables", label: "Variables" },
-        { value: "settings", label: "Settings", disabled: pending },
-        { value: "compose", label: "Compose" },
-      ]}
-    >
+    <PanelTabsLayout value={tab} onValueChange={onTabChange} tabs={tabs}>
       <TabsContent value="overview" className="px-4 pt-5 sm:px-6">
         <StackOverviewTab
           state={state}
@@ -133,7 +165,7 @@ export function ComposePanelTabs({
           <StackDraftVariablesTab
             projectId={resource.projectId}
             stackName={resource.stackName}
-            composeContent={draftContent}
+            composeContent={draft.composeContent}
             stageEnv={resource.stageEnv ?? {}}
           />
         ) : (
@@ -158,14 +190,22 @@ export function ComposePanelTabs({
         />
       </TabsContent>
 
-      <TabsContent value="compose" className="px-4 pt-5 sm:px-6">
-        <ComposeFileTab
-          projectId={resource.projectId}
-          resourceId={resource.resourceId}
-          source={resource.source}
-          isLoading={pending ? false : fileLoading}
-          composeContent={pending ? (draftContent ?? undefined) : (fileContent ?? undefined)}
-        />
+      <TabsContent value="compose" className="flex flex-col">
+        {pending ? (
+          <DraftComposeFileTab
+            projectId={resource.projectId}
+            name={resource.name}
+            source={resource.source}
+            draft={draft}
+          />
+        ) : (
+          <LiveComposeFileTab
+            projectId={resource.projectId}
+            resourceId={resource.resourceId}
+            source={resource.source}
+            redeploy={redeploy}
+          />
+        )}
       </TabsContent>
     </PanelTabsLayout>
   );

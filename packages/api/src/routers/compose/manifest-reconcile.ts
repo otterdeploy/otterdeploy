@@ -32,7 +32,7 @@ import { resolveRepoCloneBinding } from "../../git/repo-binding";
 import { resolveBuildLane } from "../../lib/build-target";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { scopeSuffix } from "../../lib/environment/scoping";
-import { parseCompose, summarizeCompose } from "../../stack/compose";
+import { parseCompose, readableComposeEntry, summarizeCompose } from "../../stack/compose";
 import { ManifestApplySkipError } from "../project/errors";
 import { getProjectInOrg } from "../project/queries";
 import { isUniqueViolation } from "../project/views";
@@ -215,10 +215,14 @@ async function createInlineStackFromManifest(
 ): Promise<CreateResult> {
   const { projectId, name, log } = args;
   // Multi-file: the compose file is one entry in `files`; single-file: `content`.
-  const files = spec.files ?? [];
-  const picked = files.length > 0 ? pickComposeFile(files, spec.composePath) : null;
-  const composeContent = picked?.content ?? spec.content;
+  const declared = spec.files ?? [];
+  const picked = declared.length > 0 ? pickComposeFile(declared, spec.composePath) : null;
   const composePath = picked?.path ?? spec.composePath ?? null;
+  const { content: composeContent, files } = readableComposeEntry(
+    picked?.content ?? spec.content,
+    declared,
+    composePath,
+  );
   const parsed = parseCompose(composeContent);
   if (parsed.isErr()) return skip(name, parsed.error.message);
   const services = summarizeCompose(parsed.value);

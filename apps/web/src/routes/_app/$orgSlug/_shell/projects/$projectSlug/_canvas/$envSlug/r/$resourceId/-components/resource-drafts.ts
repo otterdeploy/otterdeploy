@@ -144,6 +144,8 @@ export function draftComposeFromManifest(
      *  Inline stacks carry it in the manifest; a git stack has none until it
      *  is cloned, so the draft shows the file only after deploy. */
     composeContent: spec.source === "inline" ? spec.content : null,
+    composePath: spec.composePath ?? null,
+    files: spec.source === "inline" ? (spec.files ?? []) : [],
     /** Staged stack variables, the values the operator can still edit before
      *  the first deploy (a template's domain lands here). */
     stageEnv: spec.env ?? {},

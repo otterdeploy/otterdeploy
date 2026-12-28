@@ -1,12 +1,11 @@
 /**
  * The raw-Caddyfile section of the route policy dialog (od-f4rb): a labeled
- * CaddyCodeEditor plus the inline rejection message from Caddy's /adapt
+ * CodeEditor plus the inline rejection message from Caddy's /adapt
  * validation. Split out of route-directives-dialog so that file stays a
  * dialog + save shell.
  */
 
-import { CaddyCodeEditor } from "@/features/projects/components/networking/caddy-code-editor";
-import { Label } from "@/shared/components/ui/label";
+import { CodeEditor } from "@/shared/components/code-editor/code-editor";
 
 export function CustomDirectivesField({
   value,
@@ -22,16 +21,19 @@ export function CustomDirectivesField({
 }) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor="route-custom-directives">Custom directives</Label>
+      <span className="text-sm leading-none font-medium">Custom directives</span>
       <p className="text-xs text-muted-foreground">
         Raw Caddyfile lines for this site block. Validated against the live edge config before they
         apply; a rejected block is rolled back and never served.
       </p>
-      <CaddyCodeEditor
+      <CodeEditor
+        sizing="content"
+        language="caddyfile"
+        label="Custom directives"
         value={value}
-        onValueChange={onValueChange}
+        onChange={onValueChange}
         placeholder={'header X-Robots-Tag "noindex"'}
-        className="max-h-56 min-h-28"
+        className="max-h-72 min-h-28"
       />
       {error ? <p className="font-mono text-xs break-all text-destructive">{error}</p> : null}
     </div>

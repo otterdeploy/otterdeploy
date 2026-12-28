@@ -5,14 +5,13 @@
  * compose-wizard-fields.tsx to keep that file under the line cap.
  */
 import { useSelector } from "@tanstack/react-form";
-import CodeMirror from "@uiw/react-codemirror";
 
+import { CodeEditor } from "@/shared/components/code-editor/code-editor";
+import { languageForPath } from "@/shared/components/code-editor/languages";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 
 import type { ComposeForm } from "./compose-wizard-shared";
-
-import { editorExtensions } from "./compose-wizard-editor";
 
 export function ComposeExtraFiles({ form }: { form: ComposeForm }) {
   const files = useSelector(form.store, (s) => s.values.file.files);
@@ -20,7 +19,7 @@ export function ComposeExtraFiles({ form }: { form: ComposeForm }) {
     form.setFieldValue("file.files", next);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex shrink-0 flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="text-xs text-muted-foreground">Additional files</span>
         <span className="text-[11px] text-muted-foreground/60">
@@ -61,17 +60,13 @@ export function ComposeExtraFiles({ form }: { form: ComposeForm }) {
               Remove
             </Button>
           </div>
-          <div className="overflow-hidden rounded-md border border-input bg-input/30">
-            <CodeMirror
-              value={f.content}
-              onChange={(v) => setFiles(files.map((x, j) => (j === i ? { ...x, content: v } : x)))}
-              theme="none"
-              extensions={editorExtensions}
-              basicSetup={{ lineNumbers: true, foldGutter: false, autocompletion: false }}
-              spellCheck={false}
-              className="max-h-[28vh] min-h-24 overflow-auto text-[12px]"
-            />
-          </div>
+          <CodeEditor
+            sizing="content"
+            language={languageForPath(f.path)}
+            label={f.path || "File content"}
+            value={f.content}
+            onChange={(v) => setFiles(files.map((x, j) => (j === i ? { ...x, content: v } : x)))}
+          />
         </div>
       ))}
     </div>

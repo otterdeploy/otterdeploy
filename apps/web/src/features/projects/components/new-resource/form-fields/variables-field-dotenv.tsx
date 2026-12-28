@@ -13,9 +13,9 @@ import { useState } from "react";
 
 import { isSecretKey } from "@otterdeploy/shared/env-var-kind";
 
+import { DotenvEditor } from "@/shared/components/code-editor/dotenv-editor";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
-import { Textarea } from "@/shared/components/ui/textarea";
 import { cn } from "@/shared/lib/utils";
 
 import type { Var } from "./variables-field";
@@ -96,7 +96,7 @@ export function EmptyDropzone({
   );
 }
 
-/** Textarea bulk editor: paste a whole .env block, parsed on Apply. */
+/** Bulk editor: paste a whole .env block, parsed on Apply. */
 export function BulkEditor({
   initial,
   onApply,
@@ -110,13 +110,11 @@ export function BulkEditor({
 
   return (
     <Card className="mt-2.5 flex flex-col gap-3 p-3.5">
-      <Textarea
+      <DotenvEditor
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={10}
+        onChange={setText}
         autoFocus
-        spellCheck={false}
-        className="font-mono text-[12.5px]"
+        className="min-h-56"
         placeholder={"KEY=value\nANOTHER_KEY=value\n# comments and blank lines are ignored"}
       />
       <div className="flex items-center justify-between gap-2">
