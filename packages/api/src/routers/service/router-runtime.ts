@@ -70,6 +70,7 @@ export const serviceRuntimeRouter = {
           projectId: input.projectId,
           resourceId: input.resourceId,
           organizationId: context.activeOrganizationId,
+          actionId: input.actionId,
         },
         context.log,
       );
@@ -170,6 +171,7 @@ export const serviceRuntimeRouter = {
           projectId: input.projectId,
           resourceId: input.resourceId,
           organizationId: context.activeOrganizationId,
+          actionId: input.actionId,
         },
         context.log,
       );

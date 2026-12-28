@@ -184,7 +184,8 @@ async function restorePreviousImage(
 }
 
 /**
- * The rollout's verdict. Anything but `running` fails the deployment with the
+ * The rollout's verdict. Anything but `running` (or `stopped`: a service with
+ * no replicas has nothing to prove yet) fails the deployment with the
  * runtime's own reason (the readiness gate's "nothing accepted a connection on
  * port 3000", not "convergence failed"). When the runtime kept the previous
  * version, the service row is pointed back at its image too, or the next
@@ -198,6 +199,10 @@ export async function checkRollout(
   sink: Pick<LogSink, "system">,
 ): Promise<Result<void, SwarmConvergenceError>> {
   if (runtime.status === "running") return Result.ok(undefined);
+  if (runtime.status === "stopped") {
+    sink.system("the service is paused or scaled to zero: this version starts when it resumes");
+    return Result.ok(undefined);
+  }
   if (runtime.rolledBack && !isPreview) await restorePreviousImage(ctx, sink);
   return Result.err(
     new SwarmConvergenceError({

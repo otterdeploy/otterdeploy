@@ -10,22 +10,22 @@ import { Result } from "better-result";
 
 import type { SwarmServiceRuntime } from "../../swarm";
 
-import { reconcile } from "../../caddy";
 import { loadPreviewScope } from "../../lib/environment/load";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { findTransitiveDependents, resolveServiceEnv } from "../../lib/variables";
 import { runtime } from "../../runtime";
+import { OutdatedSpecError } from "../../swarm/rollout-control";
 import { ServiceNotFoundError, type ResolveError } from "./errors";
 import {
   bumpForceUpdateCounter,
-  getPrimaryHttpPort,
   getServiceRecord,
   markServiceEnvApplied,
   type ServiceRecord,
   updateServiceResourceStatus,
 } from "./queries";
+import { configChanged, runStateChanged } from "./roll-freshness";
 import { rollKey, serializeRoll } from "./roll-lock";
-import { pointRoutesAtPort } from "./route-upstreams";
+import { settleBaseRoll } from "./roll-settle";
 import { buildSwarmSpec } from "./spec";
 import { sanitizeSlug } from "./views";
 /**
@@ -133,6 +133,12 @@ export interface RedeployOptions {
   /** The build worker's handoff: the built image's content digest when it
    *  was pushed to a registry, null when it exists only on the build host. */
   imageDigest?: string | null;
+  /** Take over from every earlier roll of this service instead of waiting for
+   *  it (a pause or a resume; see roll-lock.ts). */
+  overtake?: boolean;
+  /** Stop waiting for the outcome after this long. The roll is not undone:
+   *  what runs is reported as it stands. */
+  waitMs?: number;
 }
 
 /** Roll one service (see redeployOneNow), after any roll of it already under
@@ -144,27 +150,63 @@ export async function redeployOne(
   log?: RequestLogger,
   opts?: RedeployOptions,
 ): Promise<Result<SwarmServiceRuntime, ServiceNotFoundError | ResolveError>> {
-  return serializeRoll(rollKey(resourceId, opts?.previewId), () =>
-    redeployOneNow(projectId, resourceId, projectSlug, log, opts),
+  // Counted from here, so time spent behind another roll is included.
+  const timeUp = opts?.waitMs === undefined ? null : AbortSignal.timeout(opts.waitMs);
+  return serializeRoll(
+    rollKey(resourceId, opts?.previewId),
+    async (overtaken) => {
+      // Bump ForceUpdate BEFORE loading the record so buildSwarmSpec
+      // serializes the new counter into TaskTemplate.ForceUpdate. Without
+      // this, "redeploy" with no spec changes would no-op at swarm. The
+      // task would never roll because nothing in the diff'd template
+      // changed. updateService callers, env-var setters, and expose paths
+      // all funnel through redeployOne, so doing it here covers every
+      // redeploy entry point instead of relying on each handler to remember.
+      await bumpForceUpdateCounter(resourceId);
+      const signal = timeUp ? AbortSignal.any([overtaken, timeUp]) : overtaken;
+      let attemptsLeft = MAX_ROLL_ATTEMPTS;
+      for (;;) {
+        attemptsLeft -= 1;
+        const rolled = await redeployOneNow({
+          projectId,
+          resourceId,
+          projectSlug,
+          signal,
+          overtaken,
+          last: attemptsLeft === 0,
+          log,
+          opts,
+        });
+        if (rolled !== "outdated") return rolled;
+      }
+    },
+    { overtake: opts?.overtake },
   );
 }
 
-async function redeployOneNow(
-  projectId: ProjectId,
-  resourceId: ResourceId,
-  projectSlug: string,
-  log?: RequestLogger,
-  opts?: RedeployOptions,
-): Promise<Result<SwarmServiceRuntime, ServiceNotFoundError | ResolveError>> {
-  // Bump ForceUpdate BEFORE loading the record so buildSwarmSpec
-  // serializes the new counter into TaskTemplate.ForceUpdate. Without
-  // this, "redeploy" with no spec changes would no-op at swarm. The
-  // task would never roll because nothing in the diff'd template
-  // changed. updateService callers, env-var setters, and expose paths
-  // all funnel through redeployOne, so doing it here covers every
-  // redeploy entry point instead of relying on each handler to remember.
-  await bumpForceUpdateCounter(resourceId);
+/** How often a roll starts over because the saved config changed under it. */
+const MAX_ROLL_ATTEMPTS = 5;
 
+interface RollInput {
+  projectId: ProjectId;
+  resourceId: ResourceId;
+  projectSlug: string;
+  /** Stop waiting: overtaken, or out of time. */
+  signal: AbortSignal;
+  /** Only the first of the two: a newer roll is next in line. */
+  overtaken: AbortSignal;
+  /** No further attempt follows, so this one reports whatever happened. */
+  last: boolean;
+  log?: RequestLogger;
+  opts?: RedeployOptions;
+}
+
+/** One attempt. "outdated" when another process changed the service meanwhile
+ *  (./roll-freshness.ts): what is saved now has to be rolled instead. */
+async function redeployOneNow(
+  input: RollInput,
+): Promise<Result<SwarmServiceRuntime, ServiceNotFoundError | ResolveError> | "outdated"> {
+  const { projectId, resourceId, projectSlug, signal, overtaken, last, log, opts } = input;
   const record = await getServiceRecord(projectId, resourceId);
   if (!record) {
     return Result.err(new ServiceNotFoundError({ resourceId }));
@@ -200,10 +242,21 @@ async function redeployOneNow(
   // provisionFresh: convert the throw into an errored runtime so the write
   // reports success and the resource shows an error node, recoverable via a
   // later redeploy once the infra is reachable.
+  // A preview runs beside its base service: what is saved there is not its own.
+  const isBase = !opts?.previewId;
   const updated = await Result.tryPromise({
-    try: () => runtime().update(swarmSpec, log),
-    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+    try: () =>
+      runtime().update(
+        swarmSpec,
+        log,
+        isBase ? { signal, outdated: () => configChanged(record) } : { signal },
+      ),
+    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
   });
+  if (isBase && !last && !overtaken.aborted) {
+    const refused = updated.isErr() && updated.error instanceof OutdatedSpecError;
+    if (refused || (await runStateChanged(record))) return "outdated";
+  }
   const result: SwarmServiceRuntime = updated.isOk()
     ? updated.value
     : {
@@ -212,13 +265,13 @@ async function redeployOneNow(
         networkName: record.service.networkName,
         status: "error",
         health: null,
-        errorMessage: updated.error,
+        errorMessage: updated.error.message,
       };
   if (updated.isErr()) {
     log?.set({
       redeployError: {
         service: record.service.serviceName,
-        reason: updated.error,
+        reason: updated.error.message,
       },
     });
   }
@@ -227,54 +280,9 @@ async function redeployOneNow(
   // still the one serving, only this deploy failed. It is also
   // the one case where the update "succeeded" but the new env is NOT what the
   // container runs, so it does not count as applied.
-  if (!opts?.previewId) await settleBaseRoll(record, result, updated.isOk(), envReadAt);
+  if (isBase) await settleBaseRoll(record, result, updated.isOk(), envReadAt);
 
   return Result.ok(result);
-}
-
-/** The resource status a roll leaves behind: `invalid` only when nothing
- *  healthy is serving (a rolled-back roll still has the previous version). */
-function resourceStatusAfter(result: SwarmServiceRuntime): "valid" | "invalid" {
-  return result.status === "error" && !result.rolledBack ? "invalid" : "valid";
-}
-
-/**
- * After a base (non-preview) roll: the resource's status follows the runtime,
- * and a spec that reached the runtime and stayed (not rolled back) carries the
- * env as read at `envReadAt`; otherwise the saved env stays pending.
- */
-async function settleBaseRoll(
-  record: ServiceRecord,
-  result: SwarmServiceRuntime,
-  reachedRuntime: boolean,
-  envReadAt: Date,
-): Promise<void> {
-  const resourceId = record.service.resourceId;
-  await updateServiceResourceStatus(resourceId, resourceStatusAfter(result));
-  if (!reachedRuntime || result.rolledBack) return;
-  await markServiceEnvApplied(resourceId, envReadAt);
-  await followPrimaryPort(record);
-}
-
-/**
- * The roll landed: the container now listens on the record's primary http
- * port, so its routes must dial that port too. A port change saved by the
- * Settings tab or a manifest apply reaches here through the roll it triggers,
- * and one that rides a build reaches here through the build's own roll, so the
- * edge moves exactly when the container does. A no-op whenever the routes
- * already match, which is every roll that did not change a port.
- */
-async function followPrimaryPort(record: ServiceRecord): Promise<void> {
-  const primary = getPrimaryHttpPort(record.ports);
-  if (!primary) return;
-  const changed = await pointRoutesAtPort(record.service.resourceId, {
-    port: primary.containerPort,
-  });
-  if (changed.length === 0) return;
-  // Best effort: the rows are already right, and they are what the edge
-  // converges on. From the build worker this load cannot reach the edge; the
-  // server's edge watch sees the routes move and loads them within a tick.
-  await Result.tryPromise({ try: () => reconcile(), catch: (cause) => cause });
 }
 
 /** Roll a service, then every service that references it. Ok carries the

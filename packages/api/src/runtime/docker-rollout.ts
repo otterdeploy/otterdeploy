@@ -90,6 +90,8 @@ export interface RolloutInput {
   /** Why the previous version must stop before the new one starts (a host
    *  port, a writable volume), or null when both may run side by side. */
   exclusive: string | null;
+  /** Fires when nobody waits for this rollout any more (RolloutControl). */
+  signal?: AbortSignal;
 }
 
 /** The new version's name while it is being gated beside the old one. */
@@ -102,7 +104,8 @@ export function parkedName(serviceName: string): string {
   return `${serviceName}--prev`;
 }
 
-type Gate = { ok: true } | { ok: false; reason: string };
+/** `left`: the wait ended before there was a verdict (the caller let go). */
+type Gate = { ok: true } | { ok: false; reason: string; left?: boolean };
 
 interface Round {
   seen: ContainerObservation | null;
@@ -152,13 +155,20 @@ async function failureReason(
 }
 
 /** Poll `name` through the readiness gate until it is ready or has failed. */
-async function awaitReadiness(host: RolloutHost, name: string, plan: ReadinessPlan): Promise<Gate> {
+async function awaitReadiness(
+  host: RolloutHost,
+  name: string,
+  { plan, signal }: Pick<RolloutInput, "plan" | "signal">,
+): Promise<Gate> {
   const started = host.now();
   let track = READINESS_START;
   let progressAt = started;
   const target = plan.port === null ? "to stay up" : `on port ${plan.port}`;
   host.log(`waiting for the new version ${target} (up to ${Math.round(plan.timeoutMs / 1000)}s)`);
   for (;;) {
+    if (signal?.aborted) {
+      return { ok: false, left: true, reason: "was interrupted before it was ready" };
+    }
     const round = await observeRound(host, name, plan);
     const verdict = assessReadiness(plan, observation(round, host.now() - started), track);
     if (verdict.kind === "ready") return { ok: true };
@@ -218,8 +228,10 @@ function failedStatus(
 async function rollOutFresh(host: RolloutHost, input: RolloutInput): Promise<RuntimeStatus> {
   await host.remove(input.serviceName);
   await host.createAndStart(input.options);
-  const gate = await awaitReadiness(host, input.serviceName, input.plan);
-  if (gate.ok) return settledStatus(host, input.serviceName, input.networkName);
+  const gate = await awaitReadiness(host, input.serviceName, input);
+  // Nobody waits for a verdict: it keeps starting, and its live status says how
+  // that goes. There is no previous version to go back to.
+  if (gate.ok || gate.left) return settledStatus(host, input.serviceName, input.networkName);
   await copyLogTail(host, input.serviceName);
   const seen = await host.observe(input.serviceName);
   return failedStatus(input, seen?.id ?? null, gate.reason, false);
@@ -238,7 +250,7 @@ async function rollOutBlueGreen(
     name: next,
     NetworkingConfig: { EndpointsConfig: { [input.networkName]: { Aliases: [] } } },
   });
-  const gate = await awaitReadiness(host, next, input.plan);
+  const gate = await awaitReadiness(host, next, input);
   if (!gate.ok) {
     await copyLogTail(host, next);
     await host.remove(next);
@@ -259,7 +271,7 @@ async function rollOutSwap(host: RolloutHost, input: RolloutInput): Promise<Runt
   await host.stop(input.serviceName);
   await host.rename(input.serviceName, parked);
   await host.createAndStart(input.options);
-  const gate = await awaitReadiness(host, input.serviceName, input.plan);
+  const gate = await awaitReadiness(host, input.serviceName, input);
   if (gate.ok) {
     await host.remove(parked);
     return settledStatus(host, input.serviceName, input.networkName);

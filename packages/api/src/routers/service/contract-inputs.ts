@@ -151,6 +151,13 @@ export const getServiceInput = z.object({
   resourceId: resourceIdField,
 });
 
+/** `pause` and `resume`: `actionId` names one press of the button. A request
+ *  that arrives again with the same id changes nothing, so a retry that comes
+ *  late cannot undo what was done since. */
+export const runStateInput = getServiceInput.extend({
+  actionId: z.string().min(1).max(100).optional(),
+});
+
 /** `build` accepts an optional per-deploy cache bypass on top of the plain
  *  service identity: "Redeploy without cache" is a property of one build, not
  *  a service setting, so it rides the trigger rather than buildConfig. */

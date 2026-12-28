@@ -81,7 +81,8 @@ export function ownerAware(base: RuntimeDriver): RuntimeDriver {
   return {
     kind: base.kind,
     provision: async (spec, log) => (await byId(base, spec.resourceId)).provision(spec, log),
-    update: async (spec, log) => (await byId(base, spec.resourceId)).update(spec, log),
+    update: async (spec, log, control) =>
+      (await byId(base, spec.resourceId)).update(spec, log, control),
     destroy: async (input, log) =>
       (await writerByName(base, input.serviceName)).destroy(input, log),
     inspect: async (input, log) =>

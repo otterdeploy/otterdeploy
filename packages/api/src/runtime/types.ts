@@ -13,6 +13,7 @@ import type { ProjectId, ResourceId } from "@otterdeploy/shared/id";
 import type { RequestLogger } from "evlog";
 
 import type { ProvisionSwarmDatabaseInput, SwarmDatabaseRuntime } from "../swarm/database";
+import type { RolloutControl } from "../swarm/rollout-control";
 import type { SwarmServiceRuntime, SwarmServiceSpec } from "../swarm/service";
 
 /** A container to run: same shape the swarm path already produces. */
@@ -63,7 +64,11 @@ export interface RuntimeDriver {
 
   // ── Services (and compose-member services) ──
   provision(spec: ContainerSpec, log?: RequestLogger): Promise<RuntimeStatus>;
-  update(spec: ContainerSpec, log?: RequestLogger): Promise<RuntimeStatus>;
+  update(
+    spec: ContainerSpec,
+    log?: RequestLogger,
+    control?: RolloutControl,
+  ): Promise<RuntimeStatus>;
   destroy(input: { serviceName: string }, log?: RequestLogger): Promise<void>;
   inspect(
     input: { serviceName: string; projectSlug: string; networkScopeSuffix?: string },

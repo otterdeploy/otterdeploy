@@ -13,6 +13,19 @@ import type { SwarmServiceRuntime } from "./service";
  *  converging). A failed task records its reason in `Status.Err`. */
 const FAILED_TASK_STATES = new Set(["failed", "rejected", "orphaned"]);
 
+/** Task states after which nothing of the task runs any more. */
+const ENDED_TASK_STATES = new Set([...FAILED_TASK_STATES, "complete", "shutdown", "remove"]);
+
+/** Is the task's container gone (it exited, failed or was shut down)? */
+export function hasEnded(task: TaskLike): boolean {
+  return ENDED_TASK_STATES.has(task.Status?.State ?? "");
+}
+
+/** How many of these tasks hard-failed. */
+export function failedTasks(tasks: TaskLike[]): number {
+  return tasks.filter((t) => FAILED_TASK_STATES.has(t.Status?.State ?? "")).length;
+}
+
 /** Minimal shape of a swarm task we reason over. `Status.Err` isn't declared on
  *  the client's task type, but the engine always populates it on a failed task. */
 export interface TaskLike {

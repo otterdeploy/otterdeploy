@@ -20,6 +20,7 @@ import {
   awaitSwarmUpdate,
   rollBackSwarmService,
   swarmUpdateOutcome,
+  type WatchedUpdate,
 } from "../update-watch";
 
 const socketPath = vi.hoisted(() => {
@@ -43,6 +44,8 @@ function addService(overrides: Partial<FakeService> = {}): FakeService {
     afterRollback: ["rollback_started", "rollback_completed"],
     tasks: [{ state: "running", createdAt: "2026-10-07T10:00:00Z" }],
     updates: [],
+    live: { replicas: 1, forceUpdate: 2 },
+    previous: null,
     ...overrides,
   };
   dockerd.state.services.push(svc);
@@ -73,6 +76,9 @@ const spec = (healthcheck: boolean): SwarmServiceSpec => ({
   mounts: [],
   forceUpdateCounter: 2,
 });
+
+const target = { serviceId: "svc1", networkName: "otterdeploy-acme", wasServing: true };
+const watched = (): WatchedUpdate => ({ docker, serviceId: "svc1", spec: spec(false) });
 
 beforeAll(() => {
   dockerd = startFakeDockerDaemon(socketPath);
@@ -110,24 +116,24 @@ describe("swarmUpdateOutcome", () => {
 describe("awaitSwarmUpdate", () => {
   test("waits through `updating` until swarm reports the end", async () => {
     addService({ afterUpdate: ["updating", "updating", "completed"] });
-    expect(await awaitSwarmUpdate(docker, "svc1", 30_000)).toEqual({ kind: "completed" });
+    expect(await awaitSwarmUpdate(watched(), 30_000)).toEqual({ kind: "completed" });
   });
 
   test("gives up at its deadline, still updating", async () => {
     addService({ afterUpdate: ["updating"] });
-    expect(await awaitSwarmUpdate(docker, "svc1", 50)).toEqual({ kind: "updating" });
+    expect(await awaitSwarmUpdate(watched(), 50)).toEqual({ kind: "updating" });
   });
 });
 
 describe("rollBackSwarmService", () => {
   test("asks for rollback=previous and waits until swarm has rolled back", async () => {
     const svc = addService();
-    expect(await rollBackSwarmService(docker, "svc1")).toBe(true);
+    expect(await rollBackSwarmService(watched())).toBe("restored");
     expect(svc.updates).toEqual([{ rollback: "previous" }]);
   });
 
-  test("false when the service is gone", async () => {
-    expect(await rollBackSwarmService(docker, "missing")).toBe(false);
+  test("fails when the service is gone", async () => {
+    expect(await rollBackSwarmService({ ...watched(), serviceId: "missing" })).toBe("failed");
   });
 });
 
@@ -135,19 +141,21 @@ describe("awaitSwarmPort", () => {
   const plan = { timeoutMs: 1500, holdMs: 0, port: 3000, healthcheck: false };
 
   test("ready once the edge reaches the service", async () => {
+    addService();
     addEdge(true);
-    expect(await awaitSwarmPort(docker, "acme-web", plan)).toBeNull();
+    expect(await awaitSwarmPort(watched(), plan)).toBeNull();
   });
 
   test("nothing on the port for the window: the reason names it", async () => {
+    addService();
     addEdge(false);
-    expect(await awaitSwarmPort(docker, "acme-web", plan)).toBe(
-      "never became ready: nothing accepted a connection on port 3000 within 2s",
-    );
+    expect(await awaitSwarmPort(watched(), plan)).toEqual({
+      failed: "never became ready: nothing accepted a connection on port 3000 within 2s",
+    });
   });
 
   test("no port declared: nothing to wait for", async () => {
-    expect(await awaitSwarmPort(docker, "acme-web", { ...plan, port: null })).toBeNull();
+    expect(await awaitSwarmPort(watched(), { ...plan, port: null })).toBeNull();
   });
 });
 
@@ -161,7 +169,7 @@ describe("settleSwarmUpdate", () => {
         { state: "failed", err: "task: non-zero exit (1)", createdAt: "2026-10-07T10:01:00Z" },
       ],
     });
-    const status = await settleSwarmUpdate(docker, spec(true), "svc1", "otterdeploy-acme");
+    const status = await settleSwarmUpdate(docker, spec(true), target);
     expect(status).toMatchObject({ status: "error", rolledBack: true });
     expect(status.errorMessage).toBe(
       "new version failed and swarm rolled it back: task: non-zero exit (1); the previous version keeps serving",
@@ -170,7 +178,7 @@ describe("settleSwarmUpdate", () => {
 
   test("a paused rollout is a failure without a rollback claim", async () => {
     addService({ updateState: "paused", updateMessage: "update paused due to failure" });
-    const status = await settleSwarmUpdate(docker, spec(true), "svc1", "otterdeploy-acme");
+    const status = await settleSwarmUpdate(docker, spec(true), target);
     expect(status).toMatchObject({ status: "error", rolledBack: false });
     expect(status.errorMessage).toBe(
       "new version failed and the rollout is paused: update paused due to failure",
@@ -179,7 +187,7 @@ describe("settleSwarmUpdate", () => {
 
   test("completed with a healthcheck: swarm already gated it, the service runs", async () => {
     addService({ updateState: "completed" });
-    const status = await settleSwarmUpdate(docker, spec(true), "svc1", "otterdeploy-acme");
+    const status = await settleSwarmUpdate(docker, spec(true), target);
     expect(status.status).toBe("running");
   });
 });

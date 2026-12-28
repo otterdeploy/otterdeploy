@@ -10,7 +10,7 @@ import type { ResourceId, ServerId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { resource, serviceResource } from "@otterdeploy/db/schema/project";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import type { ServiceResourceRow } from ".";
 
@@ -37,19 +37,36 @@ export async function markServiceEnvApplied(resourceId: ResourceId, readAt: Date
 }
 
 /**
- * Atomically flip the pause state: pause writes (replicas: 0, pausedReplicas:
- * previous count); resume writes (replicas: restored count, pausedReplicas:
- * null). Kept separate from `updateServiceRecord`. pausedReplicas is runtime
- * lifecycle state, not part of the patchable spec surface.
+ * Pause: remember the replica count and desire none. One guarded statement, so
+ * of two pauses at once only one remembers a count, and a paused service keeps
+ * the one it has. Undefined when it was paused already.
+ *
+ * Remembers at least 1, so resuming a service that somehow sat at 0 still
+ * brings a container back. Kept separate from `updateServiceRecord`:
+ * pausedReplicas is runtime lifecycle state, not part of the patchable spec.
  */
-export async function setServiceReplicaState(
+export async function markServicePaused(
   resourceId: ResourceId,
-  input: { replicas: number; pausedReplicas: number | null },
 ): Promise<ServiceResourceRow | undefined> {
   const [updated] = await db
     .update(serviceResource)
-    .set({ replicas: input.replicas, pausedReplicas: input.pausedReplicas })
-    .where(eq(serviceResource.resourceId, resourceId))
+    .set({ replicas: 0, pausedReplicas: sql`greatest(${serviceResource.replicas}, 1)` })
+    .where(and(eq(serviceResource.resourceId, resourceId), isNull(serviceResource.pausedReplicas)))
+    .returning();
+  return updated;
+}
+
+/** Resume: desire the remembered count again and forget it. Undefined when the
+ *  service was not paused. */
+export async function markServiceResumed(
+  resourceId: ResourceId,
+): Promise<ServiceResourceRow | undefined> {
+  const [updated] = await db
+    .update(serviceResource)
+    .set({ replicas: sql`${serviceResource.pausedReplicas}`, pausedReplicas: null })
+    .where(
+      and(eq(serviceResource.resourceId, resourceId), isNotNull(serviceResource.pausedReplicas)),
+    )
     .returning();
   return updated;
 }

@@ -9,24 +9,50 @@
  * roll of a service waits for the one before it; each reads the service's
  * record when its turn comes, so the last one rolls the latest saved config.
  *
- * In-process is enough: the API and the `service.rollout` worker run in the one
- * control-plane process (apps/server).
+ * Waiting your turn is wrong for a pause or a resume: a rollout can gate for
+ * 20 minutes, and its verdict no longer matters. Such a roll overtakes: every
+ * earlier one is told to stop waiting and leave things as they are.
+ *
+ * In-process is enough for the order: the API and the `service.rollout` worker
+ * run in the one control-plane process (apps/server). The builder rolls from
+ * its own, which is why the drivers also check what they are about to replace
+ * (RolloutControl.outdated, swarm/update-watch.ts).
  */
 import { Result } from "better-result";
 
-const tails = new Map<string, Promise<unknown>>();
+import { RollOvertakenError } from "../../swarm/rollout-control";
 
-/** Run `roll` once every earlier roll under `key` has finished. */
-export async function serializeRoll<T>(key: string, roll: () => Promise<T>): Promise<T> {
-  const previous = tails.get(key) ?? Promise.resolve();
-  const run = previous.then(roll);
+interface Line {
+  tail: Promise<unknown>;
+  /** One per roll that is running or still queued. */
+  waiting: Set<AbortController>;
+}
+
+const lines = new Map<string, Line>();
+
+/** Run `roll` once every earlier roll under `key` has finished. With
+ *  `overtake`, those are told to stop waiting first. `roll` gets the signal
+ *  that tells it the same. */
+export async function serializeRoll<T>(
+  key: string,
+  roll: (overtaken: AbortSignal) => Promise<T>,
+  opts: { overtake?: boolean } = {},
+): Promise<T> {
+  const line = lines.get(key) ?? { tail: Promise.resolve(), waiting: new Set() };
+  lines.set(key, line);
+  if (opts.overtake) {
+    for (const earlier of line.waiting) earlier.abort(new RollOvertakenError());
+  }
+  const mine = new AbortController();
+  line.waiting.add(mine);
+  const run = line.tail.then(() => roll(mine.signal));
   // The queue's tail never rejects: a failed roll must not block the next.
-  const tail = Result.tryPromise(() => run);
-  tails.set(key, tail);
+  line.tail = Result.tryPromise(() => run);
   try {
     return await run;
   } finally {
-    if (tails.get(key) === tail) tails.delete(key);
+    line.waiting.delete(mine);
+    if (line.waiting.size === 0) lines.delete(key);
   }
 }
 
