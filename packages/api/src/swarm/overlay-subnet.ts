@@ -47,21 +47,36 @@ function toCidr(start: number, bits: number): string {
   return `${octets.join(".")}/${bits}`;
 }
 
+/** Where in the range a name starts looking: any spread will do, as long as
+ *  the same name always starts in the same place. */
+function startIndex(name: string, count: number): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 1_000_003;
+  return hash % count;
+}
+
 /**
- * The first `/size` subnet inside `base` that overlaps none of `used`, or null
- * when `base` is full (or not a usable IPv4 range). `used` takes every subnet
- * the daemon reports; entries that are not IPv4 CIDRs are ignored.
+ * A `/size` subnet inside `base` that overlaps none of `used`, or null when
+ * `base` is full (or not a usable IPv4 range). `used` takes every subnet the
+ * daemon reports; entries that are not IPv4 CIDRs are ignored.
+ *
+ * The first free one, or the first from where the name `startAt` lands. Two
+ * processes that create networks at the same moment see the same free subnets,
+ * so taking the first would give both the same one.
  */
 export function pickOverlaySubnet(
   used: readonly string[],
-  base: string = OVERLAY_SUBNET_BASE,
-  size: number = OVERLAY_SUBNET_SIZE,
+  opts: { base?: string; size?: number; startAt?: string } = {},
 ): string | null {
+  const { base = OVERLAY_SUBNET_BASE, size = OVERLAY_SUBNET_SIZE, startAt } = opts;
   const range = cidrRange(base);
   if (!range || size > 30) return null;
   const taken = used.map(cidrRange).filter((r): r is Range => r !== null);
   const step = 2 ** (32 - size);
-  for (let start = range.start; start + step - 1 <= range.end; start += step) {
+  const count = Math.floor((range.end - range.start + 1) / step);
+  const first = startAt === undefined || count === 0 ? 0 : startIndex(startAt, count);
+  for (let i = 0; i < count; i++) {
+    const start = range.start + ((first + i) % count) * step;
     const end = start + step - 1;
     if (!taken.some((t) => t.start <= end && start <= t.end)) return toCidr(start, size);
   }

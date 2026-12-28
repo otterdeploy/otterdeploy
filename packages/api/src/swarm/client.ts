@@ -1,4 +1,4 @@
-import type { EndpointSettings } from "@otterdeploy/docker";
+import type { EndpointSettings, Network } from "@otterdeploy/docker";
 import type { RequestLogger } from "evlog";
 
 import { Docker, DockerNotFoundError } from "@otterdeploy/docker";
@@ -48,64 +48,56 @@ export async function ensureProjectNetwork(
   scopeSuffix = "",
   rlog?: RequestLogger,
 ): Promise<string> {
-  const log = asStepLogger(rlog);
   const networkName = projectNetworkName(projectSlug, scopeSuffix);
   const docker = Docker.fromEnv();
-
-  const inspectResult = await docker.networks.inspect(networkName);
-
-  if (inspectResult.isOk()) {
-    const network = inspectResult.value;
-
-    if (network.Driver === "overlay") {
-      await connectCaddyToNetwork(docker, networkName, rlog);
-      docker.destroy();
-      return networkName;
+  try {
+    if ((await findNetwork(docker, networkName))?.Driver !== "overlay") {
+      await oneAtATime(() => createProjectNetwork(docker, networkName, projectSlug, rlog));
     }
-
-    // Non-overlay network exists (e.g. bridge from pre-Swarm setup). Replace it.
-    log.info({
-      swarm: { step: "remove-non-overlay-network", network: networkName, driver: network.Driver },
-    });
-
-    const containers = network.Containers ?? {};
-    for (const containerId of Object.keys(containers)) {
-      log.info({
-        swarm: {
-          step: "disconnect-container",
-          network: networkName,
-          container: containers[containerId]?.Name ?? containerId,
-        },
-      });
-      const disconnectResult = await docker.networks
-        .getNetwork(networkName)
-        .disconnect({ Container: containerId, Force: true });
-      if (disconnectResult.isErr()) {
-        log.warn({
-          swarm: {
-            step: "disconnect-container",
-            network: networkName,
-            container: containers[containerId]?.Name ?? containerId,
-            error: disconnectResult.error.message,
-          },
-        });
-      }
-    }
-
-    const removeResult = await docker.networks.getNetwork(networkName).remove();
-    if (removeResult.isErr()) {
-      docker.destroy();
-      throw removeResult.error;
-    }
-  } else if (!(inspectResult.error instanceof DockerNotFoundError)) {
+    await connectCaddyToNetwork(docker, networkName, rlog);
+    return networkName;
+  } finally {
     docker.destroy();
-    throw inspectResult.error;
   }
+}
+
+/**
+ * Networks are created one after another in this process, whatever project
+ * they are for. The services of a new stack all need the same one at the same
+ * moment, and two networks that pick their subnet at once pick the same one:
+ * the swarm accepts both, and starts nothing on the second.
+ */
+let creating: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(create: () => Promise<T>): Promise<T> {
+  const run = creating.then(create);
+  creating = Result.tryPromise(() => run);
+  return run;
+}
+
+/** The network, or null when there is none of that name. */
+async function findNetwork(docker: Docker, networkName: string) {
+  const inspected = await docker.networks.inspect(networkName);
+  if (inspected.isOk()) return inspected.value;
+  if (inspected.error instanceof DockerNotFoundError) return null;
+  throw inspected.error;
+}
+
+async function createProjectNetwork(
+  docker: Docker,
+  networkName: string,
+  projectSlug: string,
+  rlog?: RequestLogger,
+): Promise<void> {
+  const log = asStepLogger(rlog);
+  const existing = await findNetwork(docker, networkName);
+  if (existing?.Driver === "overlay") return;
+  // Non-overlay network exists (e.g. bridge from pre-Swarm setup). Replace it.
+  if (existing) await removeNetwork(docker, networkName, existing, rlog);
 
   // An explicit subnet, never the swarm's default pool: see ./overlay-subnet.
-  const subnet = await freeOverlaySubnet(docker);
+  const subnet = await freeOverlaySubnet(docker, networkName);
   log.info({ swarm: { step: "create-network", network: networkName, subnet } });
-  const createResult = await docker.networks.create({
+  const created = await docker.networks.create({
     Name: networkName,
     Driver: "overlay",
     Attachable: true,
@@ -115,25 +107,46 @@ export async function ensureProjectNetwork(
       "otterdeploy.project": projectSlug,
     },
   });
+  if (created.isOk()) return;
+  // The builder creates networks from a process of its own. Whoever was first,
+  // and whatever the engine calls it (it has two messages for this), a network
+  // that is there now is what was asked for.
+  if ((await findNetwork(docker, networkName))?.Driver !== "overlay") throw created.error;
+}
 
-  if (createResult.isErr()) {
-    docker.destroy();
-    throw createResult.error;
+async function removeNetwork(
+  docker: Docker,
+  networkName: string,
+  network: Network,
+  rlog?: RequestLogger,
+): Promise<void> {
+  const log = asStepLogger(rlog);
+  log.info({
+    swarm: { step: "remove-non-overlay-network", network: networkName, driver: network.Driver },
+  });
+  for (const [containerId, attached] of Object.entries(network.Containers ?? {})) {
+    const container = attached?.Name ?? containerId;
+    log.info({ swarm: { step: "disconnect-container", network: networkName, container } });
+    const disconnected = await docker.networks
+      .getNetwork(networkName)
+      .disconnect({ Container: containerId, Force: true });
+    if (disconnected.isErr()) {
+      const error = disconnected.error.message;
+      log.warn({ swarm: { step: "disconnect-container", network: networkName, container, error } });
+    }
   }
-
-  await connectCaddyToNetwork(docker, networkName, rlog);
-  docker.destroy();
-  return networkName;
+  const removed = await docker.networks.getNetwork(networkName).remove();
+  if (removed.isErr()) throw removed.error;
 }
 
 /** A subnet no network on this daemon holds, from the overlay range; null
  *  when the daemon cannot be listed or the range is full (the swarm then
  *  allocates, as before). */
-async function freeOverlaySubnet(docker: Docker): Promise<string | null> {
+async function freeOverlaySubnet(docker: Docker, networkName: string): Promise<string | null> {
   const listed = await docker.networks.list();
   if (listed.isErr()) return null;
   const used = listed.value.flatMap((n) => (n.IPAM?.Config ?? []).flatMap((c) => c.Subnet ?? []));
-  return pickOverlaySubnet(used);
+  return pickOverlaySubnet(used, { startAt: networkName });
 }
 
 /**

@@ -44,7 +44,7 @@ describe("pickOverlaySubnet", () => {
   });
 
   test("a full range answers null, so the swarm allocates as before", () => {
-    expect(pickOverlaySubnet(["172.20.0.0/23"], "172.20.0.0/23")).toBeNull();
-    expect(pickOverlaySubnet([], "not-a-cidr")).toBeNull();
+    expect(pickOverlaySubnet(["172.20.0.0/23"], { base: "172.20.0.0/23" })).toBeNull();
+    expect(pickOverlaySubnet([], { base: "not-a-cidr" })).toBeNull();
   });
 });
