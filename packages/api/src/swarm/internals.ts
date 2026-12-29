@@ -18,6 +18,7 @@ import type {
   SwarmTaskTemplate,
 } from "./spec-types";
 
+import { readinessPlan, readinessPort, READY_POLL_MS } from "../runtime/readiness";
 import { resolveExtraNetworkTargets } from "./extra-networks";
 import { placementSpread } from "./placement";
 import { byCreatedDesc, mapTaskHealth, resolveTaskStatus } from "./task-status";
@@ -305,28 +306,36 @@ export async function inspectSwarmService(
   };
 }
 
+// A cold pull and a migration can take longer than a minute. Give the
+// first task the same healthcheck budget as a rolling update.
 export async function waitForServiceReady(
   docker: Docker,
-  serviceName: string,
+  spec: Pick<SwarmServiceSpec, "serviceName" | "healthcheck" | "ports">,
   networkName: string,
+  clock = { now: () => performance.now(), sleep: (ms: number) => sleep(ms) },
 ): Promise<SwarmServiceRuntime> {
-  for (let attempt = 0; attempt < 60; attempt++) {
+  const { serviceName } = spec;
+  const { timeoutMs } = readinessPlan({
+    healthcheck: spec.healthcheck ?? null,
+    port: readinessPort(spec.ports),
+  });
+  const deadline = clock.now() + timeoutMs;
+  while (true) {
     const runtime = await inspectSwarmService(docker, serviceName, networkName);
-    if (runtime && (runtime.status === "running" || runtime.status === "error")) {
-      return runtime;
+    if (runtime && (runtime.status === "running" || runtime.status === "error")) return runtime;
+    const remaining = deadline - clock.now();
+    if (remaining <= 0) {
+      return {
+        serviceId: runtime?.serviceId ?? null,
+        serviceName,
+        networkName,
+        status: "error",
+        health: runtime?.health ?? null,
+        errorMessage: runtime
+          ? `service did not become ready within ${Math.round(timeoutMs / 1000)}s`
+          : "swarm service not found after deploy",
+      };
     }
-    await sleep(1000);
+    await clock.sleep(Math.min(READY_POLL_MS, remaining));
   }
-
-  const runtime = await inspectSwarmService(docker, serviceName, networkName);
-  return (
-    runtime ?? {
-      serviceId: null,
-      serviceName,
-      networkName,
-      status: "error",
-      health: null,
-      errorMessage: "swarm service not found after deploy",
-    }
-  );
 }

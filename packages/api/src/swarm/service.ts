@@ -207,7 +207,7 @@ export async function provisionSwarmService(
           status: "stopped",
           health: null,
         }
-      : await waitForServiceReady(docker, spec.serviceName, networkName);
+      : await waitForServiceReady(docker, spec, networkName);
   docker.destroy();
   return runtime;
 }
