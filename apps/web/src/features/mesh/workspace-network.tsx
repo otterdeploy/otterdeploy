@@ -53,7 +53,7 @@ export function WorkspaceNetwork({ admin, orgSlug }: { admin: boolean; orgSlug: 
   );
 }
 
-export function ProviderDetails({ status }: { status: ProviderStatus }) {
+function ProviderDetails({ status }: { status: ProviderStatus }) {
   if (!status.provider)
     return (
       <p className="text-muted-foreground">

@@ -9,15 +9,11 @@ import {
   type RemoteService,
 } from "./netbird-services";
 
-type Provider = Pick<
-  NetbirdClient,
-  "listServices" | "getService" | "writeService" | "deleteService"
->;
 type Intent = Pick<PrivateEndpoint, "id" | "domain" | "clusterId" | "suffix"> & {
   remoteId: string | null;
 };
 
-async function findOwned(client: Provider, intent: Intent) {
+async function findOwned(client: NetbirdClient, intent: Intent) {
   if (intent.remoteId) {
     const remote = await client.getService(intent.remoteId);
     if (remote) {
@@ -46,7 +42,12 @@ async function findOwned(client: Provider, intent: Intent) {
   return remote;
 }
 
-async function confirm(client: Provider, id: string, target: PrivateEndpoint, enabled: boolean) {
+async function confirm(
+  client: NetbirdClient,
+  id: string,
+  target: PrivateEndpoint,
+  enabled: boolean,
+) {
   const actual = await client.getService(id);
   if (!actual || !matchesService(actual, target, enabled)) {
     // matchesService verifies ownership first. Don't leave a freshly written
@@ -69,7 +70,7 @@ async function confirm(client: Provider, id: string, target: PrivateEndpoint, en
 }
 
 export async function publishPrivate(
-  client: Provider,
+  client: NetbirdClient,
   intent: Intent & PrivateEndpoint,
   remember: (id: string) => Promise<void>,
 ) {
@@ -99,7 +100,7 @@ function previousTarget(intent: Intent, remote: RemoteService) {
   return { ...intent, host: target.host, port: target.port, groupIds: remote.access_groups };
 }
 
-async function disable(client: Provider, intent: Intent, remote: RemoteService) {
+async function disable(client: NetbirdClient, intent: Intent, remote: RemoteService) {
   if (!remote.enabled) return;
   const target = previousTarget(intent, remote);
   await client.writeService(remote.id, privateRequest(target, false));
@@ -110,7 +111,7 @@ async function disable(client: Provider, intent: Intent, remote: RemoteService) 
 // group lost permission in the meantime, close it until the new mapping can
 // be verified. No new audience is granted access to the old deployment.
 export async function suspendRevoked(
-  client: Provider,
+  client: NetbirdClient,
   intent: Intent & { groupIds: string[] },
   unsafeTarget = false,
 ) {
@@ -124,7 +125,7 @@ export async function suspendRevoked(
   }
 }
 
-export async function withdrawPrivate(client: Provider, intent: Intent) {
+export async function withdrawPrivate(client: NetbirdClient, intent: Intent) {
   const remote = await findOwned(client, intent);
   if (!remote) return;
   await disable(client, intent, remote);

@@ -55,7 +55,7 @@ export { clampTtl, resolvePeerDomain } from "./netbird-wire";
 /** Hosted NetBird. A self-hosted management server supplies its own base. */
 export const NETBIRD_HOSTED_URL = "https://api.netbird.io";
 
-export { normalizeManagementUrl, type NetbirdClientOptions } from "./netbird-http";
+export { normalizeManagementUrl } from "./netbird-http";
 
 export class NetbirdClient extends NetbirdHttp implements MeshProviderClient {
   readonly kind = "netbird" as const;

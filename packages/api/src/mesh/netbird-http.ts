@@ -6,7 +6,7 @@ import { describeFailure } from "./netbird-wire";
 import { MeshProviderError } from "./types";
 const REQUEST_TIMEOUT_MS = 15_000;
 
-export interface NetbirdClientOptions {
+interface NetbirdClientOptions {
   /** Management API base, e.g. https://api.netbird.io or a self-hosted URL. */
   managementUrl: string;
   /** Personal access token (plaintext, decrypt at the call site). */
