@@ -36,6 +36,14 @@ function relaxDefaultedRequired(node: unknown): void {
   }
   if (!isJsonObject(node)) return;
   const props = isJsonObject(node.properties) ? node.properties : undefined;
+  // Zod emits optional never fields as { not: {} }. Don't offer forbidden
+  // properties as completions. additionalProperties: false still rejects them.
+  if (props && node.additionalProperties === false) {
+    for (const [name, prop] of Object.entries(props)) {
+      if (isJsonObject(prop) && isJsonObject(prop.not) && !Object.keys(prop.not).length)
+        delete props[name];
+    }
+  }
   const required = node.required;
   if (props && Array.isArray(required)) {
     const remaining = required.filter((key) => {

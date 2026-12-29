@@ -37,6 +37,39 @@ const base: Manifest = {
 };
 
 describe("writeConfig round-trip", () => {
+  it("preserves NetBird network declarations and explicit withdrawals", async () => {
+    const { path, cleanup } = tempConfig(JSON_CONFIG_FILENAME);
+    try {
+      const config: Manifest = {
+        ...base,
+        services: {
+          web: {
+            ...webService,
+            network: { provider: "netbird", swarmNetwork: "otterdeploy-demo", targetPort: 80 },
+          },
+        },
+        composes: {
+          tools: {
+            source: "git",
+            services: {
+              app: {
+                network: {
+                  provider: "netbird",
+                  swarmNetwork: "otterdeploy-demo",
+                  targetPort: 3000,
+                },
+              },
+              old: { network: { provider: "netbird", enabled: false } },
+            },
+          },
+        },
+      };
+      writeConfig(config, path);
+      expect(await loadConfig(path)).toEqual(config);
+    } finally {
+      cleanup();
+    }
+  });
   it("preserves compose stacks (regression: composes were dropped)", async () => {
     const { path, cleanup } = tempConfig("otterdeploy.json");
     try {

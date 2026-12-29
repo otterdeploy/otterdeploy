@@ -1,11 +1,10 @@
+import type { OrganizationId } from "@otterdeploy/shared/id";
 /**
  * Organization-row queries for the otterdeploy-specific columns we layered
  * onto better-auth's `organization` table. The auth flow continues to own
  * id/name/slug/logo/metadata/createdAt: these helpers only touch the
  * columns we added (baseDomain + verification + Cloudflare).
  */
-
-import type { OrganizationId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { organization } from "@otterdeploy/db/schema/auth";
@@ -15,6 +14,8 @@ import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { env } from "@otterdeploy/env/server";
 import { and, asc, count, eq, like } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
+
+import { publicScope } from "../../caddy/public-scope";
 type OrgId = OrganizationId;
 
 export async function getOrganizationById(orgId: OrgId) {
@@ -120,6 +121,7 @@ export async function listGeneratedHostnamesUnder(
     eq(proxyRoute.source, "generated"),
     // Serving now. A disabled route is not "already exposed": exposing that
     // service again mints a fresh host under whatever the base domain is then.
+    publicScope(),
     eq(proxyRoute.enabled, true),
     like(proxyRoute.domain, `%.${likeLiteral(baseDomain.toLowerCase())}`),
   );

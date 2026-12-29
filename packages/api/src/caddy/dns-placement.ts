@@ -1,3 +1,4 @@
+import type { OrganizationId } from "@otterdeploy/shared/id";
 /**
  * Which domains resolve somewhere other than the node that serves them.
  *
@@ -17,8 +18,6 @@
  * on every fresh domain.
  */
 
-import type { OrganizationId } from "@otterdeploy/shared/id";
-
 import { db } from "@otterdeploy/db";
 import { project, resource } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
@@ -29,6 +28,7 @@ import type { RoutePlacement } from "./node-routes";
 
 import { resolveAddressesRobust } from "../lib/dns-resolver";
 import { checkDomainPlacement, domainOwners } from "./node-routes";
+import { publicScope } from "./public-scope";
 
 export interface DomainPlacementReport {
   domain: string;
@@ -62,6 +62,7 @@ export async function listOrganizationRoutePlacements(
     .where(
       and(
         eq(project.organizationId, organizationId),
+        publicScope(),
         eq(proxyRoute.enabled, true),
         eq(proxyRoute.disabledByUser, false),
       ),

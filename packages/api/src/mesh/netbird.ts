@@ -14,6 +14,7 @@
  * Design: docs/designs/vpn-mesh.md
  */
 
+import { Result } from "better-result";
 import * as z from "zod";
 
 import type {
@@ -26,9 +27,15 @@ import type {
   MintNodeKeyOptions,
 } from "./types";
 
+import { NetbirdHttp } from "./netbird-http";
+import {
+  clusterSchema,
+  remoteService,
+  serviceIdentity,
+  type privateRequest,
+} from "./netbird-services";
 import {
   clampTtl,
-  describeFailure,
   ignoreMissing,
   type NetbirdPeer,
   netbirdAccountSchema,
@@ -48,123 +55,60 @@ export { clampTtl, resolvePeerDomain } from "./netbird-wire";
 /** Hosted NetBird. A self-hosted management server supplies its own base. */
 export const NETBIRD_HOSTED_URL = "https://api.netbird.io";
 
-const REQUEST_TIMEOUT_MS = 15_000;
+export { normalizeManagementUrl, type NetbirdClientOptions } from "./netbird-http";
 
-export interface NetbirdClientOptions {
-  /** Management API base, e.g. https://api.netbird.io or a self-hosted URL. */
-  managementUrl: string;
-  /** Personal access token (plaintext, decrypt at the call site). */
-  token: string;
-  /** Injectable for tests. */
-  fetchImpl?: typeof fetch;
-}
-
-/** Strip a trailing slash and any trailing `/api` so callers may paste either
- *  `https://netbird.example.com` or `https://netbird.example.com/api`. */
-export function normalizeManagementUrl(raw: string): string {
-  return raw
-    .trim()
-    .replace(/\/+$/, "")
-    .replace(/\/api$/i, "");
-}
-
-export class NetbirdClient implements MeshProviderClient {
+export class NetbirdClient extends NetbirdHttp implements MeshProviderClient {
   readonly kind = "netbird" as const;
 
-  private readonly base: string;
-  private readonly token: string;
-  private readonly fetchImpl: typeof fetch;
-
-  constructor(options: NetbirdClientOptions) {
-    this.base = normalizeManagementUrl(options.managementUrl);
-    this.token = options.token;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+  async listPrivateClusters() {
+    const clusters = await this.request("/reverse-proxies/clusters", z.array(clusterSchema));
+    if (!clusters) throw this.fail("Missing proxy cluster list.");
+    return clusters;
   }
 
-  /** Reachability/shape failures share one channel: status null = not HTTP. */
-  private fail(message: string): MeshProviderError {
-    return new MeshProviderError({ provider: "netbird", status: null, message });
+  async listServices() {
+    const services = await this.request("/reverse-proxies/services", z.array(serviceIdentity));
+    if (!services) throw this.fail("Missing reverse proxy service list.");
+    return services;
   }
 
-  /** HTTP round-trip + JSON decode, no shape claims. `undefined` = no body
-   *  (204, or the empty 200 DELETE sends). Validation happens in {@link request}. */
-  private async requestRaw(
-    path: string,
-    init?: { method?: string; body?: unknown },
-  ): Promise<unknown> {
-    const url = `${this.base}/api${path}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    let response: Response;
-    try {
-      response = await this.fetchImpl(url, {
-        method: init?.method ?? "GET",
-        headers: {
-          // NetBird PATs use the `Token` scheme. `Bearer` is only for IdP JWTs.
-          Authorization: `Token ${this.token}`,
-          Accept: "application/json",
-          ...(init?.body ? { "Content-Type": "application/json" } : {}),
-        },
-        body: init?.body ? JSON.stringify(init.body) : undefined,
-        signal: controller.signal,
-      });
-    } catch (err) {
-      // Never reached the provider. A reachability problem, NOT a credential
-      // problem. Reporting this as "invalid token" sends operators chasing the
-      // wrong thing, so `status` stays null and the message says what happened,
-      // in our words: the runtime's own text (resolver and socket details)
-      // used to ride along verbatim to the caller.
-      throw new MeshProviderError({
-        provider: "netbird",
-        status: null,
-        message:
-          controller.signal.aborted && err instanceof Error && err.name === "AbortError"
-            ? `NetBird management server at ${this.base} did not respond within ${REQUEST_TIMEOUT_MS / 1000}s.`
-            : `Could not reach the NetBird management server at ${this.base}. Check the URL and that this server can reach it.`,
-      });
-    } finally {
-      clearTimeout(timer);
+  async getService(id: string) {
+    const result = await Result.tryPromise({
+      try: () => this.request("/reverse-proxies/services/" + encodeURIComponent(id), remoteService),
+      catch: (error) => error,
+    });
+    if (result.isErr()) {
+      if (result.error instanceof MeshProviderError && result.error.status === 404) return null;
+      throw result.error;
     }
-
-    if (!response.ok) {
-      throw new MeshProviderError({
-        provider: "netbird",
-        status: response.status,
-        message: await describeFailure(response, this.base),
-      });
-    }
-    // DELETE returns 200 with an empty body.
-    if (response.status === 204) return undefined;
-    const text = await response.text();
-    if (!text) return undefined;
-    const decoded: unknown = JSON.parse(text);
-    return decoded;
+    if (!result.value || result.value.id !== id)
+      throw this.fail("NetBird returned a different service.");
+    return result.value;
   }
 
-  /** {@link requestRaw} + boundary parse. `undefined` = no body; a body that
-   *  fails validation surfaces as a MeshProviderError like every other failure. */
-  private async request<T>(
-    path: string,
-    schema: z.ZodType<T>,
-    init?: { method?: string; body?: unknown },
-  ): Promise<T | undefined> {
-    const decoded = await this.requestRaw(path, init);
-    if (decoded === undefined) return undefined;
-    const parsed = schema.safeParse(decoded);
-    if (!parsed.success) {
-      throw this.fail(
-        `The NetBird management server at ${this.base} returned an unexpected response shape for ${path}.`,
-      );
-    }
-    return parsed.data;
+  async writeService(id: string | null, body: ReturnType<typeof privateRequest>) {
+    const remote = await this.request(
+      "/reverse-proxies/services" + (id ? "/" + encodeURIComponent(id) : ""),
+      serviceIdentity,
+      { method: id ? "PUT" : "POST", body },
+    );
+    if (
+      !remote ||
+      (id && remote.id !== id) ||
+      body.name !== remote.name ||
+      remote.domain !== body.domain
+    )
+      throw this.fail("NetBird service write could not be verified.");
+    return remote.id;
   }
 
-  /** A call whose response body (if any) is irrelevant: fire, decode, discard. */
-  private async requestVoid(path: string, init?: { method?: string; body?: unknown }) {
-    await this.requestRaw(path, init);
+  async deleteService(id: string) {
+    await this.requestVoid("/reverse-proxies/services/" + encodeURIComponent(id), {
+      method: "DELETE",
+    });
   }
 
-  async verify(): Promise<MeshIdentity> {
+  async account() {
     const accounts = await this.request("/accounts", z.array(netbirdAccountSchema));
     const account = accounts?.[0];
     if (!account) {
@@ -173,6 +117,11 @@ export class NetbirdClient implements MeshProviderClient {
       );
     }
 
+    return account;
+  }
+
+  async verify(): Promise<MeshIdentity> {
+    const account = await this.account();
     const peers: NetbirdPeer[] =
       (await this.request("/peers", z.array(netbirdPeerSchema)).catch(() => undefined)) ?? [];
     const { domain, source } = resolvePeerDomain(account, peers);

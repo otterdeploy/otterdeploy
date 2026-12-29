@@ -1,9 +1,6 @@
 /**
- * Project settings. Git source + image target now live on each SERVICE (a
- * project can hold services that build from different repos), so this page is
- * project-level only: the custom domain its services land on. Per-service
- * source/build/image config (including the PR-previews opt-in) is edited in
- * the service's Settings → Source card.
+ * Project-level settings include the approved NetBird network and custom
+ * domain. Build configuration and HTTPS routes live on individual services.
  */
 
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -14,6 +11,7 @@ import { toast } from "sonner";
 import { ProjectDangerZone } from "@/features/projects/components/settings/danger-zone";
 import { DomainSection } from "@/features/projects/components/settings/domain-section";
 import { EnvironmentsSection } from "@/features/projects/components/settings/environments-section";
+import { NetBirdSection } from "@/features/projects/components/settings/netbird-section";
 import { Button } from "@/shared/components/ui/button";
 import { orpc, queryClient } from "@/shared/server/orpc";
 
@@ -67,11 +65,12 @@ function SettingsForm({ project }: { project: ProjectSettingsFields }) {
       <header>
         <h1 className="text-[15px] font-semibold tracking-tight">Settings</h1>
         <p className="text-[12.5px] text-muted-foreground">
-          Project-level settings. A service's git source, build, image target, and PR-preview
-          opt-in are set on the service itself, under Settings → Source.
+          Project-level settings. A service's git source, build, image target, and PR-preview opt-in
+          are set on the service itself, under Settings → Source.
         </p>
       </header>
 
+      <NetBirdSection projectId={project.id} />
       <DomainSection
         customDomain={customDomain}
         verifiedAt={project.customDomainVerifiedAt ?? null}

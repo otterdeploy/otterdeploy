@@ -22,6 +22,52 @@
           {
             "type": "object",
             "properties": {
+              "network": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "netbird"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "swarmNetwork": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "description": "Approved Swarm network shared by the app and NetBird proxy"
+                      },
+                      "targetPort": {
+                        "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
+                    },
+                    "required": ["provider", "swarmNetwork"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "netbird"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "const": false
+                      }
+                    },
+                    "required": ["provider", "enabled"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
               "replicas": {
                 "type": "integer",
                 "minimum": 0,
@@ -286,6 +332,52 @@
           {
             "type": "object",
             "properties": {
+              "network": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "netbird"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "swarmNetwork": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "description": "Approved Swarm network shared by the app and NetBird proxy"
+                      },
+                      "targetPort": {
+                        "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
+                    },
+                    "required": ["provider", "swarmNetwork"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "netbird"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "const": false
+                      }
+                    },
+                    "required": ["provider", "enabled"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
               "replicas": {
                 "type": "integer",
                 "minimum": 0,
@@ -716,6 +808,52 @@
           {
             "type": "object",
             "properties": {
+              "network": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "netbird"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "swarmNetwork": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "description": "Approved Swarm network shared by the app and NetBird proxy"
+                      },
+                      "targetPort": {
+                        "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
+                    },
+                    "required": ["provider", "swarmNetwork"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "const": "netbird"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "const": false
+                      }
+                    },
+                    "required": ["provider", "enabled"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
               "replicas": {
                 "type": "integer",
                 "minimum": 0,
@@ -1560,6 +1698,52 @@
                       "additionalProperties": {
                         "type": "string"
                       }
+                    },
+                    "network": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "provider": {
+                              "type": "string",
+                              "const": "netbird"
+                            },
+                            "enabled": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "swarmNetwork": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255,
+                              "description": "Approved Swarm network shared by the app and NetBird proxy"
+                            },
+                            "targetPort": {
+                              "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 65535
+                            }
+                          },
+                          "required": ["provider", "swarmNetwork"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "provider": {
+                              "type": "string",
+                              "const": "netbird"
+                            },
+                            "enabled": {
+                              "type": "boolean",
+                              "const": false
+                            }
+                          },
+                          "required": ["provider", "enabled"],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false
@@ -1649,6 +1833,52 @@
                       "additionalProperties": {
                         "type": "string"
                       }
+                    },
+                    "network": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "provider": {
+                              "type": "string",
+                              "const": "netbird"
+                            },
+                            "enabled": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "swarmNetwork": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255,
+                              "description": "Approved Swarm network shared by the app and NetBird proxy"
+                            },
+                            "targetPort": {
+                              "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 65535
+                            }
+                          },
+                          "required": ["provider", "swarmNetwork"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "provider": {
+                              "type": "string",
+                              "const": "netbird"
+                            },
+                            "enabled": {
+                              "type": "boolean",
+                              "const": false
+                            }
+                          },
+                          "required": ["provider", "enabled"],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false
@@ -1713,6 +1943,52 @@
                     {
                       "type": "object",
                       "properties": {
+                        "network": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "swarmNetwork": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255,
+                                  "description": "Approved Swarm network shared by the app and NetBird proxy"
+                                },
+                                "targetPort": {
+                                  "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                }
+                              },
+                              "required": ["provider", "swarmNetwork"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": false
+                                }
+                              },
+                              "required": ["provider", "enabled"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
@@ -1976,6 +2252,52 @@
                     {
                       "type": "object",
                       "properties": {
+                        "network": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "swarmNetwork": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255,
+                                  "description": "Approved Swarm network shared by the app and NetBird proxy"
+                                },
+                                "targetPort": {
+                                  "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                }
+                              },
+                              "required": ["provider", "swarmNetwork"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": false
+                                }
+                              },
+                              "required": ["provider", "enabled"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
@@ -2405,6 +2727,52 @@
                     {
                       "type": "object",
                       "properties": {
+                        "network": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "swarmNetwork": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255,
+                                  "description": "Approved Swarm network shared by the app and NetBird proxy"
+                                },
+                                "targetPort": {
+                                  "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                }
+                              },
+                              "required": ["provider", "swarmNetwork"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": false
+                                }
+                              },
+                              "required": ["provider", "enabled"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
@@ -2816,6 +3184,52 @@
                     {
                       "type": "object",
                       "properties": {
+                        "network": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "swarmNetwork": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255,
+                                  "description": "Approved Swarm network shared by the app and NetBird proxy"
+                                },
+                                "targetPort": {
+                                  "description": "HTTP port inside the container. Defaults to its primary HTTP port.",
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 65535
+                                }
+                              },
+                              "required": ["provider", "swarmNetwork"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "const": "netbird"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": false
+                                }
+                              },
+                              "required": ["provider", "enabled"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
                         "replicas": {
                           "type": "integer",
                           "minimum": 0,
@@ -3505,6 +3919,16 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "composes": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            },
+            "additionalProperties": {
+              "type": "null"
             }
           }
         },

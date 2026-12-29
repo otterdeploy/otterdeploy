@@ -11,6 +11,7 @@ import { startCheckRunner } from "@otterdeploy/api/check-runner";
 import { startEphemeralDbSweeper } from "@otterdeploy/api/ephemeral-db";
 import { startPreviewReaper } from "@otterdeploy/api/git/preview-reaper";
 import { startDataFolderSweep } from "@otterdeploy/api/lib/data-folder-sweep";
+import { startPrivateWorker } from "@otterdeploy/api/mesh/private-worker";
 import { startMetricsSampler } from "@otterdeploy/api/metrics";
 import { startAuditAnomalyScan } from "@otterdeploy/api/notifications/audit-anomaly";
 import { startEdgeThreatScan } from "@otterdeploy/api/notifications/edge-anomaly";
@@ -59,6 +60,9 @@ export function startBackgroundServices(): () => void {
     stops.push(fn());
     log.info({ startup: { step, status: "ready" } });
   };
+
+  // Reconcile persistent private services on the control plane.
+  start("netbird-services", startPrivateWorker);
 
   // Backup schedule scanner: scans backup_schedule rows every minute and
   // runs due backups + retention (docs/designs/backups.md). DB is the source

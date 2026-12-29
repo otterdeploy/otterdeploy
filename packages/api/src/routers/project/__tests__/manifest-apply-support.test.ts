@@ -43,6 +43,24 @@ describe("groupChanges", () => {
     expect(grouped.serviceUpdates).toEqual([real]);
   });
 
+  it("preserves an env edit in the same apply as a NetBird switch", () => {
+    const change: Change = {
+      kind: "update",
+      resource: "service",
+      name: "web",
+      details: {
+        fields: {
+          network: { from: null, to: { provider: "netbird", swarmNetwork: "otterdeploy-tools" } },
+        },
+      },
+    };
+    const grouped = groupChanges([change, envChange("service", "web", "BASE_URL", "update")]);
+    expect(grouped.serviceUpdates).toEqual([
+      { ...change, details: { ...change.details, hasEnvChanges: true } },
+    ]);
+    expect(change.details).not.toHaveProperty("hasEnvChanges");
+  });
+
   it("does not synthesize when the owner is being created or deleted", () => {
     const create: Change = { kind: "create", resource: "service", name: "web" };
     const del: Change = { kind: "delete", resource: "service", name: "old" };

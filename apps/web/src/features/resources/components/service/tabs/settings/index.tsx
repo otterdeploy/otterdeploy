@@ -14,11 +14,10 @@ import {
 import { ServiceBuildCard } from "./build-card";
 import { ServiceDangerZone } from "./danger-zone";
 import { ServiceDeployHooksCard } from "./deploy-hooks-card";
-import { ServiceExtraNetworksCard } from "./extra-networks-card";
 import { ServiceHealthCheckCard } from "./health-check-card";
-import { ManifestDomainsCard } from "./manifest-domains-card";
+import { ManifestAccessCard } from "./manifest-access-card";
 import { ManifestPortsCard } from "./manifest-ports-card";
-import { ServiceNetworkingCard } from "./networking-card";
+import { ServiceAccessCards } from "./private-access-card";
 import { ServiceProtectionCard } from "./protection-card";
 import { ServiceScalingCard } from "./scaling-card";
 import { ServiceSourceCard } from "./source-card";
@@ -54,7 +53,7 @@ export function ServiceSettingsBody({
       {/* Where a service gets a hostname, first: the one place for it, and the
           thing an operator opens Settings for most (it sat
           half-way down, after Scaling and Health check). */}
-      {pending ? null : <ServiceNetworkingCard resource={resource} />}
+      {pending ? null : <ServiceAccessCards resource={resource} />}
 
       {/* Rename stays read-only on purpose: the name derives the runtime
           container/service name, the internal DNS hostname, and the target of
@@ -84,7 +83,7 @@ export function ServiceSettingsBody({
         // port, which the domains card below then attaches to.
         <>
           <ManifestPortsCard projectId={resource.projectId} serviceName={resource.name} />
-          <ManifestDomainsCard projectId={resource.projectId} serviceName={resource.name} />
+          <ManifestAccessCard projectId={resource.projectId} serviceName={resource.name} />
         </>
       ) : (
         <>
@@ -92,7 +91,6 @@ export function ServiceSettingsBody({
               service.get/update, so they're omitted for a staged create. */}
           <ServiceScalingCard resource={resource} />
           <ServiceHealthCheckCard resource={resource} />
-          <ServiceExtraNetworksCard resource={resource} />
           <ServiceProtectionCard resource={resource} />
         </>
       )}

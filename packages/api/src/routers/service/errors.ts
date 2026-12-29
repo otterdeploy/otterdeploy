@@ -158,11 +158,11 @@ export class DomainConflictError extends TaggedError("DomainConflictError")<{
   message: string;
   domain: string;
 }>() {
-  constructor(args: { domain: string }) {
-    super({
-      domain: args.domain,
-      message: `domain "${args.domain}" is already in use`,
-    });
+  constructor(args: { domain: string; netbird?: boolean }) {
+    const message = args.netbird
+      ? "Withdraw NetBird HTTPS first."
+      : `domain "${args.domain}" is already in use`;
+    super({ domain: args.domain, message });
   }
 }
 

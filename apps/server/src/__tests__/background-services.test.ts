@@ -22,6 +22,7 @@ function starter(name: string) {
 const stub = (path: string, names: string[]) =>
   mock.module(path, () => Object.fromEntries(names.map((name) => [name, starter(name)])));
 
+await stub("@otterdeploy/api/mesh/private-worker", ["startPrivateWorker"]);
 await stub("@otterdeploy/api/backups", ["startBackupScheduler"]);
 await stub("@otterdeploy/api/ephemeral-db", ["startEphemeralDbSweeper"]);
 await stub("@otterdeploy/api/git/preview-reaper", ["startPreviewReaper"]);
@@ -56,6 +57,7 @@ describe("background services", () => {
     expect(stops.get("startProvisionReaper")).toBeUndefined();
     stop();
     expect(stops.get("startProvisionReaper")).toBe(1);
+    expect(stops.get("startPrivateWorker")).toBe(1);
   });
 });
 

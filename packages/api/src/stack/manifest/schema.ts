@@ -21,6 +21,7 @@ import { BUILD_RUNNERS, DOCKERFILE_CONTEXT_MODES } from "@otterdeploy/shared/bui
 import { ID_PREFIX, zSlug } from "@otterdeploy/shared/id";
 import * as z from "zod";
 
+import { networkFields } from "./network";
 import { parseRefs, ManifestRefError } from "./refs";
 
 export const MANIFEST_SCHEMA_VERSION = 1;
@@ -222,6 +223,7 @@ export const buildSchema = z.discriminatedUnion("builder", [
 // ── Service ─────────────────────────────────────────────────────────────
 
 const serviceCommonSchema = z.object({
+  ...networkFields,
   // 0 is a deliberate scale-to-zero.
   replicas: z.number().int().nonnegative().max(MAX_REPLICAS).optional(),
   ports: z.array(portSchema).optional(),
@@ -305,7 +307,7 @@ const gitServiceSchema = serviceCommonSchema.extend({
     .string()
     .min(1)
     .refine((v) => v.split("/").length === 2 && v.split("/").every(Boolean), {
-      message: 'repo must be "owner/name"',
+      error: 'repo must be "owner/name"',
     })
     .optional(),
   // Branch whose pushes deploy this service. Optional. Falls back to the
@@ -340,11 +342,25 @@ const uploadServiceSchema = serviceCommonSchema.extend({
   imageRepository: z.string().min(1).nullable().optional(),
 });
 
-export const serviceSchema = z.discriminatedUnion("source", [
-  imageServiceSchema,
-  gitServiceSchema,
-  uploadServiceSchema,
-]);
+export const serviceSchema = z
+  .discriminatedUnion("source", [imageServiceSchema, gitServiceSchema, uploadServiceSchema])
+  .refine(
+    (s) =>
+      !s.network ||
+      s.network.enabled === false ||
+      (!s.domains?.length &&
+        !s.ports?.some((p) => p.protocol === "udp" || p.appProtocol === "tcp") &&
+        !(s.source === "git" && s.previews)),
+    "NetBird HTTPS cannot be combined with public domains, published ports or public previews.",
+  )
+  .refine((s) => {
+    // Omitted ports use the existing service's metadata at apply time.
+    // Validate before the normalizer can silently promote the first port.
+    if (!s.network || s.network.enabled === false || s.ports === undefined) return true;
+    const port = s.network.targetPort;
+    if (port !== undefined) return s.ports.some((p) => p.container === port);
+    return s.ports.length === 1 || s.ports.filter((p) => p.primary).length === 1;
+  }, "Choose a declared HTTP port with network.targetPort or mark one HTTP port as primary.");
 export type ServiceManifest = z.infer<typeof serviceSchema>;
 
 // ── Databases ───────────────────────────────────────────────────────────
@@ -464,7 +480,10 @@ const composeEnvMap = z.record(z.string().min(1), z.string());
  * once a child exists, and a later manifest apply must not clobber a value
  * they tuned.
  */
-const composeServicesMap = z.record(z.string().min(1), z.object({ env: composeEnvMap.optional() }));
+const composeServicesMap = z.record(
+  z.string().min(1),
+  z.object({ env: composeEnvMap.optional(), ...networkFields }),
+);
 
 const composeExposedSchema = z.object({
   service: z.string().min(1),
@@ -530,10 +549,16 @@ const composeGitSchema = z.object({
   server: z.string().min(1).optional(),
 });
 
-export const composeSchema = z.discriminatedUnion("source", [
-  composeInlineSchema,
-  composeGitSchema,
-]);
+export const composeSchema = z
+  .discriminatedUnion("source", [composeInlineSchema, composeGitSchema])
+  .refine(
+    (stack) =>
+      !stack.exposed?.some((e) => {
+        const network = stack.services?.[e.service]?.network;
+        return network && network.enabled !== false;
+      }),
+    "A Compose service cannot be published publicly and served through NetBird.",
+  );
 export type ComposeManifest = z.infer<typeof composeSchema>;
 
 // ── Named resource maps ────────────────────────────────────────────────
@@ -543,7 +568,7 @@ export type ComposeManifest = z.infer<typeof composeSchema>;
 // with a letter; <= 63 chars (matches docker service name limits).
 
 const resourceName = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/, {
-  message: "resource name must be lowercase letters, digits, and dashes; 1–63 chars",
+  error: "resource name must be lowercase letters, digits, and dashes; 1–63 chars",
 });
 
 /**

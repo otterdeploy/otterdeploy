@@ -16,9 +16,6 @@ import type { MeshGroup, MeshIdentity } from "./types";
 
 import { MeshProviderError } from "./types";
 
-/** The `{ message }` envelope NetBird wraps API errors in. */
-const errorEnvelopeSchema = z.object({ message: z.string().optional() });
-
 /**
  * Peer DNS zone assumed only when the account exposes no `dns_domain` AND has
  * no peer to read one off. Hosted NetBird's default; self-hosted deployments
@@ -114,16 +111,9 @@ export function ignoreMissing(err: unknown): void {
 
 /** Turn a failed response into a message that tells the operator what to fix. */
 export async function describeFailure(response: Response, base: string): Promise<string> {
-  const body = await response.text().catch(() => "");
-  let detail = body.slice(0, 300);
-  try {
-    const parsed = errorEnvelopeSchema.safeParse(JSON.parse(body));
-    if (parsed.success && parsed.data.message) detail = parsed.data.message;
-  } catch {
-    // Non-JSON body (an HTML error page from a reverse proxy, typically):
-    // the truncated raw text is more useful than pretending we parsed it.
-  }
-
+  // Error bodies may echo a credential or include the upstream request.
+  // Never send them to the browser or store them in the status row.
+  await response.body?.cancel().catch(() => undefined);
   switch (response.status) {
     case 401:
       return "NetBird rejected the token (401). Check the personal access token hasn't expired or been revoked.";
@@ -132,7 +122,7 @@ export async function describeFailure(response: Response, base: string): Promise
     case 404:
       return `NetBird returned 404 for ${base}/api. Check the management URL points at a NetBird management server.`;
     default:
-      return `NetBird API error ${response.status}${detail ? `: ${detail}` : ""}`;
+      return `NetBird API error ${response.status}`;
   }
 }
 

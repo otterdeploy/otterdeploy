@@ -4,13 +4,14 @@
  * to the diff and re-imported by `diff.ts`.
  */
 
-import type { ChangeDetails, CurrentService, CurrentServicePort } from "./diff";
+import type { CurrentCompose, ChangeDetails, CurrentService, CurrentServicePort } from "./diff";
 import type { ComposeManifest, DatabaseManifest, ServiceManifest } from "./schema";
 
 import { withPromotedPrimary } from "../../lib/primary-port";
 import { diffHealthcheck } from "./diff-healthcheck";
 import { diffResourceLimitFields, diffRestartFields } from "./diff-resources";
 import { diffSourceFields, type FieldChanges } from "./diff-source";
+import { networkChanged } from "./network";
 
 // ── Service field diff ─────────────────────────────────────────────────
 
@@ -75,6 +76,9 @@ export function diffServiceFields(desired: ServiceManifest, current: CurrentServ
   diffLifecycleFields(desired, current, fc);
   diffResourceLimitFields(desired, current, fc);
   diffHealthcheck(desired, current, fc);
+  if (networkChanged(desired.network, current.network)) {
+    fc.network = { from: current.network ?? null, to: desired.network };
+  }
   const missing = missingDomains(desired, current);
   if (missing.length > 0)
     fc.domains = { from: current.domains, to: [...(current.domains ?? []), ...missing] };
@@ -259,6 +263,7 @@ export type ServiceSummary = {
   ports?: ServiceManifest["ports"];
   envKeys?: string[];
   domains?: string[];
+  network?: ServiceManifest["network"];
 };
 
 // Type alias, not interface: aliases keep the implicit index signature that
@@ -268,6 +273,7 @@ export type ComposeSummary = {
   gitRepoUrl?: string | null;
   envKeys?: string[];
   exposed?: string[];
+  networks?: Record<string, NonNullable<ServiceManifest["network"]>>;
 };
 
 // Type alias, not interface: aliases keep the implicit index signature that
@@ -283,17 +289,22 @@ export type DatabaseSummary = {
 export function summarizeService(s: ServiceManifest): ServiceSummary {
   const summary: ServiceSummary = { replicas: s.replicas ?? 1 };
   if (s.source === "image") summary.image = s.image;
-  if (s.source === "git" && s.repo) summary.repo = s.repo;
-  if (s.source === "git" && s.branch) summary.branch = s.branch;
-  if (s.source === "git" && s.sourceSubdir) summary.sourceSubdir = s.sourceSubdir;
+  if (s.source === "git") {
+    if (s.repo) summary.repo = s.repo;
+    if (s.branch) summary.branch = s.branch;
+    if (s.sourceSubdir) summary.sourceSubdir = s.sourceSubdir;
+  }
   if (s.ports?.length) summary.ports = s.ports;
   if (s.env && Object.keys(s.env).length > 0) summary.envKeys = Object.keys(s.env);
+  if (s.network) summary.network = s.network;
   if (s.domains?.length) summary.domains = s.domains.map((d) => d.domain);
   return summary;
 }
 
 export function summarizeCompose(c: ComposeManifest): ComposeSummary {
   const summary: ComposeSummary = {};
+  const networks = changedPrivateChildren(c);
+  if (networks.length) summary.networks = Object.fromEntries(networks);
   if (c.source === "git") summary.gitRepoUrl = c.gitRepoUrl;
   if (c.env && Object.keys(c.env).length > 0) summary.envKeys = Object.keys(c.env);
   if (c.exposed?.length) {
@@ -311,4 +322,15 @@ export function summarizeDatabase(d: DatabaseManifest): DatabaseSummary {
     summary.extraEnvKeys = Object.keys(d.extraEnv);
   }
   return summary;
+}
+
+export function changedPrivateChildren(
+  spec: ComposeManifest,
+  current?: CurrentCompose["networks"],
+) {
+  return Object.entries(spec.services ?? {}).flatMap(([child, svc]) =>
+    svc.network && networkChanged(svc.network, current?.[child])
+      ? [[child, svc.network] as const]
+      : [],
+  );
 }

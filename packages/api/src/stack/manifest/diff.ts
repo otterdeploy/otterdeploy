@@ -12,10 +12,12 @@ import type { ComposeServiceSummary } from "@otterdeploy/shared/compose";
 import type { DatabaseEngine } from "@otterdeploy/shared/database-engines";
 import type { JsonValue } from "@otterdeploy/shared/json";
 
+import type { NetbirdNetwork } from "./network";
 import type { Manifest, ServiceManifest, ComposeManifest } from "./schema";
 
 import { diffDatabase } from "./diff-database";
 import {
+  changedPrivateChildren,
   diffEnv,
   diffServiceFields,
   summarizeCompose,
@@ -91,6 +93,7 @@ export interface CurrentService {
   /** Live public domains (its proxy routes). Optional so a caller that has not
    *  loaded them diffs no domains rather than staging every declared one. */
   domains?: string[];
+  network?: NetbirdNetwork;
   // Per-service PR-preview opt-in (serviceResource.previewsEnabled). Diffed
   // only when the manifest declares `previews`: see diffGitBinding.
   previewsEnabled: boolean;
@@ -144,13 +147,12 @@ export interface CurrentDatabase {
 }
 
 /**
- * Current-state view of a compose stack. Only identity is tracked: compose
- * stacks are diffed at create granularity (see {@link diffComposes}), so the
- * diff never needs the stack's contents. Just whether one by this name
- * already exists.
+ * The stack's identity and its managed private endpoints. The stack's
+ * contents and ordinary service settings stay owned by the live stack.
  */
 export interface CurrentCompose {
   name: string;
+  networks?: Record<string, NetbirdNetwork>;
 }
 
 export interface CurrentState {
@@ -263,17 +265,17 @@ export function diffManifest(
   return changes;
 }
 
-// ── Compose diff (create-only) ─────────────────────────────────────────
+// ── Compose diff (create and private access) ─────────────────────────────────────────
 //
 // Compose stacks are diffed at a deliberately coarse granularity: a stack
-// declared in the manifest but absent from current state is a `create`;
-// anything else is a `no-op`. Two things fall out of this on purpose:
+// declared in the manifest but absent from current state is a `create`.
+// Only private endpoint declarations update an existing stack.
 //
-//   - No UPDATE. The stack's `${VAR}` values and per-service env become
+//   - The stack's `${VAR}` values and per-service env become
 //     editable, real resources only AFTER the first deploy (each compose
 //     service materializes as its own service_resource). Editing the file
 //     itself rides the stack's own redeploy, not the manifest, so the diff
-//     never emits a compose update and can't manufacture a phantom one.
+//     only updates explicit private bindings, never the stack contents.
 //   - No DELETE. Stacks created before compose joined the manifest live in
 //     current state but not in any saved manifest; emitting deletes for them
 //     would show every pre-existing stack as "pending delete". Deletion stays
@@ -285,7 +287,17 @@ function diffComposes(
   const out: Change[] = [];
   for (const [name, spec] of Object.entries(desired)) {
     if (current[name]) {
-      out.push({ kind: "no-op", resource: "compose", name });
+      const changed = changedPrivateChildren(spec, current[name].networks);
+      out.push(
+        changed.length
+          ? {
+              kind: "update",
+              resource: "compose",
+              name,
+              details: { networks: Object.fromEntries(changed) },
+            }
+          : { kind: "no-op", resource: "compose", name },
+      );
       continue;
     }
     out.push({

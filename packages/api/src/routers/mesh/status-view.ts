@@ -15,7 +15,7 @@
 import type { OrganizationId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
-import { project, proxyRoute } from "@otterdeploy/db/schema";
+import { netbirdBinding, project, proxyRoute } from "@otterdeploy/db/schema";
 import { and, count, eq, ne } from "drizzle-orm";
 
 import type { MeshIdentity } from "../../mesh";
@@ -30,6 +30,7 @@ export interface MeshStatusView {
   status: "connected" | "error" | "disconnected" | null;
   managementUrl: string | null;
   selfHosted: boolean;
+  accountId: string | null;
   accountLabel: string | null;
   peerDomain: string | null;
   peerDomainSource: "account-settings" | "peer-dns-label" | "default" | null;
@@ -49,6 +50,7 @@ export const DISCONNECTED_STATUS: MeshStatusView = {
   status: null,
   managementUrl: null,
   selfHosted: false,
+  accountId: null,
   accountLabel: null,
   peerDomain: null,
   peerDomainSource: null,
@@ -73,7 +75,11 @@ export async function countPrivateRoutes(organizationId: OrganizationId): Promis
     .from(proxyRoute)
     .innerJoin(project, eq(project.id, proxyRoute.projectId))
     .where(and(eq(project.organizationId, organizationId), ne(proxyRoute.exposureScope, "public")));
-  return row?.value ?? 0;
+  const [bindings] = await db
+    .select({ value: count() })
+    .from(netbirdBinding)
+    .where(eq(netbirdBinding.organizationId, organizationId));
+  return (row?.value ?? 0) + (bindings?.value ?? 0);
 }
 
 function isSelfHosted(managementUrl: string): boolean {
@@ -95,6 +101,7 @@ export function toStatusView(
     status: row.status,
     managementUrl: row.managementUrl,
     selfHosted: isSelfHosted(row.managementUrl),
+    accountId: row.accountId,
     accountLabel: extras.identity?.accountLabel ?? null,
     peerDomain,
     peerDomainSource: extras.identity?.peerDomainSource ?? null,

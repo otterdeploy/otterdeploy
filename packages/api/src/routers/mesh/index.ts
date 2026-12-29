@@ -1,13 +1,12 @@
+import type { MeshProviderError } from "../../mesh";
 /**
  * Private networking router. Reads are `mesh: ["read"]` (the service exposure
- * UI needs to know whether a mesh exists); every mutation is `mesh:
- * ["create"|"update"|"delete"]`, which resolves to admin/owner. The stored
- * credential grants API control of the org's entire VPN.
+ * UI needs to know whether a mesh exists). Workspace credentials and project
+ * profiles require mesh administrator permissions. A service editor can only
+ * opt a service into the administrator-approved profile or withdraw it.
  *
  * Design: docs/designs/vpn-mesh.md
  */
-
-import type { MeshProviderError } from "../../mesh";
 
 import { requirePermission } from "../..";
 import {
@@ -19,6 +18,7 @@ import {
   setMeshAccessGroupsHandler,
   verifyMesh,
 } from "./handlers";
+import { privateRouter } from "./private-router";
 
 /**
  * Map a provider failure onto the contract's error set. The split matters: a
@@ -44,6 +44,7 @@ function throwProviderError(
 }
 
 export const meshRouter = {
+  ...privateRouter,
   status: requirePermission({ mesh: ["read"] }).mesh.status.handler(async ({ context }) =>
     getMeshStatus(context.activeOrganizationId),
   ),

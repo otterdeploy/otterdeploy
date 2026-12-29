@@ -1,7 +1,7 @@
 ---
 title: Manifest
 seoTitle: Project manifest reference
-description: Define and synchronize services, databases, and environments in otterdeploy.json, with domains applied only when a service is created.
+description: Define services, public domains, NetBird HTTPS, databases, and environments in otterdeploy.json.
 ---
 
 A project can be described by one JSON document. Diff it, review it, commit it,
@@ -281,17 +281,68 @@ turbo re-runs every task.
 | `restart` | `{ condition: "none" \| "on-failure" \| "any", maxAttempts?, delayMs?, windowMs? }` |
 | `preDeploy` | Hooks run after build, before new replicas take traffic: migrations |
 | `postDeploy` | Hooks run after the new task reaches `running`: warmup, smoke checks |
-| `domains` | Create-time seed only; see below |
+| `domains` | Public domains to add when applying the manifest |
+| `network` | Select a NetBird HTTPS route and the approved Swarm network for its HTTP target |
 
 <Callout title="Shell expressions need a shell">
   `startCommand` and the hooks are exec-form arrays. To run a shell expression,
   wrap it yourself: `["sh", "-c", "x && y"]`.
 </Callout>
 
-`domains` is a **create-time seed**, so an operator can set a domain before the
-first deploy. After creation, domains are managed on the resource and this
-field is deliberately not diffed for drift, otherwise applying the manifest
-would undo every domain added since.
+Applying `domains` adds any missing public domains. Remove unwanted domains
+in the service settings. Omitting them from the manifest leaves them in place.
+
+### Private HTTPS with NetBird
+
+The `netbird` provider refers to the account connected under **Settings →
+Workspace → Private networking**. A workspace admin chooses NetBird Cloud or
+a self-hosted management URL and supplies the token once. Keep credentials
+out of the manifest.
+
+In **Project settings → NetBird network**, choose the account's private
+proxy cluster, allowed device groups and the Swarm network shared by the
+proxy and app. Save to see the exact manifest setting. The proxy needs a
+matching wildcard certificate. Only devices connected to NetBird in an
+allowed group can use the HTTPS address.
+
+```json
+{
+  "project": "tools",
+  "services": {
+    "web": {
+      "source": "image",
+      "image": "nginx:alpine",
+      "ports": [{ "container": 80, "appProtocol": "http" }],
+      "network": {
+        "provider": "netbird",
+        "swarmNetwork": "otterdeploy-tools",
+        "targetPort": 80
+      }
+    }
+  }
+}
+```
+
+For a Compose child, put the same `network` object under
+`composes.<stack>.services.<service-key>`. Only `netbird` is supported.
+Use the exact approved Swarm overlay name. The example uses the default
+network of project `tools`. For a dedicated network, deploy internally first. An installation admin
+can use **Service → Settings → Networks → Create overlay** to create an
+encrypted Swarm overlay. **Save networks** attaches the app on redeploy.
+Attach the NetBird proxy to the same network separately.
+
+`targetPort` is the HTTP port inside the container. It opens no host port.
+On first setup, omit it to use the only HTTP port or the unique primary.
+On subsequent applies, omitting it retains the saved choice. Disable
+public previews and remove public routes and published TCP or UDP ports
+first. Check external tunnels and other workloads on the overlay separately.
+
+**Service → Settings → Networks → NetBird HTTPS** shows the proxy, groups,
+network, address and confirmation status. The address stays the same across
+redeployments. To withdraw it, replace the network object with
+`"network": { "provider": "netbird", "enabled": false }`. Wait for
+confirmation before assuming access has ended. Omitting `network` leaves
+the current selection unchanged.
 
 ## Databases
 
@@ -348,9 +399,10 @@ Overrides that deep-merge onto the base:
 }
 ```
 
-<Callout title="Compose stacks aren't per-environment">
-  `environments` blocks carry no `composes` key. A stack is an atomic unit in
-  v1, not a per-environment tunable.
+<Callout title="Compose stacks share one definition">
+  An environment can omit a whole stack by setting
+  `environments.<name>.composes.<stack>` to `null`. It inherits the stack's
+  NetBird network settings when the stack is present.
 </Callout>
 
 ## What apply owns

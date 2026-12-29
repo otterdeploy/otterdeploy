@@ -10,9 +10,10 @@ import { and, asc, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { createError } from "evlog";
 
 import { publishRouteRemoved, publishRouteUpserted } from "../routers/project/project-event-bus";
+import { publicScope, publicRouteFilter } from "./public-scope";
 export type ProxyRouteRecord = InferSelectModel<typeof proxyRoute>;
 
-// "Enabled" for rendering purposes is two gates: the system one (`enabled`,
+// A public route has two additional gates: the system one (`enabled`,
 // recomputed from DNS/exposure verification) AND the operator's explicit
 // switch (`disabledByUser`). A route the user paused stays out of Caddy even
 // though the system considers it servable.
@@ -20,7 +21,7 @@ export async function listEnabledProxyRoutes(): Promise<ProxyRouteRecord[]> {
   return db
     .select()
     .from(proxyRoute)
-    .where(and(eq(proxyRoute.enabled, true), eq(proxyRoute.disabledByUser, false)))
+    .where(publicRouteFilter())
     .orderBy(asc(proxyRoute.projectId), asc(proxyRoute.domain));
 }
 
@@ -44,7 +45,7 @@ export async function listEnabledRoutePlacements(): Promise<
     })
     .from(proxyRoute)
     .leftJoin(resource, eq(proxyRoute.resourceId, resource.id))
-    .where(and(eq(proxyRoute.enabled, true), eq(proxyRoute.disabledByUser, false)));
+    .where(publicRouteFilter());
   return rows.map((r) => ({
     ...r,
     placementServerId: r.placementServerId ?? null,
@@ -70,7 +71,7 @@ export async function getProxyRouteByResourceId(
   const [record] = await db
     .select()
     .from(proxyRoute)
-    .where(and(eq(proxyRoute.resourceId, resourceId), isNull(proxyRoute.previewId)))
+    .where(and(publicScope(), eq(proxyRoute.resourceId, resourceId), isNull(proxyRoute.previewId)))
     .limit(1);
   return record;
 }
@@ -86,7 +87,7 @@ export async function listProxyRoutesByResourceId(
   return db
     .select()
     .from(proxyRoute)
-    .where(and(eq(proxyRoute.resourceId, resourceId), isNull(proxyRoute.previewId)))
+    .where(and(publicScope(), eq(proxyRoute.resourceId, resourceId), isNull(proxyRoute.previewId)))
     .orderBy(desc(proxyRoute.isPrimary), asc(proxyRoute.domain));
 }
 
@@ -95,7 +96,7 @@ export async function listProxyRoutesByPreview(previewId: PreviewId): Promise<Pr
   return db
     .select()
     .from(proxyRoute)
-    .where(eq(proxyRoute.previewId, previewId))
+    .where(and(publicScope(), eq(proxyRoute.previewId, previewId)))
     .orderBy(asc(proxyRoute.domain));
 }
 

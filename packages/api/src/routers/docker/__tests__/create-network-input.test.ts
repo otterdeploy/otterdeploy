@@ -5,6 +5,14 @@ import { createNetworkInput } from "../contract-networks";
 const base = { name: "shared-mesh", driver: "bridge" };
 
 describe("createNetworkInput", () => {
+  test("only requests network encryption for Swarm overlays", () => {
+    expect(
+      createNetworkInput.safeParse({ ...base, driver: "bridge", encrypted: true }).success,
+    ).toBe(false);
+    expect(createNetworkInput.parse({ ...base, driver: "overlay", encrypted: true })).toMatchObject(
+      { encrypted: true, attachable: true },
+    );
+  });
   test("minimal input parses; attachable defaults on", () => {
     const parsed = createNetworkInput.parse(base);
     expect(parsed.attachable).toBe(true);

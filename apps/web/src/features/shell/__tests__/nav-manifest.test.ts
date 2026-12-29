@@ -54,6 +54,7 @@ describe("nav manifest", () => {
     // is configuration, not something a deployment reaches for.
     const settings = SETTINGS_NAV.flatMap((g) => g.items.map((i) => i.to));
     expect(settings).toContain("/$orgSlug/workspace/api-keys");
+    expect(settings).toContain("/$orgSlug/workspace/private-networking");
   });
 
   // All three chromes filter through `visibleNav`, so an install admin must

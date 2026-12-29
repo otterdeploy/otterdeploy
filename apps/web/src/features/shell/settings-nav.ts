@@ -17,6 +17,7 @@ import {
   DeviceAccessIcon,
   Download01Icon,
   Key02Icon,
+  EarthIcon,
   LockKeyIcon,
   ServerStack01Icon,
   Settings01Icon,
@@ -76,6 +77,20 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         to: "/$orgSlug/workspace/domains",
         icon: Settings01Icon,
         keywords: ["domain", "cloudflare", "workspace settings", "general"],
+      },
+      {
+        title: "Private networking",
+        to: "/$orgSlug/workspace/private-networking",
+        icon: EarthIcon,
+        keywords: [
+          "provider",
+          "netbird",
+          "private networking",
+          "vpn",
+          "mesh",
+          "swarm",
+          "reverse proxy",
+        ],
       },
       {
         title: "Team",

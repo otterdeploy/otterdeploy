@@ -107,6 +107,7 @@ export const serviceContract = {
 
   update: oc
     .errors({
+      FORBIDDEN: { status: 403, message: "Only installation admins can change Docker networks." },
       NOT_FOUND: sharedErrors.NOT_FOUND,
       INVALID_INPUT: sharedErrors.INVALID_INPUT,
       REF_MISSING: sharedErrors.REF_MISSING,

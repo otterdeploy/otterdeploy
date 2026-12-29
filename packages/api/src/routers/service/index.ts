@@ -3,6 +3,7 @@ import { matchError } from "better-result";
 
 import { projectScopedProcedure, requirePermission } from "../..";
 import { recordAuditChanges } from "../../audit/changes";
+import { authorizeCapability } from "../../authz/capability";
 import {
   createService,
   deleteService,
@@ -102,6 +103,12 @@ export const serviceRouter = {
       context.log.set({
         target: { type: "resource", id: input.resourceId, projectId: input.projectId },
       });
+      // Selecting a service network never grants the right to attach a new
+      // Docker network. Match the installation gate on the network picker.
+      if (input.extraNetworks !== undefined) {
+        const admin = await authorizeCapability(context.actor, { scope: "install", mode: "write" });
+        if (!admin.allowed) throw errors.FORBIDDEN({ message: admin.reason });
+      }
       // Snapshot first: `service.update` covers replicas, health checks, ports,
       // build config and source, and a row saying only "the service was
       // updated" answers none of the questions asked of it afterwards. Read
@@ -113,12 +120,7 @@ export const serviceRouter = {
         organizationId: context.activeOrganizationId,
       });
       const result = await updateService(
-        {
-          ...input,
-          projectId: input.projectId,
-          resourceId: input.resourceId,
-          organizationId: context.activeOrganizationId,
-        },
+        { ...input, organizationId: context.activeOrganizationId },
         context.log,
       );
       if (result.isErr()) {

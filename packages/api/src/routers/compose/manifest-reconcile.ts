@@ -32,6 +32,7 @@ import { resolveRepoCloneBinding } from "../../git/repo-binding";
 import { resolveBuildLane } from "../../lib/build-target";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { scopeSuffix } from "../../lib/environment/scoping";
+import { privateStackSeed } from "../../mesh/private-compose";
 import { parseCompose, readableComposeEntry, summarizeCompose } from "../../stack/compose";
 import { ManifestApplySkipError } from "../project/errors";
 import { getProjectInOrg } from "../project/queries";
@@ -71,6 +72,13 @@ type CreateResult = Result<{ resourceId: ResourceId }, ManifestApplySkipError>;
 
 const skip = (name: string, reason: string) =>
   Result.err(new ManifestApplySkipError({ resource: "compose", name, reason }));
+
+function creationFailure(name: string, error: Error) {
+  return skip(
+    name,
+    isUniqueViolation(error) ? "a resource with that name already exists" : error.message,
+  );
+}
 
 interface GitSourceBinding {
   owner: string;
@@ -162,17 +170,11 @@ async function createGitStackFromManifest(
         logoBrand: spec.logoBrand ?? null,
         placementServerId: args.placementServerId,
         variables: manifestStackVariables(spec),
+        seedPrivate: privateStackSeed(args),
       }),
     catch: (e) => (e instanceof Error ? e : new Error(String(e))),
   });
-  if (created.isErr()) {
-    return skip(
-      name,
-      isUniqueViolation(created.error)
-        ? "a resource with that name already exists"
-        : created.error.message,
-    );
-  }
+  if (created.isErr()) return creationFailure(name, created.error);
 
   const [dep] = await db
     .insert(deployment)
@@ -244,17 +246,11 @@ async function createInlineStackFromManifest(
         logoBrand: spec.logoBrand ?? null,
         placementServerId: args.placementServerId,
         variables: manifestStackVariables(spec),
+        seedPrivate: privateStackSeed(args, parsed.value),
       }),
     catch: (e) => (e instanceof Error ? e : new Error(String(e))),
   });
-  if (created.isErr()) {
-    return skip(
-      name,
-      isUniqueViolation(created.error)
-        ? "a resource with that name already exists"
-        : created.error.message,
-    );
-  }
+  if (created.isErr()) return creationFailure(name, created.error);
 
   // `build:` services can't deploy directly (no image yet). Route through the
   // build worker (materializes the file tree, builds, deploys on completion).

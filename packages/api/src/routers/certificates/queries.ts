@@ -13,6 +13,8 @@ import { project } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
+import { publicScope } from "../../caddy/public-scope";
+
 type OrgId = OrganizationId;
 
 export type CustomCertificateRecord = InferSelectModel<typeof customCertificate>;
@@ -52,6 +54,7 @@ export async function listOrgEnabledHttpDomains(organizationId: OrgId): Promise<
       and(
         eq(project.organizationId, organizationId),
         eq(proxyRoute.type, "http"),
+        publicScope(),
         eq(proxyRoute.enabled, true),
         isNull(proxyRoute.previewId),
       ),

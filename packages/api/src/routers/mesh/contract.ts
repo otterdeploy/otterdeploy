@@ -11,6 +11,8 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
 
+import { privateContract } from "./private-contract";
+
 const tag = "mesh";
 const basePath = "/mesh";
 
@@ -49,6 +51,7 @@ const meshStatusOutput = z.object({
   managementUrl: z.string().nullable(),
   /** True when `managementUrl` is not the hosted service. */
   selfHosted: z.boolean(),
+  accountId: z.string().nullable(),
   accountLabel: z.string().nullable(),
   /** DNS zone private hostnames are minted under. */
   peerDomain: z.string().nullable(),
@@ -72,7 +75,24 @@ const meshStatusOutput = z.object({
 const connectInput = z.object({
   provider: meshProviderSchema.default("netbird"),
   /** Blank ⇒ hosted NetBird. Any other value is treated as self-hosted. */
-  managementUrl: z.string().trim().max(2048).optional(),
+  managementUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((raw) => {
+      if (!raw) return true;
+      if (!URL.canParse(raw)) return false;
+      const url = new URL(raw);
+      return (
+        url.protocol === "https:" &&
+        !url.search &&
+        !url.hash &&
+        !url.username &&
+        !url.password &&
+        /^\/(api\/?)?$/.test(url.pathname)
+      );
+    }, "Use the HTTPS management origin without credentials or query parameters.")
+    .optional(),
   /** NetBird personal access token / Tailscale OAuth client secret. */
   apiToken: z.string().min(1).max(4096),
   /** Tailscale only: a PAT has no public half. */
@@ -121,6 +141,7 @@ const providerErrors = {
 } as const;
 
 export const meshContract = {
+  ...privateContract,
   status: oc
     .route({ method: "GET", path: `${basePath}/status`, tags: [tag] })
     .input(emptyInput)
