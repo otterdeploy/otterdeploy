@@ -143,7 +143,11 @@ function mergeResources(
       result[name] = overrideBlock;
       continue;
     }
-    result[name] = deepMerge(baseBlock, overrideBlock);
+    // A provider selection is atomic. Disabling it must not inherit the base target.
+    const merged = deepMerge(baseBlock, overrideBlock);
+    if (discriminator === SERVICE_DISCRIMINATOR && overrideBlock.network !== undefined)
+      merged.network = overrideBlock.network;
+    result[name] = merged;
   }
   return result;
 }

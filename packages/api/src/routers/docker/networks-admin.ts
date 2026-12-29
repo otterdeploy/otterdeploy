@@ -17,6 +17,7 @@ export interface CreateNetworkInput {
   driver: "bridge" | "overlay";
   internal?: boolean;
   attachable?: boolean;
+  encrypted?: boolean;
   enableIPv6?: boolean;
   mtu?: number;
   ipam?: Array<{ subnet?: string; gateway?: string; ipRange?: string }>;
@@ -25,6 +26,10 @@ export interface CreateNetworkInput {
 
 function toCreateOptions(input: CreateNetworkInput): NetworkCreateOptions {
   const ipamPools = (input.ipam ?? []).filter((p) => p.subnet || p.gateway || p.ipRange);
+  const options: Record<string, string> = {};
+  if (input.mtu !== undefined) options["com.docker.network.driver.mtu"] = String(input.mtu);
+  // Docker enables overlay encryption by the presence of the option.
+  if (input.driver === "overlay" && input.encrypted) options.encrypted = "";
   return {
     Name: input.name,
     Driver: input.driver,
@@ -45,9 +50,7 @@ function toCreateOptions(input: CreateNetworkInput): NetworkCreateOptions {
           },
         }
       : {}),
-    ...(input.mtu !== undefined
-      ? { Options: { "com.docker.network.driver.mtu": String(input.mtu) } }
-      : {}),
+    ...(Object.keys(options).length ? { Options: options } : {}),
     Labels: { ...input.labels, [USER_NETWORK_LABEL]: "true" },
   };
 }

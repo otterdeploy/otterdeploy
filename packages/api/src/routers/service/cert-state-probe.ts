@@ -34,6 +34,7 @@ import { Result } from "better-result";
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { log } from "evlog";
 
+import { publicScope } from "../../caddy/public-scope";
 import { type CertProbe, probeServedCertificate } from "../../lib/cert-probe";
 import { readEdgeHost } from "../../lib/edge-host";
 import { publishRouteUpserted } from "../project/project-event-bus";
@@ -124,6 +125,7 @@ export async function probeCertStatesOnce(deps: CertStateProbeDeps = LIVE_DEPS):
         // certificate to confirm.
         eq(proxyRoute.usesAcme, true),
         eq(proxyRoute.type, "http"),
+        publicScope(),
         eq(proxyRoute.enabled, true),
         eq(proxyRoute.disabledByUser, false),
         or(

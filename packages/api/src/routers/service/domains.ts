@@ -1,3 +1,4 @@
+import type { ProxyRouteId } from "@otterdeploy/shared/id";
 /**
  * Custom-domain management for the Service primitive (add-and-go model).
  *
@@ -26,8 +27,6 @@
  * mirrored into serviceResource.publicDomain so panel/graph/views keep
  * reading a single string.
  */
-
-import type { ProxyRouteId } from "@otterdeploy/shared/id";
 import type { RequestLogger } from "evlog";
 
 import { Result } from "better-result";
@@ -47,6 +46,7 @@ import {
 } from "../../caddy/queries";
 import { verifyDomainTxt } from "../../lib/dns-verify";
 import { checkDomainReachability } from "../../lib/domain-reachability";
+import { hasPrivateBinding } from "../../mesh/private-bindings";
 import { loadResource } from "./context";
 import {
   acmeFor,
@@ -82,10 +82,12 @@ export async function addServiceDomain(
 > {
   const ctx = await loadResource(input);
   if (ctx.isErr()) return Result.err(ctx.error);
+  if (await hasPrivateBinding(input.resourceId))
+    return Result.err(new DomainConflictError({ domain: "", netbird: true }));
   const { record } = ctx.value;
 
-  const domain = normalizeDomain(input.domain);
-  if (!domain || (await isReservedControlPlaneDomain(domain))) {
+  const domain = await availableDomain(input.domain);
+  if (!domain) {
     return Result.err(new DomainConflictError({ domain: input.domain }));
   }
 
@@ -169,7 +171,12 @@ export async function loadOwnedRoute(
   if (ctx.isErr()) return Result.err(ctx.error);
 
   const route = await getProxyRouteById(input.routeId);
-  if (!route || route.resourceId !== input.resourceId || route.projectId !== input.projectId) {
+  if (
+    !route ||
+    route.exposureScope === "private" ||
+    route.resourceId !== input.resourceId ||
+    route.projectId !== input.projectId
+  ) {
     return Result.err(new DomainNotFoundError({ routeId: input.routeId }));
   }
   return Result.ok({ route, record: ctx.value.record });
@@ -291,4 +298,9 @@ export async function removeServiceDomain(
   rollAddressChangesInBackground(input, addressBefore);
   log.set({ domain: { action: "remove", domain: route.domain } });
   return Result.ok({ ok: true });
+}
+
+async function availableDomain(raw: string) {
+  const domain = normalizeDomain(raw);
+  return domain && !(await isReservedControlPlaneDomain(domain)) ? domain : null;
 }

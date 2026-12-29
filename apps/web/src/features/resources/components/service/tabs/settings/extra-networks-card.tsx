@@ -10,7 +10,7 @@
  * install-admin-gated: members see the attached names read-only instead of
  * a 403 (the same split the scaling card makes for `docker.nodes.list`).
  */
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -29,6 +29,8 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { orpc, queryClient } from "@/shared/server/orpc";
+
+import { CreateSwarmOverlay } from "./create-swarm-overlay";
 
 interface NetworksResource {
   projectId: string;
@@ -71,14 +73,35 @@ function eligibleTargets(
 
 type ServiceView = Awaited<ReturnType<typeof orpc.service.get.call>>;
 
+function useSaveNetworks(resource: NetworksResource) {
+  return useMutation({
+    ...orpc.service.update.mutationOptions(),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to save networks"),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: orpc.service.get.queryKey({
+            input: { projectId: resource.projectId, resourceId: resource.resourceId },
+          }),
+        }),
+        queryClient.invalidateQueries({ queryKey: RESOURCE_COLLECTION_KEY }),
+        queryClient.invalidateQueries({ queryKey: orpc.mesh.serviceAccess.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.mesh.privateOptions.key() }),
+      ]);
+    },
+  });
+}
+
 function ExtraNetworksForm({
   resource,
   service,
   isInstallAdmin,
+  requiredNetwork,
 }: {
   resource: NetworksResource;
   service: ServiceView;
   isInstallAdmin: boolean;
+  requiredNetwork?: string;
 }) {
   const [staged, setStaged] = useState<string[]>(service.extraNetworks);
   const [pick, setPick] = useState<string | null>(null);
@@ -102,21 +125,7 @@ function ExtraNetworksForm({
     attached: staged,
   });
 
-  const saveMut = useMutation({
-    ...orpc.service.update.mutationOptions(),
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to save networks"),
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: orpc.service.get.queryKey({
-            input: { projectId: resource.projectId, resourceId: resource.resourceId },
-          }),
-        }),
-        queryClient.invalidateQueries({ queryKey: RESOURCE_COLLECTION_KEY }),
-      ]);
-    },
-  });
-
+  const saveMut = useSaveNetworks(resource);
   const dirty =
     staged.length !== service.extraNetworks.length ||
     staged.some((n, i) => service.extraNetworks[i] !== n);
@@ -147,7 +156,12 @@ function ExtraNetworksForm({
           className="flex items-center justify-between gap-3 border-b border-border/40 px-3 py-2 last:border-b-0"
         >
           <span className="font-mono text-[12.5px]">{name}</span>
-          {isInstallAdmin ? (
+          {!service.extraNetworks.includes(name) && (
+            <span className="text-[11px] text-muted-foreground">Pending attachment</span>
+          )}
+          {name === requiredNetwork ? (
+            <span className="text-[11px] text-muted-foreground">Required by NetBird HTTPS</span>
+          ) : isInstallAdmin ? (
             <Button
               type="button"
               variant="ghost"
@@ -202,6 +216,15 @@ function ExtraNetworksForm({
             <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} className="size-3.5" />
             Attach
           </Button>
+          {nodesQuery.data?.swarm && (
+            <CreateSwarmOverlay
+              disabled={saveMut.isPending}
+              onCreated={(name) => {
+                setStaged((current) => (current.includes(name) ? current : [...current, name]));
+                setPick(null);
+              }}
+            />
+          )}
         </div>
       ) : (
         <div className="border-t border-border/40 px-3 py-2 text-[11px] text-muted-foreground">
@@ -212,7 +235,7 @@ function ExtraNetworksForm({
       {(dirty || saveMut.isPending) && (
         <div className="flex items-center justify-between gap-3 border-t border-border/40 px-3 py-2.5">
           <span className="text-[11px] text-muted-foreground">
-            Saving redeploys the service; it joins (or leaves) the networks on that deploy.
+            Save to redeploy this service with the selected networks.
           </span>
           <Button type="button" size="sm" onClick={save} disabled={saveMut.isPending}>
             {saveMut.isPending ? "Saving…" : "Save networks"}
@@ -223,7 +246,15 @@ function ExtraNetworksForm({
   );
 }
 
-export function ServiceExtraNetworksCard({ resource }: { resource: NetworksResource }) {
+export function ServiceExtraNetworksCard({
+  resource,
+  requiredNetwork,
+  children,
+}: {
+  resource: NetworksResource;
+  requiredNetwork?: string;
+  children?: ReactNode;
+}) {
   const isInstallAdmin = useRouteContext({ from: "/_app", select: (c) => c.isInstallAdmin });
   const serviceQuery = useQuery(
     orpc.service.get.queryOptions({
@@ -234,12 +265,13 @@ export function ServiceExtraNetworksCard({ resource }: { resource: NetworksResou
   return (
     <SettingsCard
       title="Networks"
-      description="Docker networks this service is attached to. The project network is always on; extra networks (created on the control plane's Containers › Networks) are joined on the next deploy."
+      description="Services join the project network automatically. Save and redeploy to attach extra Docker networks."
     >
       {serviceQuery.data ? (
         // Key on the stored list so a save elsewhere reseeds the staged state.
         <ExtraNetworksForm
-          key={`${resource.resourceId}:${serviceQuery.data.extraNetworks.join(",")}`}
+          key={`${resource.resourceId}:${serviceQuery.data.extraNetworks.join(",")}:${requiredNetwork ?? ""}`}
+          requiredNetwork={requiredNetwork}
           resource={resource}
           service={serviceQuery.data}
           isInstallAdmin={isInstallAdmin}
@@ -249,6 +281,7 @@ export function ServiceExtraNetworksCard({ resource }: { resource: NetworksResou
           {serviceQuery.isError ? "Couldn't load the service's networks." : "Loading…"}
         </div>
       )}
+      {children}
     </SettingsCard>
   );
 }

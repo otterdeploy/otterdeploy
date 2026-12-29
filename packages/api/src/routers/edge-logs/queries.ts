@@ -5,6 +5,7 @@ import { project } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { and, eq } from "drizzle-orm";
 
+import { publicScope } from "../../caddy/public-scope";
 import { normalizeHost } from "../../edge-logs/host";
 
 /** All domains owned by an org. The access-log/event visibility scope. NOT
@@ -51,6 +52,7 @@ export async function listProjectRoutes(
         eq(project.organizationId, organizationId),
         eq(proxyRoute.projectId, projectId),
         eq(proxyRoute.type, "http"),
+        publicScope(),
         eq(proxyRoute.enabled, true),
       ),
     );

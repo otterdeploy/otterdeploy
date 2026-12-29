@@ -1,9 +1,8 @@
+import type { ProjectId, ResourceId, ServerId } from "@otterdeploy/shared/id";
 /**
  * Materialize the diff's `CurrentState` view from DB rows for a project.
  * Adapter only: pure diff logic lives in stack/manifest/diff.ts.
  */
-
-import type { ProjectId, ResourceId, ServerId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { gitRepo } from "@otterdeploy/db/schema/git";
@@ -27,6 +26,9 @@ import type {
   CurrentServicePort,
   CurrentState,
 } from "../../stack/manifest/diff";
+
+import { publicScope } from "../../caddy/public-scope";
+import { groupDomainsByService, loadPrivateState } from "./manifest-network-state";
 
 interface ServiceStateRow {
   resource: typeof resource.$inferSelect;
@@ -74,17 +76,6 @@ async function groupEnvByService(
     envBySvc.set(e.serviceResourceId, existing);
   }
   return { envBySvc, envSourceBySvc };
-}
-
-/** Each service's live public domains, from its proxy routes. */
-function groupDomainsByService(
-  routes: readonly { resourceId: string | null; domain: string }[],
-): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const r of routes) {
-    if (r.resourceId) out.set(r.resourceId, [...(out.get(r.resourceId) ?? []), r.domain]);
-  }
-  return out;
 }
 
 function toCurrentService(
@@ -177,7 +168,7 @@ export async function loadCurrentState(
   environmentScope: EnvironmentScopeInput,
 ): Promise<CurrentState> {
   const inScope = inEnvironmentScope(environmentScope);
-  const [serviceRows, databaseRows, composeRows] = await Promise.all([
+  const [serviceRows, databaseRows, composeRows, bindings] = await Promise.all([
     db
       .select({
         resource,
@@ -209,10 +200,11 @@ export async function loadCurrentState(
       // would silently overwrite the base entry in the by-name map below.
       .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope)),
     db
-      .select({ name: resource.name })
+      .select({ name: resource.name, id: resource.id })
       .from(resource)
       .innerJoin(composeResource, eq(composeResource.resourceId, resource.id))
       .where(and(eq(resource.projectId, projectId), isNull(resource.previewId), inScope)),
+    loadPrivateState(projectId),
   ]);
 
   const services: Record<string, CurrentService> = {};
@@ -232,7 +224,7 @@ export async function loadCurrentState(
       db
         .select({ resourceId: proxyRoute.resourceId, domain: proxyRoute.domain })
         .from(proxyRoute)
-        .where(inArray(proxyRoute.resourceId, serviceIds)),
+        .where(and(inArray(proxyRoute.resourceId, serviceIds), publicScope())),
     ]);
     const domainsBySvc = groupDomainsByService(routes);
 
@@ -255,6 +247,7 @@ export async function loadCurrentState(
       const svcEnv = envBySvc.get(row.service.resourceId) ?? {};
       const svcEnvSource = envSourceBySvc.get(row.service.resourceId) ?? {};
       services[row.resource.name] = {
+        ...bindings.service(row.resource.id),
         ...toCurrentService(row, svcPorts, svcEnv, svcEnvSource),
         domains: domainsBySvc.get(row.service.resourceId) ?? [],
       };
@@ -296,7 +289,7 @@ export async function loadCurrentState(
 
   const composes: Record<string, CurrentCompose> = {};
   for (const row of composeRows) {
-    composes[row.name] = { name: row.name };
+    composes[row.name] = bindings.compose(row);
   }
 
   return { services, databases, composes };

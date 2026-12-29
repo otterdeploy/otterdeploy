@@ -16,7 +16,7 @@
 import type { OrganizationId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
-import { server } from "@otterdeploy/db/schema";
+import { netbirdBinding, server } from "@otterdeploy/db/schema";
 import { Result } from "better-result";
 import { and, eq, inArray } from "drizzle-orm";
 
@@ -89,6 +89,20 @@ function asProviderError(err: unknown, provider: "netbird" | "tailscale"): MeshP
   });
 }
 
+// Replacing a token must not silently change the account. An explicit
+// disconnect releases the account only after all owned routes are gone.
+async function pinnedProvider(organizationId: OrganizationId) {
+  const [binding] = await db
+    .select({ url: netbirdBinding.managementUrl, account: netbirdBinding.accountId })
+    .from(netbirdBinding)
+    .where(eq(netbirdBinding.organizationId, organizationId))
+    .limit(1);
+  if (binding) return { ...binding, provider: "netbird" as const };
+  const row = await getMeshNetwork(organizationId);
+  if (!row || row.status === "disconnected") return null;
+  return { url: row.managementUrl, account: row.accountId, provider: row.provider };
+}
+
 export interface ConnectMeshInput {
   organizationId: OrganizationId;
   provider: "netbird" | "tailscale";
@@ -108,6 +122,15 @@ export async function connectMesh(
   input: ConnectMeshInput,
 ): Promise<Result<MeshStatusView, MeshProviderError>> {
   const managementUrl = normalizeManagementUrl(input.managementUrl?.trim() || NETBIRD_HOSTED_URL);
+  const bound = await pinnedProvider(input.organizationId);
+  if (bound && (bound.url !== managementUrl || bound.provider !== input.provider)) {
+    return Result.err(
+      new MeshProviderError({
+        provider: input.provider,
+        message: "Reconnect the original management URL or withdraw its private services first.",
+      }),
+    );
+  }
   const apiTokenCiphertext = await encryptForDomain(input.apiToken, "mesh-creds");
 
   let identity: MeshIdentity;
@@ -119,6 +142,14 @@ export async function connectMesh(
       apiTokenCiphertext,
     });
     identity = await client.verify();
+    if (bound?.account && bound.account !== identity.accountId) {
+      return Result.err(
+        new MeshProviderError({
+          provider: input.provider,
+          message: "Reconnect the original NetBird account or withdraw its private services first.",
+        }),
+      );
+    }
     // Idempotent: a re-connect reuses the group the org's peers already sit in
     // rather than fragmenting them across duplicates.
     nodeGroupId = (await client.ensureGroup("otterdeploy-nodes")).id;
@@ -151,6 +182,11 @@ export async function verifyMesh(
 
   try {
     const identity = await client.verify();
+    if (row.accountId && row.accountId !== identity.accountId)
+      throw new MeshProviderError({
+        provider: row.provider,
+        message: "The provider returned a different account. Reconnect the original account.",
+      });
     await patchMeshVerification({
       organizationId,
       status: "connected",

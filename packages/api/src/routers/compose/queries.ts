@@ -101,6 +101,10 @@ export async function createComposeRecord(input: {
    *  the same transaction as the stack, never to the shared project bag
    * . Empty values are skipped so they fall through. */
   variables?: ReadonlyArray<StackVariableSeed>;
+  seedPrivate?: (
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    id: ResourceId,
+  ) => Promise<void>;
 }): Promise<ComposeRecord> {
   // Omitted means main; a supplied one must be this project's. Callers that
   // take one from a request refuse first; this throw is the backstop.
@@ -127,7 +131,7 @@ export async function createComposeRecord(input: {
         .values({
           resourceId: res.id,
           source: input.source,
-          composeContent: input.composeContent ?? null,
+          composeContent: input.composeContent,
           files: input.files ?? [],
           gitRepoId: input.gitRepoId ?? null,
           gitRepoUrl: input.gitRepoUrl ?? null,
@@ -144,6 +148,7 @@ export async function createComposeRecord(input: {
 
       const variables = await createStackVariableRows(res.id, input.variables ?? []);
       if (variables.length > 0) await tx.insert(stackEnvVar).values(variables);
+      await input.seedPrivate?.(tx, res.id);
 
       return { resource: res, compose: comp };
     });

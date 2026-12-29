@@ -5,7 +5,12 @@
 import type { ProjectId, ResourceId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
-import { databaseResource, resource, serviceResource } from "@otterdeploy/db/schema/project";
+import {
+  composeResource,
+  databaseResource,
+  resource,
+  serviceResource,
+} from "@otterdeploy/db/schema/project";
 import { and, eq } from "drizzle-orm";
 import * as z from "zod";
 
@@ -43,8 +48,8 @@ export function groupChanges(changes: Change[]): GroupedChanges {
       else if (c.kind === "update") out.databaseUpdates.push(c);
       else if (c.kind === "delete") out.databaseDeletes.push(c);
     } else if (c.resource === "compose") {
-      // diffComposes only ever emits create (or no-op, skipped above).
-      if (c.kind === "create") out.composeCreates.push(c);
+      // The stack phase also handles binding-only edits without redeploying.
+      if (c.kind === "create" || c.kind === "update") out.composeCreates.push(c);
     }
   }
 
@@ -67,6 +72,18 @@ export function groupChanges(changes: Change[]): GroupedChanges {
     out.databaseCreates,
     out.databaseUpdates,
     out.databaseDeletes,
+  );
+  // A networking-only update normally skips the rollout. An accompanying
+  // environment change still needs to reach the running container.
+  const withEnv = new Set(
+    changes
+      .filter((c) => c.kind !== "no-op" && c.resource === "env" && c.details?.parent === "service")
+      .map((c) => c.details?.owner),
+  );
+  out.serviceUpdates = out.serviceUpdates.map((c) =>
+    withEnv.has(c.name) && c.details?.fields
+      ? { ...c, details: { ...c.details, hasEnvChanges: true } }
+      : c,
   );
   return out;
 }
@@ -127,7 +144,7 @@ function synthesizeEnvOnlyUpdates(
  * is the WHERE clause is two places for that clause to drift.
  */
 async function lookupResourceIdByName(
-  extension: typeof serviceResource | typeof databaseResource,
+  extension: typeof serviceResource | typeof databaseResource | typeof composeResource,
   projectId: ProjectId,
   name: string,
   scope: EnvironmentScopeInput,
@@ -157,4 +174,12 @@ export async function lookupDatabaseId(
   scope: EnvironmentScopeInput,
 ): Promise<ResourceId | null> {
   return lookupResourceIdByName(databaseResource, projectId, name, scope);
+}
+
+export async function lookupComposeId(
+  projectId: ProjectId,
+  name: string,
+  scope: EnvironmentScopeInput,
+) {
+  return lookupResourceIdByName(composeResource, projectId, name, scope);
 }

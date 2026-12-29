@@ -96,22 +96,28 @@ const ipamPoolSchema = z
     }
   });
 
-export const createNetworkInput = z.object({
-  name: networkNameField,
-  /** bridge = plain-docker containers; overlay = swarm services. The dialog
-   *  defaults to whichever matches the active runtime. */
-  driver: z.enum(["bridge", "overlay"]),
-  /** No outbound route: containers on the network only see each other. */
-  internal: z.boolean().optional(),
-  /** Standalone containers may join. Defaults ON: an unattachable network
-   *  can't serve the per-service extra-networks feature at all. */
-  attachable: z.boolean().default(true),
-  enableIPv6: z.boolean().optional(),
-  /** Driver MTU (com.docker.network.driver.mtu). 68 is the IPv4 minimum. */
-  mtu: z.number().int().min(68).max(65535).optional(),
-  ipam: z.array(ipamPoolSchema).optional(),
-  labels: z.record(z.string(), z.string()).optional(),
-});
+export const createNetworkInput = z
+  .object({
+    name: networkNameField,
+    /** bridge = plain-docker containers; overlay = swarm services. The dialog
+     *  defaults to whichever matches the active runtime. */
+    driver: z.enum(["bridge", "overlay"]),
+    /** No outbound route: containers on the network only see each other. */
+    internal: z.boolean().optional(),
+    /** Standalone containers may join. Defaults ON: an unattachable network
+     *  can't serve the per-service extra-networks feature at all. */
+    attachable: z.boolean().default(true),
+    encrypted: z.boolean().optional(),
+    enableIPv6: z.boolean().optional(),
+    /** Driver MTU (com.docker.network.driver.mtu). 68 is the IPv4 minimum. */
+    mtu: z.number().int().min(68).max(65535).optional(),
+    ipam: z.array(ipamPoolSchema).optional(),
+    labels: z.record(z.string(), z.string()).optional(),
+  })
+  .refine((input) => !input.encrypted || input.driver === "overlay", {
+    error: "Encryption requires a Swarm overlay.",
+    path: ["encrypted"],
+  });
 
 const createdNetworkSchema = z.object({
   id: z.string(),

@@ -1,3 +1,4 @@
+import type { OrganizationId } from "@otterdeploy/shared/id";
 /**
  * Org-wide aggregate reads that back the project-list CARDS. The per-project
  * resource/route tallies and the service-resource refs the "running" count is
@@ -12,12 +13,12 @@
  * invariant the three of them jointly maintain readable in one place.
  */
 
-import type { OrganizationId } from "@otterdeploy/shared/id";
-
 import { db } from "@otterdeploy/db";
 import { project, resource } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { and, eq, inArray, sql } from "drizzle-orm";
+
+import { publicScope } from "../../../caddy/public-scope";
 
 /**
  * Per-project resource tallies for the project cards, as one grouped scan of
@@ -64,7 +65,9 @@ export async function countEnabledRoutesByProject(organizationId: OrganizationId
     })
     .from(proxyRoute)
     .innerJoin(project, eq(proxyRoute.projectId, project.id))
-    .where(and(eq(project.organizationId, organizationId), eq(proxyRoute.enabled, true)))
+    .where(
+      and(eq(project.organizationId, organizationId), publicScope(), eq(proxyRoute.enabled, true)),
+    )
     .groupBy(proxyRoute.projectId);
   return new Map(rows.map((r) => [r.projectId, r.routeCount]));
 }

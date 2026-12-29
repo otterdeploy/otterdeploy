@@ -30,9 +30,10 @@ import {
   updateServiceFromManifest,
 } from "./manifest-apply-services";
 import { lookupServiceId } from "./manifest-apply-support";
+import { applyPrivate, checkManifestNetwork, networkingOnly } from "./manifest-private";
 
-interface ServiceCreateOutcome {
-  created: Result<ServiceApplied, ManifestApplySkipError>;
+interface ServiceOutcome {
+  result: Result<ServiceApplied, ManifestApplySkipError>;
   localSkipped: ManifestApplySkipError[];
   name: string;
 }
@@ -41,9 +42,12 @@ async function createOneService(
   ctx: ApplyContext,
   change: Change,
   refTable: RefTable,
-): Promise<ServiceCreateOutcome | null> {
+): Promise<ServiceOutcome | null> {
   const spec = ctx.manifest.services[change.name];
   if (!spec) return null;
+  const network = await checkManifestNetwork(ctx, change.name, spec);
+  if (network.isErr())
+    return { result: Result.err(network.error), localSkipped: [], name: change.name };
   const resolved = resolveEnv(
     change.name,
     spec.env,
@@ -84,7 +88,12 @@ async function createOneService(
       localSkipped.push(s);
     }
   }
-  return { created, localSkipped, name: change.name };
+  if (created.isOk()) {
+    const id = created.value.resourceId;
+    const access = await applyPrivate(ctx, change.name, id, spec, { created: true });
+    if (access.isErr()) localSkipped.push(access.error);
+  }
+  return { result: created, localSkipped, name: change.name };
 }
 
 export async function runServiceCreates(
@@ -95,33 +104,34 @@ export async function runServiceCreates(
   const outcomes = await Promise.all(
     changes.map((change) => createOneService(ctx, change, refTable)),
   );
+  return tallyServices(outcomes);
+}
+
+function tallyServices(outcomes: (ServiceOutcome | null)[]): PhaseContribution {
   let applied = 0;
   const skipped: ManifestApplySkipError[] = [];
   const rollouts: StartedRollout[] = [];
   for (const o of outcomes) {
     if (!o) continue;
     skipped.push(...o.localSkipped);
-    if (o.created.isOk()) applied += 1;
-    else skipped.push(o.created.error);
-    rollouts.push(...startedRollout(o.name, o.created));
+    if (o.result.isOk()) applied += 1;
+    else skipped.push(o.result.error);
+    rollouts.push(...startedRollout(o.name, o.result));
   }
   return { applied, skipped, rollouts };
-}
-
-interface ServiceUpdateOutcome {
-  updated: Result<ServiceApplied, ManifestApplySkipError>;
-  localSkipped: ManifestApplySkipError[];
-  name: string;
 }
 
 async function updateOneService(
   ctx: ApplyContext,
   change: Change,
   refTable: RefTable,
-): Promise<ServiceUpdateOutcome | null> {
+): Promise<ServiceOutcome | null> {
   const spec = ctx.manifest.services[change.name];
   const existingId = await lookupServiceId(ctx.projectId, change.name, ctx.scope);
   if (!spec || !existingId) return null;
+  const network = await checkManifestNetwork(ctx, change.name, spec, existingId);
+  if (network.isErr())
+    return { result: Result.err(network.error), localSkipped: [], name: change.name };
   const resolved = resolveEnv(
     change.name,
     declaredEnvOf(spec.env),
@@ -135,41 +145,39 @@ async function updateOneService(
     spec.source === "git" && (await hasPendingImage(existingId))
       ? [{ resourceId: existingId, name: change.name }]
       : [];
-  // A change that only adds domains attaches them and rolls nothing.
-  const updated = domainsOnly(change)
-    ? Result.ok<ServiceApplied, ManifestApplySkipError>({
-        resourceId: existingId,
-        deploymentId: null,
-      })
-    : await updateServiceFromManifest({
-        projectId: ctx.projectId,
-        organizationId: ctx.organizationId,
-        name: change.name,
-        resourceId: existingId,
-        spec,
-        env: resolved.values,
-        // Synthesized by groupChanges when the diff for this service is env-only:
-        // skip the field patch, run just the env reconcile (one container roll).
-        envOnly: change.details?.envOnly === true,
-        rollout: resolveRolloutTiming(ctx, change.name, spec.source, builds.length > 0),
-        log: ctx.log,
-      });
+  // A network change by itself doesn't restart a service.
+  const networkChange = networkingOnly(change);
+  const updated =
+    networkChange && !change.details?.hasEnvChanges
+      ? Result.ok<ServiceApplied, ManifestApplySkipError>({
+          resourceId: existingId,
+          deploymentId: null,
+        })
+      : await updateServiceFromManifest({
+          projectId: ctx.projectId,
+          organizationId: ctx.organizationId,
+          name: change.name,
+          resourceId: existingId,
+          spec,
+          env: resolved.values,
+          // Synthesized by groupChanges when the diff for this service is env-only:
+          // skip the field patch, run just the env reconcile (one container roll).
+          envOnly: networkChange || change.details?.envOnly === true,
+          rollout: resolveRolloutTiming(ctx, change.name, spec.source, builds.length > 0),
+          log: ctx.log,
+        });
   // Enqueued here, with the update, for the same reason as a create's.
   const buildSkipped = await runGitBuilds(ctx, builds);
   const domainSkipped = await addMissingDomains(ctx, change.name, existingId, spec);
+  if (updated.isOk()) {
+    const access = await applyPrivate(ctx, change.name, existingId, spec);
+    if (access.isErr()) domainSkipped.push(access.error);
+  }
   return {
-    updated,
+    result: updated,
     localSkipped: [...resolved.skipped, ...buildSkipped, ...domainSkipped],
     name: change.name,
   };
-}
-
-/** The diff for this service changed nothing but its domains. */
-function domainsOnly(change: Change): boolean {
-  const fields = change.details?.fields;
-  const keys =
-    fields && typeof fields === "object" && !Array.isArray(fields) ? Object.keys(fields) : [];
-  return keys.length === 1 && keys[0] === "domains";
 }
 
 /**
@@ -242,17 +250,7 @@ export async function runServiceUpdates(
   const outcomes = await Promise.all(
     changes.map((change) => updateOneService(ctx, change, refTable)),
   );
-  let applied = 0;
-  const skipped: ManifestApplySkipError[] = [];
-  const rollouts: StartedRollout[] = [];
-  for (const o of outcomes) {
-    if (!o) continue;
-    skipped.push(...o.localSkipped);
-    if (o.updated.isOk()) applied += 1;
-    else skipped.push(o.updated.error);
-    rollouts.push(...startedRollout(o.name, o.updated));
-  }
-  return { applied, skipped, rollouts };
+  return tallyServices(outcomes);
 }
 
 /**

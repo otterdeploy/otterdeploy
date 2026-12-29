@@ -38,6 +38,7 @@ import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { log } from "evlog";
 
 import { reconcile } from "../../caddy";
+import { publicScope } from "../../caddy/public-scope";
 import { updateProxyRoute } from "../../caddy/queries";
 import { checkDomainReachability } from "../../lib/domain-reachability";
 import { loadDomainSourcesForProject } from "../../lib/domain-sources";
@@ -84,6 +85,7 @@ async function sweepOnce(): Promise<void> {
         // Only ever an upgrade: a route already on ACME is none of this
         // sweep's business.
         eq(proxyRoute.usesAcme, false),
+        publicScope(),
         eq(proxyRoute.enabled, true),
         // Custom hosts need their TXT proof first; generated hosts carry no
         // verification timestamp and are ours by construction.

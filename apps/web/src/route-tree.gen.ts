@@ -35,6 +35,7 @@ import { Route as AppOrgSlugSettingsInstanceMigrationRouteImport } from "./route
 import { Route as AppOrgSlugSettingsWorkspaceIndexRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/index"
 import { Route as AppOrgSlugSettingsWorkspaceApiKeysRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/api-keys"
 import { Route as AppOrgSlugSettingsWorkspaceDomainsRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/domains"
+import { Route as AppOrgSlugSettingsWorkspacePrivateNetworkingRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/private-networking"
 import { Route as AppOrgSlugSettingsWorkspaceSsoRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/sso"
 import { Route as AppOrgSlugSettingsWorkspaceWebhooksLayoutRouteImport } from "./routes/_app/$orgSlug/_settings/workspace/webhooks/layout"
 import { Route as AppOrgSlugShellDataIndexRouteImport } from "./routes/_app/$orgSlug/_shell/data/index"
@@ -264,6 +265,12 @@ const AppOrgSlugSettingsWorkspaceDomainsRoute =
   AppOrgSlugSettingsWorkspaceDomainsRouteImport.update({
     id: "/workspace/domains",
     path: "/workspace/domains",
+    getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
+  } as any)
+const AppOrgSlugSettingsWorkspacePrivateNetworkingRoute =
+  AppOrgSlugSettingsWorkspacePrivateNetworkingRouteImport.update({
+    id: "/workspace/private-networking",
+    path: "/workspace/private-networking",
     getParentRoute: () => AppOrgSlugSettingsLayoutRoute,
   } as any)
 const AppOrgSlugSettingsWorkspaceSsoRoute =
@@ -868,6 +875,7 @@ export interface FileRoutesByFullPath {
   "/$orgSlug/instance/migration": typeof AppOrgSlugSettingsInstanceMigrationRoute
   "/$orgSlug/workspace/api-keys": typeof AppOrgSlugSettingsWorkspaceApiKeysRoute
   "/$orgSlug/workspace/domains": typeof AppOrgSlugSettingsWorkspaceDomainsRoute
+  "/$orgSlug/workspace/private-networking": typeof AppOrgSlugSettingsWorkspacePrivateNetworkingRoute
   "/$orgSlug/workspace/sso": typeof AppOrgSlugSettingsWorkspaceSsoRoute
   "/$orgSlug/data/buckets": typeof AppOrgSlugShellDataBucketsRoute
   "/$orgSlug/data/query": typeof AppOrgSlugShellDataQueryRoute
@@ -972,6 +980,7 @@ export interface FileRoutesByTo {
   "/$orgSlug/instance/migration": typeof AppOrgSlugSettingsInstanceMigrationRoute
   "/$orgSlug/workspace/api-keys": typeof AppOrgSlugSettingsWorkspaceApiKeysRoute
   "/$orgSlug/workspace/domains": typeof AppOrgSlugSettingsWorkspaceDomainsRoute
+  "/$orgSlug/workspace/private-networking": typeof AppOrgSlugSettingsWorkspacePrivateNetworkingRoute
   "/$orgSlug/workspace/sso": typeof AppOrgSlugSettingsWorkspaceSsoRoute
   "/$orgSlug/data/buckets": typeof AppOrgSlugShellDataBucketsRoute
   "/$orgSlug/data/query": typeof AppOrgSlugShellDataQueryRoute
@@ -1081,6 +1090,7 @@ export interface FileRoutesById {
   "/_app/$orgSlug/_settings/instance/migration": typeof AppOrgSlugSettingsInstanceMigrationRoute
   "/_app/$orgSlug/_settings/workspace/api-keys": typeof AppOrgSlugSettingsWorkspaceApiKeysRoute
   "/_app/$orgSlug/_settings/workspace/domains": typeof AppOrgSlugSettingsWorkspaceDomainsRoute
+  "/_app/$orgSlug/_settings/workspace/private-networking": typeof AppOrgSlugSettingsWorkspacePrivateNetworkingRoute
   "/_app/$orgSlug/_settings/workspace/sso": typeof AppOrgSlugSettingsWorkspaceSsoRoute
   "/_app/$orgSlug/_shell/data/buckets": typeof AppOrgSlugShellDataBucketsRoute
   "/_app/$orgSlug/_shell/data/query": typeof AppOrgSlugShellDataQueryRoute
@@ -1195,6 +1205,7 @@ export interface FileRouteTypes {
     | "/$orgSlug/instance/migration"
     | "/$orgSlug/workspace/api-keys"
     | "/$orgSlug/workspace/domains"
+    | "/$orgSlug/workspace/private-networking"
     | "/$orgSlug/workspace/sso"
     | "/$orgSlug/data/buckets"
     | "/$orgSlug/data/query"
@@ -1299,6 +1310,7 @@ export interface FileRouteTypes {
     | "/$orgSlug/instance/migration"
     | "/$orgSlug/workspace/api-keys"
     | "/$orgSlug/workspace/domains"
+    | "/$orgSlug/workspace/private-networking"
     | "/$orgSlug/workspace/sso"
     | "/$orgSlug/data/buckets"
     | "/$orgSlug/data/query"
@@ -1407,6 +1419,7 @@ export interface FileRouteTypes {
     | "/_app/$orgSlug/_settings/instance/migration"
     | "/_app/$orgSlug/_settings/workspace/api-keys"
     | "/_app/$orgSlug/_settings/workspace/domains"
+    | "/_app/$orgSlug/_settings/workspace/private-networking"
     | "/_app/$orgSlug/_settings/workspace/sso"
     | "/_app/$orgSlug/_shell/data/buckets"
     | "/_app/$orgSlug/_shell/data/query"
@@ -1687,6 +1700,13 @@ declare module "@tanstack/react-router" {
       path: "/workspace/domains"
       fullPath: "/$orgSlug/workspace/domains"
       preLoaderRoute: typeof AppOrgSlugSettingsWorkspaceDomainsRouteImport
+      parentRoute: typeof AppOrgSlugSettingsLayoutRoute
+    }
+    "/_app/$orgSlug/_settings/workspace/private-networking": {
+      id: "/_app/$orgSlug/_settings/workspace/private-networking"
+      path: "/workspace/private-networking"
+      fullPath: "/$orgSlug/workspace/private-networking"
+      preLoaderRoute: typeof AppOrgSlugSettingsWorkspacePrivateNetworkingRouteImport
       parentRoute: typeof AppOrgSlugSettingsLayoutRoute
     }
     "/_app/$orgSlug/_settings/workspace/sso": {
@@ -2346,6 +2366,7 @@ interface AppOrgSlugSettingsLayoutRouteChildren {
   AppOrgSlugSettingsAccountSessionsRoute: typeof AppOrgSlugSettingsAccountSessionsRoute
   AppOrgSlugSettingsWorkspaceApiKeysRoute: typeof AppOrgSlugSettingsWorkspaceApiKeysRoute
   AppOrgSlugSettingsWorkspaceDomainsRoute: typeof AppOrgSlugSettingsWorkspaceDomainsRoute
+  AppOrgSlugSettingsWorkspacePrivateNetworkingRoute: typeof AppOrgSlugSettingsWorkspacePrivateNetworkingRoute
   AppOrgSlugSettingsWorkspaceSsoRoute: typeof AppOrgSlugSettingsWorkspaceSsoRoute
   AppOrgSlugSettingsAccountIndexRoute: typeof AppOrgSlugSettingsAccountIndexRoute
   AppOrgSlugSettingsWorkspaceIndexRoute: typeof AppOrgSlugSettingsWorkspaceIndexRoute
@@ -2365,6 +2386,8 @@ const AppOrgSlugSettingsLayoutRouteChildren: AppOrgSlugSettingsLayoutRouteChildr
       AppOrgSlugSettingsWorkspaceApiKeysRoute,
     AppOrgSlugSettingsWorkspaceDomainsRoute:
       AppOrgSlugSettingsWorkspaceDomainsRoute,
+    AppOrgSlugSettingsWorkspacePrivateNetworkingRoute:
+      AppOrgSlugSettingsWorkspacePrivateNetworkingRoute,
     AppOrgSlugSettingsWorkspaceSsoRoute: AppOrgSlugSettingsWorkspaceSsoRoute,
     AppOrgSlugSettingsAccountIndexRoute: AppOrgSlugSettingsAccountIndexRoute,
     AppOrgSlugSettingsWorkspaceIndexRoute:

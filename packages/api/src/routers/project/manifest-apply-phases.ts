@@ -26,7 +26,8 @@ import { createDatabase } from "./manifest-apply-database-create";
 import { updateDatabaseFromManifest } from "./manifest-apply-databases";
 import { enqueueGitBuild } from "./manifest-apply-git";
 import { resolveManifestPlacement } from "./manifest-apply-placement";
-import { lookupDatabaseId, lookupServiceId } from "./manifest-apply-support";
+import { lookupComposeId, lookupDatabaseId, lookupServiceId } from "./manifest-apply-support";
+import { applyPrivate } from "./manifest-private";
 import { deleteProjectResource } from "./resources";
 
 type OrgId = OrganizationId;
@@ -121,6 +122,25 @@ export async function runComposeCreates(
     changes.map(async (change) => {
       const spec = ctx.manifest.composes[change.name];
       if (!spec) return null;
+      const applyChildren = async (id: ResourceId) => {
+        for (const [child, entry] of Object.entries(spec.services ?? {})) {
+          const saved = await applyPrivate(ctx, change.name, id, entry, { child });
+          if (saved.isErr()) return saved;
+        }
+        return Result.ok(undefined);
+      };
+      if (change.kind === "update") {
+        const id = await lookupComposeId(ctx.projectId, change.name, ctx.scope);
+        if (!id)
+          return Result.err(
+            new ManifestApplySkipError({
+              resource: "compose",
+              name: change.name,
+              reason: "Stack no longer exists",
+            }),
+          );
+        return applyChildren(id);
+      }
       // A stack names ONE machine and every child is seeded onto it: the
       // children reach each other over the project network, so splitting one
       // across boxes is a mesh question rather than an install-form default.

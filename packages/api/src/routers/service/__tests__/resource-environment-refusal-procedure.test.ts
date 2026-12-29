@@ -133,3 +133,16 @@ describe("a foreign environment is a typed refusal at the procedure", () => {
     expect(validatePostgresCreate).toHaveBeenCalledOnce();
   });
 });
+
+describe("Docker network membership", () => {
+  it("requires installation authority to update extra networks", async () => {
+    const client = createProcedureClient(serviceRouter.update, { context: sessionContext() });
+    const resourceId = idSchema.resource.parse("res_test");
+    for (const extraNetworks of [["tools-overlay"], [], null]) {
+      await expect(client({ projectId, resourceId, extraNetworks })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        defined: true,
+      });
+    }
+  });
+});

@@ -25,6 +25,7 @@ import type { ProxyRouteRecord } from "./queries";
 import type { ReconcileResult } from "./reconciler";
 
 import { publishRouteUpserted } from "../routers/project/project-event-bus";
+import { publicScope } from "./public-scope";
 
 /** The routes a write changed: by id, or every base route of a resource. */
 export type EdgeReloadTarget = { routeIds: ProxyRouteId[] } | { resourceId: ResourceId };
@@ -53,9 +54,12 @@ export async function markRoutesEdgePending(target: EdgeReloadTarget): Promise<P
       edgeRevision: sql`${proxyRoute.edgeRevision} + 1`,
     })
     .where(
-      "routeIds" in target
-        ? inArray(proxyRoute.id, target.routeIds)
-        : and(eq(proxyRoute.resourceId, target.resourceId), isNull(proxyRoute.previewId)),
+      and(
+        publicScope(),
+        "routeIds" in target
+          ? inArray(proxyRoute.id, target.routeIds)
+          : and(eq(proxyRoute.resourceId, target.resourceId), isNull(proxyRoute.previewId)),
+      ),
     )
     .returning();
   for (const row of rows) publishRouteUpserted("updated", row);
@@ -72,7 +76,7 @@ async function listUnsettledRoutes(): Promise<UnsettledRoute[]> {
       edgeRevision: proxyRoute.edgeRevision,
     })
     .from(proxyRoute)
-    .where(ne(proxyRoute.edgeState, "synced"));
+    .where(and(publicScope(), ne(proxyRoute.edgeState, "synced")));
 }
 
 /**
@@ -127,6 +131,7 @@ async function settleRoute(
     .where(
       and(
         eq(proxyRoute.id, route.id),
+        publicScope(),
         eq(proxyRoute.edgeRevision, route.edgeRevision),
         // A row another reconcile already settled at this revision keeps that
         // verdict: two reloads that carried the same write agree on it.

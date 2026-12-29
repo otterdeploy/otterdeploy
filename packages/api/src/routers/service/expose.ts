@@ -17,6 +17,7 @@ import {
   setRoutesEnabledForResource,
   updateProxyRoute,
 } from "../../caddy/queries";
+import { hasPrivateBinding } from "../../mesh/private-bindings";
 import { loadResource } from "./context";
 import { loadDomainView, type ServiceDomainView } from "./domain-rules";
 import {
@@ -61,6 +62,8 @@ export async function exposeService(
 > {
   const ctx = await loadResource(input);
   if (ctx.isErr()) return Result.err(ctx.error);
+  if (await hasPrivateBinding(input.resourceId))
+    return Result.err(new DomainConflictError({ domain: "", netbird: true }));
   const { project, record } = ctx.value;
 
   const primary = getPrimaryHttpPort(record.ports);
@@ -164,6 +167,8 @@ export async function generateServiceDomain(
 ): Promise<Result<ServiceDomainView, NotFound | NoHttpPortError | DomainConflictError>> {
   const ctx = await loadResource(input);
   if (ctx.isErr()) return Result.err(ctx.error);
+  if (await hasPrivateBinding(input.resourceId))
+    return Result.err(new DomainConflictError({ domain: "", netbird: true }));
   const { project, record } = ctx.value;
 
   const primary = getPrimaryHttpPort(record.ports);

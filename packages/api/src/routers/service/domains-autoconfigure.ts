@@ -1,3 +1,4 @@
+import type { OrganizationId, ProjectId, ProxyRouteId, ResourceId } from "@otterdeploy/shared/id";
 /**
  * One-click DNS for a service's custom domain.
  *
@@ -12,14 +13,13 @@
  * server decides what that route requires.
  */
 
-import type { OrganizationId, ProjectId, ProxyRouteId, ResourceId } from "@otterdeploy/shared/id";
-
 import { db } from "@otterdeploy/db";
 import { project } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
 import { Result, TaggedError } from "better-result";
 import { and, eq } from "drizzle-orm";
 
+import { publicScope } from "../../caddy/public-scope";
 import { upsertCloudflareDnsRecord } from "../../lib/cloudflare";
 import { detectDnsProvider } from "../../lib/dns-detect";
 import { requiredDnsRecords } from "../../lib/dns-records";
@@ -48,6 +48,7 @@ export async function autoConfigureServiceDomainDns(input: {
     .innerJoin(project, eq(project.id, proxyRoute.projectId))
     .where(
       and(
+        publicScope(),
         eq(proxyRoute.id, input.routeId),
         eq(proxyRoute.resourceId, input.resourceId),
         eq(proxyRoute.projectId, input.projectId),
