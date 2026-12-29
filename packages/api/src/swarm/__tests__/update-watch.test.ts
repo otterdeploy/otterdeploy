@@ -14,6 +14,8 @@ import {
   type FakeDockerDaemon,
   startFakeDockerDaemon,
 } from "../../__tests__/fake-docker-daemon";
+import { DEFAULT_READY_TIMEOUT_MS } from "../../runtime/readiness";
+import { waitForServiceReady } from "../internals";
 import { settleSwarmUpdate } from "../update-settle";
 import {
   awaitSwarmPort,
@@ -93,6 +95,52 @@ afterAll(() => {
 beforeEach(() => {
   dockerd.state.containers = [];
   dockerd.state.services = [];
+});
+
+describe("the first swarm task", () => {
+  function clock(tick: (elapsed: number) => void = () => {}) {
+    let elapsed = 0;
+    return {
+      now: () => elapsed,
+      sleep: async (ms: number) => {
+        elapsed += ms;
+        tick(elapsed);
+      },
+    };
+  }
+
+  test("a declared start period permits a slow first boot", async () => {
+    const task = { state: "starting", createdAt: "2026-10-07T10:00:00Z" };
+    addService({ tasks: [task] });
+    const slow = spec(true);
+    if (!slow.healthcheck) throw new Error("expected a healthcheck");
+    slow.healthcheck.startPeriodMs = 300_000;
+    const timer = clock((elapsed) => {
+      if (elapsed >= 130_000) task.state = "running";
+    });
+    const result = await waitForServiceReady(docker, slow, target.networkName, timer);
+    expect(result.status).toBe("running");
+    expect(timer.now()).toBe(130_000);
+  });
+
+  test("a task without a healthcheck still has a deadline", async () => {
+    addService({ tasks: [{ state: "starting", createdAt: "2026-10-07T10:00:00Z" }] });
+    const timer = clock();
+    const result = await waitForServiceReady(docker, spec(false), target.networkName, timer);
+    expect(result.status).toBe("error");
+    expect(result.errorMessage).toContain("did not become ready");
+    expect(timer.now()).toBe(DEFAULT_READY_TIMEOUT_MS);
+  });
+
+  test("a rejected task returns its failure immediately", async () => {
+    addService({
+      tasks: [{ state: "rejected", createdAt: "2026-10-07T10:00:00Z", err: "denied" }],
+    });
+    const timer = clock();
+    const result = await waitForServiceReady(docker, spec(true), target.networkName, timer);
+    expect(result.errorMessage).toBe("denied");
+    expect(timer.now()).toBe(0);
+  });
 });
 
 describe("swarmUpdateOutcome", () => {
