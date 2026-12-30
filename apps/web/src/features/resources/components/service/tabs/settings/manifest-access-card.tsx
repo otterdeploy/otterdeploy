@@ -10,6 +10,7 @@ import { Switch } from "@/shared/components/ui/switch";
 import { orpc } from "@/shared/server/orpc";
 
 import { ManifestDomainsCard } from "./manifest-domains-card";
+import { NetBirdPaths, type PathConfig } from "./netbird-paths";
 
 interface Props {
   projectId: ProjectId;
@@ -82,7 +83,16 @@ export function ManifestAccessCard({ projectId, serviceName }: Props) {
   const stage = useStageManifestChange(projectId);
   const svc = manifest.data?.manifest?.services[serviceName];
   if (!svc) return null;
-  const enabled = !!selectedNetwork(svc);
+  const selected = selectedNetwork(svc);
+  const enabled = !!selected;
+  const savePaths = (config: PathConfig) =>
+    stage.mutate((draft) => {
+      const current = draft.services[serviceName];
+      const network = current && selectedNetwork(current);
+      if (!current || !network) throw new Error("Enable NetBird HTTPS first.");
+      const updated = { ...current, network: { ...network, ...config } };
+      return { ...draft, services: { ...draft.services, [serviceName]: updated } };
+    });
   const ready = !!stagedNetwork(svc, policy.data);
   const change = (checked: boolean) =>
     stage.mutate((draft) => {
@@ -112,6 +122,17 @@ export function ManifestAccessCard({ projectId, serviceName }: Props) {
             />
           </div>
           {policy.data && <StagedDetails svc={svc} policy={policy.data} />}
+          {selected && policy.data?.network && (
+            <NetBirdPaths
+              staged
+              key={JSON.stringify([serviceName, selected])}
+              domain={selected.domain}
+              publicRoutes={selected.publicRoutes}
+              suffix={policy.data.network.proxyDomain}
+              disabled={stage.isPending || !ready}
+              onSave={savePaths}
+            />
+          )}
           {policy.isError && <p role="alert">Could not load the project's NetBird network.</p>}
         </div>
       </SettingsCard>

@@ -1,6 +1,6 @@
 import type { ProjectId, ResourceId } from "@otterdeploy/shared/id";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLoaderData, useRouteContext } from "@tanstack/react-router";
@@ -10,11 +10,12 @@ import { NetBirdNetwork } from "@/features/mesh/netbird-network";
 import { SettingsRowReadOnly } from "@/features/resources/components/_shared/settings-card";
 import { useCanManageWorkspace } from "@/features/team/data/use-team";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import { Switch } from "@/shared/components/ui/switch";
 import { orpc, queryClient } from "@/shared/server/orpc";
 
 import { ServiceExtraNetworksCard } from "./extra-networks-card";
+import { NetBirdHostname, NetBirdPaths, type PathConfig } from "./netbird-paths";
+import { PortPicker, portSelection } from "./netbird-port";
 import { ServiceNetworkingCard } from "./networking-card";
 
 type Access = Awaited<ReturnType<typeof orpc.mesh.serviceAccess.call>>;
@@ -60,80 +61,6 @@ export function accessMessage(access: Access) {
     : "Waiting for NetBird confirmation";
 }
 
-function usableNetwork(access: Access) {
-  return !!access.network && access.connected && access.attached;
-}
-
-export function portSelection(access: Access, choice: string | undefined, admin: boolean) {
-  const { ports, binding, hasPorts } = access;
-  const value = choice ?? String(binding?.requestedPort ?? "");
-  const port = value ? Number(value) : null;
-  const primary = ports.filter((p) => p.primary);
-  const automatic = ports.length === 1 ? ports[0] : primary.length === 1 ? primary[0] : undefined;
-  const valid = hasPorts
-    ? port === null
-      ? !!automatic
-      : ports.some((p) => p.port === port)
-    : admin && !!port && Number.isInteger(port) && port > 0 && port <= 65535;
-  return {
-    value,
-    port,
-    automatic,
-    valid: usableNetwork(access) && valid,
-  };
-}
-
-function PortPicker({
-  access,
-  admin,
-  selection,
-  setChoice,
-}: {
-  access: Access;
-  admin: boolean;
-  selection: ReturnType<typeof portSelection>;
-  setChoice: (value: string) => void;
-}) {
-  const id = useId();
-  if (!access.hasPorts) {
-    if (!admin) return <p>Ask an admin to import the verified HTTP port.</p>;
-    return (
-      <label htmlFor={id} className="grid gap-1">
-        Verified HTTP target port
-        <Input
-          id={id}
-          type="number"
-          min={1}
-          max={65535}
-          value={selection.value}
-          placeholder="Enter a verified port"
-          onChange={(event) => setChoice(event.target.value)}
-        />
-      </label>
-    );
-  }
-  if (!access.ports.length) return <p>Declare an internal HTTP port first.</p>;
-  return (
-    <label className="flex items-center justify-between gap-2">
-      HTTP target port
-      <select
-        className="h-8 rounded-md border bg-background px-2"
-        value={selection.value}
-        onChange={(event) => setChoice(event.target.value)}
-      >
-        <option value="">
-          {selection.automatic ? "Automatic · " + selection.automatic.port : "Choose a port"}
-        </option>
-        {access.ports.map((p) => (
-          <option key={p.port} value={p.port}>
-            {p.port}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 export function PrivateStatus({ access }: { access: Access }) {
   const { binding, connected } = access;
   if (!binding) return null;
@@ -152,7 +79,13 @@ export function PrivateStatus({ access }: { access: Access }) {
         </p>
       )}
       <SettingsRowReadOnly
-        label={confirmed ? "Private URL" : "Requested URL"}
+        label={
+          confirmed
+            ? binding.publicRoutes.length
+              ? "NetBird URL with public paths"
+              : "Private URL"
+            : "Requested URL"
+        }
         value={url}
         href={confirmed ? url : undefined}
       />
@@ -162,7 +95,7 @@ export function PrivateStatus({ access }: { access: Access }) {
 
 function usePrivateUpdate(input: Ref, access: Access, port: number | null, reset: () => void) {
   return useMutation({
-    mutationFn: async (on: boolean) => {
+    mutationFn: async (on: PathConfig | false) => {
       if (!on)
         return orpc.mesh.setServiceAccess.call({
           ...input,
@@ -174,11 +107,11 @@ function usePrivateUpdate(input: Ref, access: Access, port: number | null, reset
       return !access.hasPorts && port
         ? orpc.mesh.importServicePort.call({
             ...input,
-            network: { provider, swarmNetwork, targetPort: port },
+            network: { provider, swarmNetwork, ...on, targetPort: port },
           })
         : orpc.mesh.setServiceAccess.call({
             ...input,
-            network: { provider, swarmNetwork, targetPort: port ?? undefined },
+            network: { provider, swarmNetwork, ...on, targetPort: port ?? undefined },
           });
     },
     onSuccess: async (data) => {
@@ -190,18 +123,53 @@ function usePrivateUpdate(input: Ref, access: Access, port: number | null, reset
   });
 }
 
-function PrivateCard({ input, access }: { input: Ref; access: Access }) {
+function useAccessForm(input: Ref, access: Access) {
   const { organization } = useLoaderData({ from: "/_app/$orgSlug" });
   const { user } = useRouteContext({ from: "/_app" });
   const admin = useCanManageWorkspace(organization.id, user.id);
   const [choice, setChoice] = useState<string>();
+  const [hostname, setHostname] = useState("");
   const { binding } = access;
   const selection = portSelection(access, choice, admin);
-  const update = usePrivateUpdate(input, access, selection.port, () => setChoice(undefined));
+  const update = usePrivateUpdate(input, access, selection.port, () => {
+    setChoice(undefined);
+    setHostname("");
+  });
   const enabled = !!binding?.enabled;
   const removing = binding?.enabled === false;
   const canEnable = selection.valid;
   const canUpdate = enabled && canEnable && (choice !== undefined || binding?.status === "error");
+  return {
+    admin,
+    choice,
+    setChoice,
+    hostname,
+    setHostname,
+    selection,
+    update,
+    enabled,
+    removing,
+    canEnable,
+    canUpdate,
+  };
+}
+
+function PrivateCard({ input, access }: { input: Ref; access: Access }) {
+  const {
+    admin,
+    choice,
+    setChoice,
+    hostname,
+    setHostname,
+    selection,
+    update,
+    enabled,
+    removing,
+    canEnable,
+    canUpdate,
+  } = useAccessForm(input, access);
+  const { binding, network } = access;
+  const attached = network && access.attached && !removing;
   return (
     <section aria-label="NetBird HTTPS" className="border-t border-border/40">
       <div className="grid gap-3 p-3 text-[12.5px]">
@@ -216,25 +184,63 @@ function PrivateCard({ input, access }: { input: Ref; access: Access }) {
             aria-label="NetBird HTTPS"
             checked={enabled}
             disabled={update.isPending || removing || (!enabled && !canEnable)}
-            onCheckedChange={(on) => update.mutate(on)}
+            onCheckedChange={(on) => update.mutate(on ? { domain: hostname || undefined } : false)}
           />
         </div>
         <NetBirdNetwork policy={access} attached={access.attached} />
-        {access.network && access.attached && !removing && (
+        {attached && (
           <PortPicker access={access} admin={admin} selection={selection} setChoice={setChoice} />
         )}
-        {canUpdate && (
+        {attached && !binding && (
+          <NetBirdHostname suffix={network.proxyDomain} value={hostname} change={setHostname} />
+        )}
+        {update.error && (
+          <p className="break-all" role="alert">
+            {update.error.message}
+          </p>
+        )}
+        {canUpdate && binding && (
           <Button
             variant="outline"
             size="sm"
             disabled={update.isPending}
-            onClick={() => update.mutate(true)}
+            onClick={() =>
+              update.mutate({ domain: binding.domain, publicRoutes: binding.publicRoutes })
+            }
           >
             {choice === undefined ? "Retry now" : "Apply port"}
           </Button>
         )}
       </div>
       <PrivateStatus access={access} />
+      <LivePaths access={access} update={update} canEnable={canEnable} choice={choice} />
     </section>
+  );
+}
+
+function LivePaths({
+  access,
+  update,
+  canEnable,
+  choice,
+}: {
+  access: Access;
+  update: ReturnType<typeof usePrivateUpdate>;
+  canEnable: boolean;
+  choice?: string;
+}) {
+  const { binding, network } = access;
+  if (!binding?.enabled || !network) return null;
+  return (
+    <div className="p-3 text-[12.5px]">
+      <NetBirdPaths
+        key={JSON.stringify([binding.domain, binding.publicRoutes])}
+        domain={binding.domain}
+        publicRoutes={binding.publicRoutes}
+        suffix={network.proxyDomain}
+        disabled={update.isPending || !canEnable || choice !== undefined}
+        onSave={(config) => update.mutate(config)}
+      />
+    </div>
   );
 }

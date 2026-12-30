@@ -22,7 +22,9 @@ vi.mock("@/features/projects/hooks/use-manifest-stage", () => ({
 const { overlayRequest } = await import("./create-swarm-overlay");
 const { NetBirdNetwork } = await import("@/features/mesh/netbird-network");
 const { privatePrerequisite, stagedNetwork } = await import("./manifest-access-card");
-const { accessMessage, portSelection, PrivateStatus } = await import("./private-access-card");
+const { NetBirdPaths, parsePaths } = await import("./netbird-paths");
+const { portSelection } = await import("./netbird-port");
+const { accessMessage, PrivateStatus } = await import("./private-access-card");
 
 const access = {
   projectNetwork: "otterdeploy-tools",
@@ -39,6 +41,7 @@ const access = {
   binding: {
     enabled: true,
     domain: "app-123.private.example.test",
+    publicRoutes: [],
     port: 80,
     requestedPort: null,
     status: "active" as const,
@@ -47,6 +50,30 @@ const access = {
   },
 };
 describe("private access settings", () => {
+  it("keeps all paths private by default and shows the scope of saved exceptions", () => {
+    const props = {
+      domain: "crm.private.example.test",
+      suffix: "private.example.test",
+      disabled: false,
+      onSave: vi.fn(),
+    };
+    const html = renderEnglish(<NetBirdPaths {...props} />);
+    expect(html).toContain("Add public path");
+    expect(html).not.toContain("Save public paths");
+    const rules = parsePaths([
+      { path: "/auth/callback", methods: ["GET"], ips: "192.0.2.1, 2001:db8::/32" },
+    ]);
+    expect(rules.data?.[0]?.allowedIps).toEqual(["192.0.2.1", "2001:db8::/32"]);
+    const configured = renderEnglish(<NetBirdPaths {...props} publicRoutes={rules.data} />);
+    for (const text of ["/auth/callback", "192.0.2.1", "2001:db8::/32", "Remove path 1", "404"])
+      expect(configured).toContain(text);
+    expect(configured).not.toContain("Save public paths");
+    for (const ips of ["invalid", "192.0.2.1, invalid", ",,"]) {
+      expect(parsePaths([{ path: "/auth/callback", methods: ["GET"], ips }]).success).toBe(false);
+    }
+    expect(parsePaths([{ path: "/auth/callback", methods: [], ips: "" }]).success).toBe(false);
+    expect(parsePaths([]).data).toEqual([]);
+  });
   it("defines an encrypted attachable overlay without modifying access groups", () => {
     expect(overlayRequest(" tools-netbird ")).toEqual({
       name: "tools-netbird",

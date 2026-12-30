@@ -1,3 +1,4 @@
+import { netbirdDomain, publicRoutesSchema } from "@otterdeploy/shared/netbird-routes";
 import * as z from "zod";
 
 // The provider authenticates the device. Swarm carries the proxy's HTTP
@@ -11,6 +12,12 @@ export const netbirdNetworkSchema = z.strictObject({
     .min(1)
     .max(255)
     .describe("Approved Swarm network shared by the app and NetBird proxy"),
+  domain: netbirdDomain
+    .optional()
+    .describe("Stable hostname under the approved NetBird proxy domain"),
+  publicRoutes: publicRoutesSchema
+    .optional()
+    .describe("Public HTTPS exceptions. All other paths require NetBird."),
   targetPort: z
     .number()
     .int()
@@ -40,11 +47,24 @@ export const networkFields = {
   privatePort: retired,
 };
 
+// PostgreSQL jsonb can reorder keys. An invalid stored policy must still
+// be replaceable by an explicit empty list.
+function samePaths(desired: NetbirdNetwork, current: NetbirdNetwork) {
+  const saved = publicRoutesSchema.safeParse(current.publicRoutes ?? []);
+  return (
+    saved.success &&
+    JSON.stringify(publicRoutesSchema.parse(desired.publicRoutes ?? [])) ===
+      JSON.stringify(saved.data)
+  );
+}
+
 export function networkChanged(desired: ServiceNetwork | undefined, current?: NetbirdNetwork) {
   if (!desired) return false;
   if (desired.enabled === false) return !!current;
   return (
     desired.swarmNetwork !== current?.swarmNetwork ||
+    (desired.domain !== undefined && desired.domain !== current?.domain) ||
+    !samePaths(desired, current) ||
     (desired.targetPort !== undefined && desired.targetPort !== current?.targetPort)
   );
 }

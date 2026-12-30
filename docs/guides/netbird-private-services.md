@@ -1,6 +1,6 @@
 # Private web services with NetBird
 
-Use **Service → Settings → Networks → NetBird HTTPS** to give approved devices an HTTPS address. A Compose child has the same setting. OtterDeploy manages one persistent NetBird Reverse Proxy service per selected endpoint. The address uses a random label under the proxy cluster's domain. Deploying a new image or scaling a service keeps that address.
+Use **Service → Settings → Networks → NetBird HTTPS** to give approved devices an HTTPS address. A Compose child has the same setting. OtterDeploy manages one persistent NetBird Reverse Proxy service per selected endpoint. By default the address uses a random label under the proxy cluster’s domain. You can also choose a verified hostname when enabling NetBird. Deploying a new image or scaling a service keeps that address.
 
 An authorized device resolves the private address through NetBird DNS and reaches the proxy through WireGuard. The proxy checks the device group, terminates HTTPS and connects to the Swarm service over HTTP by its internal DNS name. Keep the application's own login enabled. No public Caddy host, public DNS record or published Docker port is needed.
 
@@ -73,6 +73,44 @@ This example assumes the project's automatic `otterdeploy-tools` overlay is appr
 
 `network.targetPort` selects a declared HTTP port. On first setup you can omit it when there is one HTTP port or one primary HTTP port. On later applies omitting it keeps the saved selection. Omitting `network` leaves the live binding alone. Keep the manifest in sync with UI changes. Use the Compose file's service key, even if the child has a different display name. Git stacks can queue the request before the child exists.
 
+## Allow public paths on the same hostname
+
+Use this for a callback or webhook that must be reachable from the internet. Keep the rest of the app private. Approved devices use NetBird DNS and reach the original private target at every path. Public DNS for this exact name points to OtterDeploy’s Caddy gateway. Caddy checks each request and returns an empty 404 when no rule matches. DNS alone cannot select a path.
+
+In **Service → Settings → Networks**, enter a hostname before turning on **NetBird HTTPS**. Under **Public paths**, select **Add public path**, enter the exact path, select the required methods, optionally limit the source IPs, then save. For a new staged service, use **Stage access** before deploying. The equivalent manifest block is below.
+
+```yaml
+network:
+  provider: netbird
+  swarmNetwork: otterdeploy-tools
+  domain: crm.example.org
+  publicRoutes:
+    - path: /auth/callback
+      methods: [GET]
+    - path: /webhooks/*
+      methods: [POST]
+      allowedIps: [192.0.2.10/32, "2001:db8::/48"]
+```
+
+Replace the example paths and networks with the provider’s actual requirements. A browser returning from an OAuth login may already be on the VPN. Expose a callback only when it needs public access. Keep authentication, state checks and webhook signature verification in the application.
+
+| Request from outside NetBird | Gateway action |
+| --- | --- |
+| `GET /` or `GET /admin` | Return 404 |
+| `GET /auth/callback?code=…` | Forward the request and original query to the app |
+| `POST /auth/callback` or `GET /auth/callback/` | Return 404 |
+| `POST /webhooks/orders` | Forward only for the listed addresses |
+| `POST /webhooks` or `POST /webhooks/` | Return 404 |
+
+- Use one label under the approved private cluster domain. For this example the cluster domain is `example.org`. Verify the project or workspace domain, or publish the exact TXT record OtterDeploy shows on save and retry. A name already assigned to a different route is unavailable. To rename a binding, withdraw it and wait for confirmation. OtterDeploy never adopts an independently managed NetBird service.
+- Keep public domains, host ports and previews disabled. Protected environments cannot publish exceptions. OtterDeploy creates the restricted gateway configuration only after it confirms the current NetBird target and groups. Active in NetBird confirms the private side. Verify the public side separately.
+- Set an explicit public DNS record for the hostname, even when your wildcard points at a private IP. If using a tunnel, send HTTPS to the gateway with the original host and matching TLS server name. Keep the app origin inaccessible from the internet. Configure a certificate on both entry points. Automatic public issuance requires a reachable ACME challenge. OtterDeploy leaves external DNS, tunnels, firewall rules and existing gateways unchanged.
+- For IP restrictions, configure only trusted forwarding hops on the gateway. They must overwrite or strip client-supplied `CF-Connecting-IP` and append the real source to `X-Forwarded-For`. Without configured trust Caddy uses its direct peer. Never allow the address of a shared proxy as a substitute for the caller. Disable caching for this hostname at the CDN and clear any previously cached responses.
+- Rules are case-sensitive and require explicit methods, including HEAD and OPTIONS. An exact path includes its trailing slash if supplied. A final `/*` matches one or more descendant segments. Use letters, digits, underscores, hyphens, tildes and non-leading dots. Encoded paths, repeated slashes, the root and overlapping rules for a method are rejected. Query parameters pass through unchanged. Up to 32 rules and 64 IPv4 or IPv6 addresses or networks per rule are supported. Omitting `allowedIps` permits any client IP.
+- OtterDeploy omits query strings, the request’s `Referer` and the response’s `Location` from the per-site access log sent to its dashboard. Keep secrets out of path segments. Review separate logs such as the application, CDN and CrowdSec access file for sensitive callback data.
+- Applying a `network` block replaces its public rules. Omit `publicRoutes` or set it to `[]` in that block to withdraw the public site while keeping the NetBird hostname. Omitting the entire `network` block leaves existing access unchanged. A change to public paths alone needs no application rebuild.
+- After every change, check the project’s rendered Caddyfile and test each public entry point from outside NetBird. The edge watch checks for changes every ten seconds and retries missed node updates. A gateway that cannot reload can still serve its previous rules. For urgent revocation, block that gateway at ingress until you confirm the withdrawal.
+
 ## Verify the rollout
 
 **Active in NetBird** means the controller verified the overlay ID on every running Swarm replica and found no published ports. It also read back the active NetBird service with the expected private mode, cluster, access groups and single direct target. A successful deployment wakes the controller. It also checks for drift every two minutes. If the controller detects a missing overlay or mismatched live service, it asks NetBird to suspend the route and checks again. Failed attempts back off from ten seconds to five minutes.
@@ -80,12 +118,12 @@ This example assumes the project's automatic `otterdeploy-tools` overlay is appr
 Check the full request path before retiring a previous entry point.
 
 - From an approved device, check HTTPS certificate trust, application login, redirects and any WebSockets the app uses.
-- From a connected device outside the selected groups and from a device with NetBird disconnected, confirm that no request reaches the backend. Test with an unauthorized device that has access to a different service on the same proxy.
-- Verify that the service has no published host ports or public ingress. Review external Cloudflare tunnels, old gateways and public aliases separately. OtterDeploy cannot remove routes it does not own.
+- From a connected device outside the selected groups and from a device with NetBird disconnected, confirm that only explicitly permitted public requests reach the backend. Test with an unauthorized device that has access to a different service on the same proxy.
+- Verify that the service has no published host ports or unintended public ingress. Review external Cloudflare tunnels, old gateways and public aliases separately. OtterDeploy cannot remove routes it does not own.
 - Deploy another image and verify the same private address and NetBird service ID. Test group removal and check denial again after DNS and policy caches expire.
 
 ## Withdraw access
 
-Turn off **NetBird HTTPS** or replace the entire network block with `network: { provider: netbird, enabled: false }`. Deleting a resource also queues withdrawal. The controller disables the owned service, reads it back, deletes its exact ID and checks for absence. A pending removal still blocks public exposure. Once confirmed, the service stays internal. Enabling it again creates a fresh address.
+Turn off **NetBird HTTPS** or replace the entire network block with `network: { provider: netbird, enabled: false }`. Deleting a resource also queues withdrawal. The controller disables the owned service, reads it back, deletes its exact ID and checks for absence. A pending removal still blocks public exposure. Once confirmed, the service stays internal. Enabling it again generates a fresh address unless you choose a verified hostname.
 
 If NetBird is unreachable or disconnected, earlier access can continue. Reconnect the original management account and check the pending status. For urgent revocation, isolate the origin or disable the affected service in NetBird. Removing a credential alone does not close an existing route. Keep the workspace and management credential until all withdrawals finish. Before downgrading, withdraw all private bindings and verify that the services have disappeared in NetBird.

@@ -1,3 +1,4 @@
+import type { PublicRoute } from "@otterdeploy/shared/netbird-routes";
 import type { RoutePolicy } from "@otterdeploy/shared/route-policy";
 
 /**
@@ -33,6 +34,9 @@ export interface ProxyRouteInput {
    *  the feature keep compiling; absent ⇒ unprotected. See
    *  docs/designs/deployment-protection.md. */
   protected?: boolean;
+  /** Only the NetBird controller supplies these. Even [] means deny all. */
+  publicRoutes?: PublicRoute[];
+  placementServerId?: string | null;
   /** Allowlisted behavior rendered by trusted builder code. */
   routePolicy?: RoutePolicy;
   /** Raw Caddyfile directives spliced verbatim inside the site block (HTTP
