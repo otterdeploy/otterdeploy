@@ -66,12 +66,12 @@ const projectSlugInput = z
 
 export const projectListItemSchema = projectSchema.extend({
   databaseCount: z.number().int().nonnegative(),
-  // service + compose resources (the authored "services" in the project).
+  // Standalone services and individual Compose members, excluding group parents.
   serviceCount: z.number().int().nonnegative(),
-  // enabled proxy routes.
+  // Enabled public proxy routes managed by OtterDeploy.
   routeCount: z.number().int().nonnegative(),
-  // How many of `serviceCount` have a live container right now, or `null` when
-  // the runtime (docker) couldn't be reached for this list. The UI then shows
+  // How many of `serviceCount` have a running container or Swarm task, or `null` when
+  // the runtime cannot report status. The UI then shows
   // the configured total without a running fraction.
   runningServiceCount: z.number().int().nonnegative().nullable(),
 });

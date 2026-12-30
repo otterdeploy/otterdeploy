@@ -46,8 +46,7 @@ export async function listProjects(input: OrgRef): Promise<ProjectListItem[]> {
     databaseCount: resourceTallies.get(r.id)?.databaseCount ?? 0,
     serviceCount: resourceTallies.get(r.id)?.serviceCount ?? 0,
     routeCount: routeTallies.get(r.id) ?? 0,
-    // null (docker unreachable) propagates to every project so the UI hides the
-    // running fraction rather than lying with a 0.
+    // An unavailable runtime leaves the configured total visible on its own.
     runningServiceCount: running ? (running.get(r.id) ?? 0) : null,
   }));
 }

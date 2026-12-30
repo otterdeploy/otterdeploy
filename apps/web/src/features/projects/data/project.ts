@@ -126,7 +126,9 @@ export const projectCollection = persistence
         // standalone) and excludes the compose group parent, so running/total
         // is consistent with the graph. Persisted v3 rows hold the old inflated
         // count (the "5/0"-style skew). Bump to rebuild them from the server.
-        schemaVersion: 4,
+        // v5: discard inflated group totals and manager-local Swarm counts
+        // persisted by servers that still returned the old tallies under v4.
+        schemaVersion: 5,
       }),
     )
   : createCollection(projectQueryOptions);
