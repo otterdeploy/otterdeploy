@@ -14,6 +14,8 @@ export async function loadPrivateState(projectId: ProjectId) {
       child: netbirdBinding.child,
       swarmNetwork: netbirdBinding.network,
       targetPort: netbirdBinding.requestedPort,
+      domain: netbirdBinding.domain,
+      publicRoutes: netbirdBinding.publicRoutes,
     })
     .from(netbirdBinding)
     .where(and(eq(netbirdBinding.projectId, projectId), eq(netbirdBinding.enabled, true)));
@@ -24,6 +26,8 @@ export async function loadPrivateState(projectId: ProjectId) {
       provider: "netbird",
       swarmNetwork: binding.swarmNetwork,
       targetPort: binding.targetPort ?? undefined,
+      domain: binding.domain,
+      publicRoutes: binding.publicRoutes,
     });
     byOwner.set(binding.owner, children);
   }

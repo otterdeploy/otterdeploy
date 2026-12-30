@@ -51,7 +51,11 @@ export const privateRouter = {
         };
         context.log.set({
           target: { type: "resource", id: input.resourceId, projectId: input.projectId },
-          netbird: { enabled: input.network.enabled !== false },
+          netbird: {
+            enabled: input.network.enabled !== false,
+            publicPaths:
+              input.network.enabled === false ? 0 : (input.network.publicRoutes?.length ?? 0),
+          },
         });
         await setServiceAccess(ref, input.network);
         return serviceAccess(ref);
@@ -69,7 +73,10 @@ export const privateRouter = {
       };
       context.log.set({
         target: { type: "resource", id: input.resourceId, projectId: input.projectId },
-        netbird: { importedPort: input.network.targetPort },
+        netbird: {
+          importedPort: input.network.targetPort,
+          publicPaths: input.network.publicRoutes?.length ?? 0,
+        },
       });
       await setServiceAccess(ref, input.network, true);
       return serviceAccess(ref);

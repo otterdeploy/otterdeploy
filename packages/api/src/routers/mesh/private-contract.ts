@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { publicRoutesSchema } from "@otterdeploy/shared/netbird-routes";
 import * as z from "zod";
 
 import { projectRefs } from "../../authz/project-refs";
@@ -52,6 +53,7 @@ const access = policy.extend({
   binding: status
     .extend({
       enabled: z.boolean(),
+      publicRoutes: publicRoutesSchema,
       port: port.nullable(),
       requestedPort: port.nullable(),
       checkedAt: z.date().nullable(),

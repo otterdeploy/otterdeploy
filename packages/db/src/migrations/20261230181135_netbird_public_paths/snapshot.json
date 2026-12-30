@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e713babf-ff2d-4c4f-afe8-8b62d95ac00a",
+  "prevIds": [
+    "c51d445f-efdb-42a3-9509-84158e28cf9b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "netbird_binding",
+        "domain_verified_at"
+      ],
+      "writes": [
+        "s|col|public.netbird_binding.domain_verified_at",
+        "n|col|public.netbird_binding.domain_verified_at",
+        "e|col|public.netbird_binding.domain_verified_at"
+      ],
+      "reads": [
+        "n|tbl|public.netbird_binding",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "netbird_binding",
+        "public_routes"
+      ],
+      "writes": [
+        "s|col|public.netbird_binding.public_routes",
+        "n|col|public.netbird_binding.public_routes",
+        "e|col|public.netbird_binding.public_routes"
+      ],
+      "reads": [
+        "n|tbl|public.netbird_binding",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "netbird_binding",
+        "name": "domain_verified_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "netbird_binding",
+        "name": "public_routes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -59,7 +59,7 @@ export type EdgeWatchOutcome =
  *  not the one last loaded (a restart from the stub, a hand edit), or the
  *  routes in the database are not the ones last loaded (written by a process
  *  that cannot reach the edge, such as the build worker). */
-export type EdgeDriftReason = "never-loaded" | "config-changed" | "routes-changed";
+export type EdgeDriftReason = "never-loaded" | "config-changed" | "routes-changed" | "node-retry";
 
 /** The full reconcile; resolves with `loadError` when Caddy refused it. */
 type EdgeReconcile = () => Promise<{ loadError?: string }>;
@@ -81,6 +81,9 @@ export interface EdgeWatch {
   /** Call right after a successful load: remembers what Caddy now runs, and
    *  the database revision that load was rendered from. */
   recordLoaded(desiredRevision: string): Promise<void>;
+  /** A node keeps the old rules when a push fails, even after the control
+   * plane succeeds. Retry independently of the local config fingerprint. */
+  recordNodeResults(nodes: readonly { outcome: { kind: string } }[]): void;
   /** One comparison, reconciling on drift. Never throws. The reconcile and
    *  the desired-revision read are passed in rather than imported: both live
    *  in ./index.ts, whose loader calls `recordLoaded`. */
@@ -99,6 +102,8 @@ export function createEdgeWatch(deps: EdgeWatchDeps): EdgeWatch {
   let failures = 0;
   let retryAt = Number.NEGATIVE_INFINITY;
   let running = false;
+  let nodeFailures = 0;
+  let nodeRetryAt = Number.POSITIVE_INFINITY;
 
   async function reconcileOnDrift(
     reconcile: EdgeReconcile,
@@ -131,10 +136,20 @@ export function createEdgeWatch(deps: EdgeWatchDeps): EdgeWatch {
     if (runningHash !== loadedHash) return Result.ok("config-changed");
     const desired = await readDesired();
     if (desired.isErr()) return Result.err(desired.error);
-    return Result.ok(desired.value === loadedDesired ? null : "routes-changed");
+    if (desired.value !== loadedDesired) return Result.ok("routes-changed");
+    return Result.ok(deps.now() >= nodeRetryAt ? "node-retry" : null);
   }
 
   return {
+    recordNodeResults(nodes) {
+      const failed = nodes.some(
+        ({ outcome }) => outcome.kind === "failed" || outcome.kind === "invalid",
+      );
+      nodeFailures = failed ? nodeFailures + 1 : 0;
+      nodeRetryAt = failed
+        ? deps.now() + Math.min(intervalMs * 2 ** nodeFailures, maxBackoffMs)
+        : Number.POSITIVE_INFINITY;
+    },
     async recordLoaded(desiredRevision) {
       loadedDesired = desiredRevision;
       const config = await deps.readConfig();

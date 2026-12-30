@@ -30,6 +30,7 @@ import { adaptCaddyfile } from "./client";
 import { CONTROL_PLANE_ROUTE_POLICY } from "./control-plane-policy";
 import { maskCaddySecrets, stripGlobalBlock } from "./display";
 import { type ReconcileOptions, settleAround } from "./edge-state";
+import { controlPlaneEdgeWatch } from "./edge-watch";
 import { reconcileNodeEdges, type NodeEdgeResult, type PlacedRoute } from "./node-reconciler";
 import {
   listEnabledProxyRoutes,
@@ -39,11 +40,9 @@ import {
   type ProxyRouteRecord,
 } from "./queries";
 import { reconcileRoutes, type ReconcileResult } from "./reconciler";
-import { toRouteInput } from "./route-input";
 import { routeValidationError } from "./route-validation";
 import { loadControlPlaneEdge } from "./self-heal";
-import { protectionFloorRouteIds } from "./service-protection";
-import { withServiceVips } from "./service-vips";
+import { loadSiteInputs, siteRevision, type SiteInputs } from "./site-inputs";
 
 export type { ReconcileResult } from "./reconciler";
 export type { ProxyRouteInput } from "./builder";
@@ -141,10 +140,6 @@ export function reconcile(rlog?: RequestLogger, options: ReconcileOptions = {}) 
 
 async function reconcileEdges(rlog?: RequestLogger): Promise<ReconcileResult> {
   const log = asStepLogger(rlog);
-  // Read BEFORE the routes below, so a row written while this reconcile runs
-  // can only make the recorded revision stale (one extra reconcile from the
-  // edge watch), never make a route the edge lacks look loaded.
-  const desiredRevision = await desiredEdgeRevision();
   // Plain docker: re-attach the edge to every project bridge network first: a
   // recreated Caddy container drops those dynamic attachments, which 502s every
   // deployed service until reconnected. No-op under swarm (shared overlay) and
@@ -154,8 +149,14 @@ async function reconcileEdges(rlog?: RequestLogger): Promise<ReconcileResult> {
   const records = await listEnabledProxyRoutes();
   log.info({ caddy: { step: "fetch-routes", count: records.length } });
 
-  const envProtected = await protectionFloorRouteIds();
-  let routes = await withServiceVips(records.map((r) => toRouteInput(r, envProtected)));
+  const sites = await loadSiteInputs(records);
+  // Fingerprint the same snapshot we load. A rule added and removed during
+  // a reconcile must not leave an untracked exception on the edge.
+  const { revision: desiredRevision } = await renderDesiredCaddyfile(
+    { dropUnsafeRoutes: true },
+    sites,
+  );
+  let routes = sites.routes;
   const [options, { servable: customCerts, recovered: recoveredCerts }] = await Promise.all([
     loadCaddyOptions(),
     // Write (or heal) every servable uploaded cert's files for the edge
@@ -164,7 +165,7 @@ async function reconcileEdges(rlog?: RequestLogger): Promise<ReconcileResult> {
     materializeCustomCerts(rlog),
   ]);
   if (customCerts.length > 0) {
-    const projectOrg = await mapProjectOrganizations([...new Set(records.map((r) => r.projectId))]);
+    const projectOrg = await mapProjectOrganizations(sites.projectIds);
     routes = applyCustomCertsToRoutes(routes, customCerts, projectOrg);
   }
   if (options.controlPlane) {
@@ -189,6 +190,7 @@ async function reconcileEdges(rlog?: RequestLogger): Promise<ReconcileResult> {
   // back on the result rather than throwing: one unreachable machine must not
   // fail the reconcile for the rest.
   const nodeEdges = await reconcileNodeEdgesForInstall(routes, options, rlog);
+  controlPlaneEdgeWatch.recordNodeResults(nodeEdges);
 
   return { ...result, nodeEdges };
 }
@@ -213,7 +215,7 @@ async function reconcileNodeEdgesForInstall(
   // route inputs have already lost their row ids by this point.
   const placed: PlacedRoute[] = routes.map((route) => ({
     domain: route.domain,
-    placementServerId: placementByDomain.get(route.domain) ?? null,
+    placementServerId: route.placementServerId ?? placementByDomain.get(route.domain) ?? null,
     route,
   }));
 
@@ -252,10 +254,7 @@ export interface ProjectCaddyfile {
  *  stamps, so the UI can detect drift. */
 export async function renderProjectCaddyfile(projectId: ProjectId): Promise<ProjectCaddyfile> {
   const records = await listProxyRoutesByProject(projectId);
-  const envProtected = await protectionFloorRouteIds();
-  let routes = await withServiceVips(
-    records.filter((r) => r.enabled && !r.disabledByUser).map((r) => toRouteInput(r, envProtected)),
-  );
+  let { routes } = await loadSiteInputs(records, projectId);
   const [options, customCerts] = await Promise.all([
     loadCaddyOptions(),
     // DB-only read (no file writes). Shows the same `tls` lines reconcile
@@ -299,22 +298,21 @@ export async function desiredEdgeRevision(): Promise<string> {
   return (await renderDesiredCaddyfile({ dropUnsafeRoutes: true })).revision;
 }
 
-async function renderDesiredCaddyfile(opts: {
-  dropUnsafeRoutes: boolean;
-}): Promise<ProjectCaddyfile> {
-  const records = await listEnabledProxyRoutes();
-  const envProtected = await protectionFloorRouteIds();
-  let routes = await withServiceVips(records.map((r) => toRouteInput(r, envProtected)));
+async function renderDesiredCaddyfile(
+  opts: { dropUnsafeRoutes: boolean },
+  snapshot?: SiteInputs,
+): Promise<ProjectCaddyfile> {
+  const sites = snapshot ?? (await loadSiteInputs(await listEnabledProxyRoutes()));
+  let routes = sites.routes;
   if (opts.dropUnsafeRoutes) routes = routes.filter((r) => routeValidationError(r) === null);
   const [options, customCerts] = await Promise.all([loadCaddyOptions(), listServableCustomCerts()]);
   if (customCerts.length > 0) {
-    const projectOrg = await mapProjectOrganizations([...new Set(records.map((r) => r.projectId))]);
+    const projectOrg = await mapProjectOrganizations(sites.projectIds);
     routes = applyCustomCertsToRoutes(routes, customCerts, projectOrg);
   }
   if (options.controlPlane) routes.push(controlPlaneRoute(options.controlPlane));
   const caddyfile = buildCaddyfile(routes, env.CADDY_ADMIN_BIND, options);
-  const revision = createHash("sha256").update(caddyfile).digest("hex").slice(0, 12);
-  return { caddyfile, revision };
+  return { caddyfile, revision: siteRevision(caddyfile, routes) };
 }
 
 export interface SaveRoutePolicyResult {

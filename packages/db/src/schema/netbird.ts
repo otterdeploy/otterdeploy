@@ -1,4 +1,5 @@
 import type { EnvironmentId, OrganizationId, ProjectId, ResourceId } from "@otterdeploy/shared/id";
+import type { PublicRoute } from "@otterdeploy/shared/netbird-routes";
 
 import {
   boolean,
@@ -52,6 +53,8 @@ export const netbirdBinding = pgTable(
     resourceId: text("resource_id").$type<ResourceId>(),
     ...connection(),
     domain: text("domain").notNull(),
+    domainVerifiedAt: timestamp("domain_verified_at", { withTimezone: true }),
+    publicRoutes: jsonb("public_routes").$type<PublicRoute[]>().notNull().default([]),
     imported: boolean("imported").notNull().default(false),
     requestedPort: integer("requested_port"),
     host: text("host"),

@@ -45,7 +45,13 @@ describe("writeConfig round-trip", () => {
         services: {
           web: {
             ...webService,
-            network: { provider: "netbird", swarmNetwork: "otterdeploy-demo", targetPort: 80 },
+            network: {
+              provider: "netbird",
+              swarmNetwork: "otterdeploy-demo",
+              targetPort: 80,
+              domain: "crm.example.org",
+              publicRoutes: [{ path: "/auth/callback", methods: ["GET"] }],
+            },
           },
         },
         composes: {
@@ -57,6 +63,10 @@ describe("writeConfig round-trip", () => {
                   provider: "netbird",
                   swarmNetwork: "otterdeploy-demo",
                   targetPort: 3000,
+                  domain: "hooks.example.org",
+                  publicRoutes: [
+                    { path: "/events/*", methods: ["POST"], allowedIps: ["192.0.2.0/24"] },
+                  ],
                 },
               },
               old: { network: { provider: "netbird", enabled: false } },

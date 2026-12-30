@@ -67,6 +67,7 @@ export function trustedProxyLines(raw: string | null | undefined, indent = "\t")
   return [
     `${indent}servers {`,
     `${indent}\ttrusted_proxies static ${entries.join(" ")}`,
+    `${indent}\ttrusted_proxies_strict`,
     `${indent}\tclient_ip_headers ${CLIENT_IP_HEADERS.join(" ")}`,
     `${indent}}`,
   ];

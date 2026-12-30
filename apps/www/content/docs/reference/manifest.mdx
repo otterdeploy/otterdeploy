@@ -302,7 +302,7 @@ out of the manifest.
 In **Project settings → NetBird network**, choose the account's private
 proxy cluster, allowed device groups and the Swarm network shared by the
 proxy and app. Save to see the exact manifest setting. The proxy needs a
-matching wildcard certificate. Only devices connected to NetBird in an
+matching certificate. By default only devices connected to NetBird in an
 allowed group can use the HTTPS address.
 
 ```json
@@ -343,6 +343,43 @@ redeployments. To withdraw it, replace the network object with
 `"network": { "provider": "netbird", "enabled": false }`. Wait for
 confirmation before assuming access has ended. Omitting `network` leaves
 the current selection unchanged.
+
+### Public paths on a NetBird service
+
+Set `network.domain` to a verified hostname one label under the approved proxy
+domain. To let a provider reach a callback, add `network.publicRoutes` on
+the same service or Compose child.
+
+```json
+{
+  "network": {
+    "provider": "netbird",
+    "swarmNetwork": "otterdeploy-tools",
+    "domain": "crm.example.org",
+    "publicRoutes": [
+      { "path": "/auth/callback", "methods": ["GET"] },
+      { "path": "/hooks/*", "methods": ["POST"], "allowedIps": ["192.0.2.0/24"] }
+    ]
+  }
+}
+```
+
+NetBird devices in the selected groups keep full access. Point the public
+hostname or tunnel to OtterDeploy’s HTTPS gateway. It forwards only the
+listed paths and methods and returns 404 for other requests. Keep the
+origin private. Verify public DNS, certificates and access from outside
+NetBird separately. When using a CDN, configure trusted proxies before
+relying on client IP restrictions.
+
+Paths are case-sensitive. A final `/*` matches descendants only. Query
+strings pass through. List each method explicitly. Omit `allowedIps` for
+any source or specify IPv4 or IPv6 addresses or CIDRs. Keep application
+authentication and webhook verification enabled.
+
+An explicit `network` block replaces all public paths. Set `publicRoutes` to
+`[]` or omit it inside that block to remove public access. Omitting
+`network` altogether preserves the current settings. Withdraw the existing
+binding before changing its hostname.
 
 ## Databases
 

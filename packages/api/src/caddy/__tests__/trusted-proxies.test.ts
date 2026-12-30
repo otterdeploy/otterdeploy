@@ -43,6 +43,7 @@ describe("trustedProxyLines", () => {
     expect(trustedProxyLines("173.245.48.0/20 2606:4700::/32")).toEqual([
       "\tservers {",
       "\t\ttrusted_proxies static 173.245.48.0/20 2606:4700::/32",
+      "\t\ttrusted_proxies_strict",
       "\t\tclient_ip_headers Cf-Connecting-Ip X-Forwarded-For",
       "\t}",
     ]);
@@ -54,6 +55,7 @@ describe("trustedProxyLines", () => {
     expect(trustedProxyLines("10.0.0.0/8, nonsense")).toEqual([
       "\tservers {",
       "\t\ttrusted_proxies static 10.0.0.0/8",
+      "\t\ttrusted_proxies_strict",
       "\t\tclient_ip_headers Cf-Connecting-Ip X-Forwarded-For",
       "\t}",
     ]);
