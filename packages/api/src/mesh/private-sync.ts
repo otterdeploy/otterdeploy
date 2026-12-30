@@ -13,7 +13,7 @@ type Intent = Pick<PrivateEndpoint, "id" | "domain" | "clusterId" | "suffix"> & 
   remoteId: string | null;
 };
 
-async function findOwned(client: NetbirdClient, intent: Intent) {
+async function findOwned(client: NetbirdClient, intent: Intent, withdrawing = false) {
   if (intent.remoteId) {
     const remote = await client.getService(intent.remoteId);
     if (remote) {
@@ -27,6 +27,14 @@ async function findOwned(client: NetbirdClient, intent: Intent) {
     (s) => s.domain.toLowerCase() === intent.domain,
   );
   if (!matches.length) return null;
+  // A named request can collide with an independently managed service.
+  // Allow cancelling the unfulfilled request without touching that service.
+  if (
+    withdrawing &&
+    !intent.remoteId &&
+    !matches.some((s) => s.name === "OtterDeploy · " + intent.id)
+  )
+    return null;
   const [match] = matches;
   if (
     !match ||
@@ -126,7 +134,7 @@ export async function suspendRevoked(
 }
 
 export async function withdrawPrivate(client: NetbirdClient, intent: Intent) {
-  const remote = await findOwned(client, intent);
+  const remote = await findOwned(client, intent, true);
   if (!remote) return;
   await disable(client, intent, remote);
   await client.deleteService(remote.id);

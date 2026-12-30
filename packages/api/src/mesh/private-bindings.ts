@@ -19,7 +19,8 @@ import { publicScope } from "../caddy/public-scope";
 import { resolveRuntimeScope } from "../lib/environment/runtime-scope";
 import { networkScopeSuffix, runtimeServiceName } from "../lib/environment/scoping";
 import { PrivateAccessError, UnsafeTargetError } from "./netbird-services";
-import { chooseHttpPort } from "./private-port";
+import { checkPrivateDomain } from "./private-domain";
+import { validateSelection } from "./private-port";
 import {
   type Binding,
   type PrivateProjectRef,
@@ -170,6 +171,7 @@ export async function serviceAccess(ref: EndpointRef) {
       ? {
           enabled: binding.enabled,
           domain: binding.domain,
+          publicRoutes: binding.publicRoutes,
           status: binding.status,
           lastError: binding.lastError,
           port: binding.port,
@@ -194,7 +196,7 @@ export async function saveServiceAccess(
   network: ServiceNetwork,
   allowImport = false,
 ) {
-  await ownedProject(ref, tx);
+  const owner = await ownedProject(ref, tx);
   await tx
     .select({ id: project.id })
     .from(project)
@@ -215,45 +217,40 @@ export async function saveServiceAccess(
   if (existing && !existing.enabled)
     throw new PrivateAccessError("Wait for NetBird to confirm withdrawal.");
   const profile = await activeProfile(tx, ref, network.swarmNetwork);
+  const publicRoutes = network.publicRoutes ?? [];
+  const domainVerifiedAt = await checkPrivateDomain(
+    tx,
+    ref,
+    network,
+    profile.suffix,
+    environmentId ?? owner.environmentId,
+    existing,
+  );
   const requestedPort = network.targetPort ?? null;
   const endpoint = await readEndpoint(tx, { ...key, ...profile });
   const imported = validateSelection(endpoint, ref.child, existing, requestedPort, allowImport);
+  const target = endpoint
+    ? { resourceId: endpoint.resourceId, host: endpoint.host }
+    : { resourceId: null, host: null };
   const values = {
     imported,
+    domainVerifiedAt,
+    publicRoutes,
     ...key,
     ...profile,
     organizationId: ref.organizationId,
-    resourceId: endpoint?.resourceId ?? null,
-    host: endpoint?.host ?? null,
+    ...target,
     requestedPort,
   };
   if (existing) {
     await tx
       .update(netbirdBinding)
-      .set({ ...pending, requestedPort, imported })
+      .set({ ...pending, requestedPort, imported, publicRoutes, domainVerifiedAt })
       .where(where);
   } else {
-    const domain = "app-" + randomUUID().replaceAll("-", "").slice(0, 20) + "." + profile.suffix;
+    const domain =
+      network.domain ??
+      "app-" + randomUUID().replaceAll("-", "").slice(0, 20) + "." + profile.suffix;
     await tx.insert(netbirdBinding).values({ ...values, domain });
   }
-}
-
-function validateSelection(
-  endpoint: Awaited<ReturnType<typeof readEndpoint>>,
-  child: string | undefined,
-  existing: Binding | undefined,
-  requestedPort: number | null,
-  allowImport: boolean,
-) {
-  if (!endpoint && !child) throw new PrivateAccessError("Service not found.");
-  if (existing?.resourceId && endpoint?.resourceId !== existing.resourceId)
-    throw new PrivateAccessError("The original service has changed.");
-  // Only the admin import path can introduce a port absent from metadata.
-  if (endpoint)
-    chooseHttpPort(
-      endpoint.ports,
-      requestedPort,
-      allowImport || (existing?.imported && existing.requestedPort === requestedPort),
-    );
-  return !!endpoint && !endpoint.ports.length && requestedPort !== null;
 }

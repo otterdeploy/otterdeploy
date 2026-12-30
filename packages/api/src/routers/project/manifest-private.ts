@@ -1,7 +1,9 @@
 import type { ResourceId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
+import { netbirdBinding } from "@otterdeploy/db/schema";
 import { Result } from "better-result";
+import { and, eq } from "drizzle-orm";
 
 import type { Change } from "../../stack/manifest";
 import type { ApplyContext } from "./manifest-apply-phases";
@@ -10,6 +12,7 @@ import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { networkScopeSuffix } from "../../lib/environment/scoping";
 import { PrivateAccessError } from "../../mesh/netbird-services";
 import { readEndpoint, setServiceAccess } from "../../mesh/private-bindings";
+import { checkPrivateDomain } from "../../mesh/private-domain";
 import { activeProfile, ownedProject } from "../../mesh/private-project";
 import { networkChanged, type ServiceNetwork } from "../../stack/manifest/network";
 import { deriveServiceNames } from "../service/inputs";
@@ -34,6 +37,21 @@ export async function checkManifestNetwork(
       db.transaction(async (tx) => {
         const owner = await ownedProject(ctx, tx);
         const profile = await activeProfile(tx, ctx, network.swarmNetwork);
+        if (network.domain || network.publicRoutes?.length) {
+          const [existing] = ownerId
+            ? await tx
+                .select()
+                .from(netbirdBinding)
+                .where(
+                  and(
+                    eq(netbirdBinding.ownerId, ownerId),
+                    eq(netbirdBinding.child, ""),
+                    eq(netbirdBinding.projectId, ctx.projectId),
+                  ),
+                )
+            : [];
+          await checkPrivateDomain(tx, ctx, network, profile.suffix, ctx.environmentId, existing);
+        }
         if (ownerId) {
           const endpoint = await readEndpoint(tx, {
             ownerId,
@@ -81,7 +99,9 @@ export async function applyPrivate(
     try: () =>
       setServiceAccess(
         { projectId: ctx.projectId, organizationId: ctx.organizationId, resourceId, child },
-        network,
+        network.enabled === false
+          ? network
+          : { ...network, targetPort: network.targetPort ?? old?.targetPort },
       ),
     catch: (cause) =>
       new ManifestApplySkipError({

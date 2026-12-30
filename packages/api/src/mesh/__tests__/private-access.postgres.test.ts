@@ -1,6 +1,9 @@
 import { db } from "@otterdeploy/db";
 import {
   deployment,
+  environment,
+  project,
+  platformSettings,
   meshNetwork,
   netbirdBinding,
   proxyRoute,
@@ -8,7 +11,7 @@ import {
   servicePort,
   serviceResource,
 } from "@otterdeploy/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -18,15 +21,20 @@ import {
   seedProject,
   uniq,
 } from "../../__tests__/postgres-seed";
+import { desiredEdgeRevision, renderProjectCaddyfile } from "../../caddy";
+import { listNetbirdPublicRoutes } from "../../caddy/netbird-routes";
 import { listEnabledProxyRoutes, listEnabledRoutePlacements } from "../../caddy/queries";
 import { encryptForDomain } from "../../lib/crypto";
+import * as dns from "../../lib/dns-verify";
 import { createComposeRecord } from "../../routers/compose/queries";
 import { applyManifest } from "../../routers/project/manifest-apply";
+import { loadPrivateState } from "../../routers/project/manifest-network-state";
 import { createServiceRecord } from "../../routers/service/queries/service";
 import { manifestSchema } from "../../stack/manifest/schema";
 import { projectNetworkName } from "../../swarm/network-name";
 import { serviceAccess, setServiceAccess } from "../private-bindings";
 import { privateStackSeed } from "../private-compose";
+import { hostnameProof } from "../private-domain";
 import { configureProject } from "../private-project";
 import { reconcileNextPrivate } from "../private-worker";
 import { fakeNetbird } from "./private-fixture";
@@ -401,5 +409,172 @@ describe("private service persistence and worker", () => {
     await db.delete(resource).where(eq(resource.id, stack.resource.id));
     await reconcileNextPrivate(ready);
     expect(await binding()).toBeUndefined();
+  });
+});
+
+describe("same-host NetBird and public paths", () => {
+  const domain = "crm.private.example.test";
+  const publicRoutes = [
+    { path: "/auth/callback", methods: ["GET"] },
+    { path: "/hooks/*", methods: ["POST"], allowedIps: ["192.0.2.0/24"] },
+  ];
+
+  it("requires DNS proof before claiming a name and closes the public side if verification fails", async () => {
+    const { state, endpoint, ref, selection, binding, retry } = await setup();
+    const expected = hostnameProof(ref.projectId, domain);
+    const recordName = "_otterdeploy-verify." + domain;
+    const requested = {
+      ...selection,
+      domain,
+      publicRoutes: [{ path: "/auth/callback", methods: ["GET" as const] }],
+    };
+    const verify = vi.spyOn(dns, "verifyDomainTxt").mockResolvedValue({
+      ok: false,
+      recordName,
+      expected,
+      found: [],
+      reason: "no-record",
+    });
+    try {
+      await expect(setServiceAccess(endpoint, requested)).rejects.toThrow(expected);
+      expect(verify).toHaveBeenCalledWith({ domain, expectedToken: expected });
+      expect(await binding()).toBeUndefined();
+      expect(state.writes).toEqual([]);
+      verify.mockResolvedValue({ ok: true, recordName, expected, found: [expected], reason: "ok" });
+      await setServiceAccess(endpoint, requested);
+      await reconcileNextPrivate(ready);
+      expect(await listNetbirdPublicRoutes(ref.projectId)).toHaveLength(1);
+      await retry();
+      state.offline = true;
+      await reconcileNextPrivate(ready);
+      expect(await listNetbirdPublicRoutes(ref.projectId)).toEqual([]);
+      state.offline = false;
+      await setServiceAccess(endpoint, withdrawal);
+      await reconcileNextPrivate(ready);
+    } finally {
+      verify.mockRestore();
+    }
+  });
+
+  it("only renders verified active targets, preserves the private root and withdraws without rolling", async () => {
+    const { state, endpoint, ref, selection, slug, input, binding } = await setup();
+    await db
+      .update(project)
+      .set({ customDomain: "private.example.test", customDomainVerifiedAt: sql`now()` })
+      .where(eq(project.id, ref.projectId));
+    const apply = (network: unknown) =>
+      applyManifest({
+        ...ref,
+        log,
+        manifest: manifestSchema.parse({
+          project: slug,
+          services: { web: { source: "image", image: input.image, network } },
+        }),
+      });
+    const requested = { ...selection, domain, targetPort: 80, publicRoutes };
+    const routes = () => listNetbirdPublicRoutes(ref.projectId);
+    const before = await desiredEdgeRevision();
+    expect(await apply(requested)).toMatchObject({ skipped: [], rollouts: [] });
+    expect(await routes()).toEqual([]);
+    await reconcileNextPrivate(ready);
+    expect(state.service).toMatchObject({
+      domain,
+      private: true,
+      access_groups: ["admins"],
+      targets: [{ path: "/", host: input.serviceName }],
+    });
+    expect(await routes()).toMatchObject([
+      { domain, publicRoutes, upstreamPort: 80, usesAcme: true },
+    ]);
+    expect((await serviceAccess(endpoint)).binding?.publicRoutes).toEqual(publicRoutes);
+    expect((await loadPrivateState(ref.projectId)).service(endpoint.resourceId).network).toEqual(
+      requested,
+    );
+    expect(await apply(requested)).toMatchObject({ appliedCount: 0, skipped: [], rollouts: [] });
+    const publicRevision = await desiredEdgeRevision();
+    expect(publicRevision).not.toEqual(before);
+    const rendered = await renderProjectCaddyfile(ref.projectId);
+    expect(rendered.caddyfile).toContain("respond 404");
+    expect(rendered.caddyfile).toContain("client_ip 192.0.2.0/24");
+    expect((await listEnabledProxyRoutes()).some((r) => r.domain === domain)).toBe(false);
+    await db
+      .update(environment)
+      .set({ protected: true })
+      .where(eq(environment.id, input.environmentId));
+    expect(await routes()).toEqual([]);
+    await db
+      .update(environment)
+      .set({ protected: false })
+      .where(eq(environment.id, input.environmentId));
+    expect(await apply({ ...selection, publicRoutes: [publicRoutes[0]] })).toMatchObject({
+      skipped: [],
+      rollouts: [],
+    });
+    expect(await routes()).toEqual([]);
+    await reconcileNextPrivate(ready);
+    expect(await routes()).toMatchObject([
+      { domain, publicRoutes: [publicRoutes[0]], upstreamPort: 80 },
+    ]);
+    expect(await desiredEdgeRevision()).not.toEqual(publicRevision);
+    expect(await apply(selection)).toMatchObject({ skipped: [], rollouts: [] });
+    expect(await routes()).toEqual([]);
+    await reconcileNextPrivate(ready);
+    expect(await desiredEdgeRevision()).toEqual(before);
+    expect(await binding()).toMatchObject({
+      domain,
+      status: "active",
+      publicRoutes: [],
+      requestedPort: 80,
+    });
+    expect(state.writes).toEqual(["POST"]);
+    await apply(withdrawal);
+    await reconcileNextPrivate(ready);
+  });
+
+  it("reserves the name in both directions and rejects other suffixes and protected environments", async () => {
+    const { ref, endpoint, selection, route, input } = await setup();
+    await db
+      .update(project)
+      .set({ customDomain: "private.example.test", customDomainVerifiedAt: sql`now()` })
+      .where(eq(project.id, ref.projectId));
+    const requested = {
+      ...selection,
+      domain,
+      publicRoutes: [{ path: "/auth/callback", methods: ["GET" as const] }],
+    };
+    for (const other of [
+      "crm.other.test",
+      "extra.crm.private.example.test",
+      "private.example.test",
+    ]) {
+      await expect(setServiceAccess(endpoint, { ...requested, domain: other })).rejects.toThrow(
+        "directly under",
+      );
+    }
+    const otherRoute = { ...route, resourceId: null, upstreamHost: "od-other", domain };
+    await db.insert(proxyRoute).values(otherRoute);
+    await expect(setServiceAccess(endpoint, requested)).rejects.toThrow("reserved");
+    await db.delete(proxyRoute).where(eq(proxyRoute.domain, domain));
+    await db
+      .update(environment)
+      .set({ protected: true })
+      .where(eq(environment.id, input.environmentId));
+    await expect(setServiceAccess(endpoint, requested)).rejects.toThrow("unprotected");
+    await db
+      .update(environment)
+      .set({ protected: false })
+      .where(eq(environment.id, input.environmentId));
+    await setServiceAccess(endpoint, requested);
+    await expect(db.insert(proxyRoute).values(otherRoute)).rejects.toThrow();
+    await expect(
+      db.insert(platformSettings).values({ id: uniq(), controlPlaneFqdn: domain }),
+    ).rejects.toThrow();
+    await expect(
+      setServiceAccess(endpoint, { ...requested, domain: "new.private.example.test" }),
+    ).rejects.toThrow("Withdraw");
+    await reconcileNextPrivate(ready);
+    await setServiceAccess(endpoint, withdrawal);
+    expect(await listNetbirdPublicRoutes(ref.projectId)).toEqual([]);
+    await reconcileNextPrivate(ready);
   });
 });

@@ -1,5 +1,8 @@
 import type { servicePort } from "@otterdeploy/db/schema";
 
+import type { readEndpoint } from "./private-bindings";
+import type { Binding } from "./private-project";
+
 import { PrivateAccessError } from "./netbird-services";
 type Port = Pick<
   typeof servicePort.$inferSelect,
@@ -26,4 +29,24 @@ export function chooseHttpPort(ports: Port[], requested: number | null, allowImp
   const port = http.length === 1 ? http[0] : primary.length === 1 ? primary[0] : null;
   if (!port) throw new PrivateAccessError("Select one HTTP port or declare a primary HTTP port.");
   return port.containerPort;
+}
+
+export function validateSelection(
+  endpoint: Awaited<ReturnType<typeof readEndpoint>>,
+  child: string | undefined,
+  existing: Binding | undefined,
+  requestedPort: number | null,
+  allowImport: boolean,
+) {
+  if (!endpoint && !child) throw new PrivateAccessError("Service not found.");
+  if (existing?.resourceId && endpoint?.resourceId !== existing.resourceId)
+    throw new PrivateAccessError("The original service has changed.");
+  // Only the admin import path can introduce a port absent from metadata.
+  if (endpoint)
+    chooseHttpPort(
+      endpoint.ports,
+      requestedPort,
+      allowImport || (existing?.imported && existing.requestedPort === requestedPort),
+    );
+  return !!endpoint && !endpoint.ports.length && requestedPort !== null;
 }

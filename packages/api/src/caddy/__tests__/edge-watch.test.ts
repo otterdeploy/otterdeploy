@@ -209,6 +209,22 @@ describe("createEdgeWatch", () => {
     return { watch, advance: (ms: number) => (clock += ms) };
   }
 
+  test("retries a missed node withdrawal without delaying a newer restriction", async () => {
+    const { watch, advance } = scripted([]);
+    const reconcile = vi.fn(async () => ({}));
+    await watch.recordLoaded("rev-1");
+    watch.recordNodeResults([{ outcome: { kind: "failed" } }]);
+    expect((await watch.tick(reconcile, unchangedRoutes)).kind).toBe("in-sync");
+    expect(await watch.tick(reconcile, async () => Result.ok("rev-2"))).toMatchObject({
+      reason: "routes-changed",
+    });
+    advance(2 * EDGE_WATCH_INTERVAL_MS);
+    expect(await watch.tick(reconcile, unchangedRoutes)).toMatchObject({ reason: "node-retry" });
+    watch.recordNodeResults([{ outcome: { kind: "unchanged" } }]);
+    advance(EDGE_WATCH_MAX_BACKOFF_MS);
+    expect((await watch.tick(reconcile, unchangedRoutes)).kind).toBe("in-sync");
+  });
+
   test("reconciles when nothing has been loaded since boot", async () => {
     const { watch } = scripted(["stub"]);
     const reconcile = vi.fn(async () => ({}));

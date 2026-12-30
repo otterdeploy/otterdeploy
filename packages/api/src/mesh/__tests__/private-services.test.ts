@@ -59,6 +59,8 @@ describe("persistent private services", () => {
     await expect(publishPrivate(client, endpoint, async () => {})).rejects.toThrow(
       /already in use/,
     );
+    await withdrawPrivate(client, endpoint);
+    expect(state.service?.name).toBe("portal");
     await expect(withdrawPrivate(client, { ...endpoint, remoteId: "remote" })).rejects.toThrow(
       /ownership/,
     );

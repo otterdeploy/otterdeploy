@@ -7,6 +7,7 @@ import type { CrowdsecConfig, ProxyRouteInput } from "./types";
 import { customDirectiveLines } from "./custom-directives";
 import { buildGlobalBlock } from "./global-block";
 import { buildLayer4Block, buildLayer4SiteBlocks, sanitizeMatcherName } from "./layer4";
+import { publicPathLines, publicPathLogFormat } from "./public-paths";
 import { assertSafeRoute } from "./route-validation";
 
 // Re-exported so existing `./builder` import sites keep working after the
@@ -202,7 +203,8 @@ export function buildHttpBlock(route: ProxyRouteInput, options: HttpBlockOptions
   if (options.edgeLogSink) {
     lines.push("\tlog {");
     lines.push(`\t\toutput net ${options.edgeLogSink}`);
-    lines.push("\t\tformat json");
+    if (route.publicRoutes !== undefined) lines.push(...publicPathLogFormat);
+    else lines.push("\t\tformat json");
     lines.push("\t}");
     // Append the chosen reverse_proxy upstream to each access-log entry: the
     // placeholder resolves at log-write time (after the proxy dials), so the
@@ -219,6 +221,11 @@ export function buildHttpBlock(route: ProxyRouteInput, options: HttpBlockOptions
   // before forward_auth. Identity-blind: blocks banned IPs with 403.
   if (options.crowdsec) {
     lines.push("\tcrowdsec");
+  }
+
+  if (route.publicRoutes !== undefined) {
+    lines.push(...publicPathLines(route.publicRoutes, upstreamOf(route)), "}");
+    return lines.join("\n");
   }
 
   if (route.protected) {

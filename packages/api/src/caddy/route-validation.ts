@@ -69,6 +69,21 @@ function protocolViolation(route: ProxyRouteInput): string | null {
   return null;
 }
 
+function restrictedViolation(route: ProxyRouteInput) {
+  if (
+    route.publicRoutes !== undefined &&
+    (route.type !== "http" ||
+      route.projectId === "control-plane" ||
+      route.protected ||
+      route.customDirectives ||
+      route.routePolicy)
+  ) {
+    return "a restricted site cannot include other handlers";
+  }
+
+  return null;
+}
+
 export function routeValidationError(route: ProxyRouteInput): string | null {
   if (!FQDN.test(route.domain) || route.domain !== route.domain.toLowerCase()) {
     return "route domain is not a canonical DNS name";
@@ -86,6 +101,9 @@ export function routeValidationError(route: ProxyRouteInput): string | null {
 
   const protocol = protocolViolation(route);
   if (protocol) return protocol;
+
+  const restricted = restrictedViolation(route);
+  if (restricted) return restricted;
 
   if (route.routePolicy && !routePolicySchema.safeParse(route.routePolicy).success) {
     return "route policy is invalid";

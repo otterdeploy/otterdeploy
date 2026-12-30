@@ -38,8 +38,8 @@ export function NetBirdNetwork({
   return (
     <>
       <p className="text-muted-foreground">
-        Only devices connected to NetBird in an allowed group can open a service’s NetBird HTTPS
-        address. The proxy forwards requests over the Swarm network to the container's HTTP port.
+        Devices connected to NetBird in an allowed group can reach the full service over HTTPS. The
+        proxy forwards requests over the Swarm network to the container’s HTTP port.
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted-foreground">Allowed groups</dt>
