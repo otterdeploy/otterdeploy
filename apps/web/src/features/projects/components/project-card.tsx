@@ -47,17 +47,24 @@ export function ProjectCard({ orgSlug, project }: Props) {
           className="h-20 w-full"
         />
       </div>
-      <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-        <span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span
+          title={
+            running == null
+              ? "Configured services. Live status is unavailable."
+              : "Running services out of all configured services. Each Compose member counts once."
+          }
+        >
           <b className="text-foreground">{serviceLabel}</b>{" "}
           {services === 1 ? "service" : "services"}
         </span>
-        <span>
-          <b className="text-foreground">{databases}</b>{" "}
+        <span title="Databases created as OtterDeploy resources. Databases in Compose count as services.">
+          <b className="text-foreground">{databases}</b> managed{" "}
           {databases === 1 ? "database" : "databases"}
         </span>
-        <span>
-          <b className="text-foreground">{routes}</b> {routes === 1 ? "route" : "routes"}
+        <span title="Enabled public proxy routes managed by OtterDeploy. Private and external routes are excluded.">
+          <b className="text-foreground">{routes}</b> public proxy{" "}
+          {routes === 1 ? "route" : "routes"}
         </span>
       </div>
     </Link>

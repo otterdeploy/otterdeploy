@@ -1,28 +1,17 @@
-/**
- * How many service/compose resources per project have a live container right
- * now. Split out of projects.ts to keep that file under the line cap.
- */
+import type { Docker } from "@otterdeploy/docker";
 
-import type { ProjectId } from "@otterdeploy/shared/id";
-
-import { Docker } from "@otterdeploy/docker";
-import { canonicalId } from "@otterdeploy/shared/id";
+import { canonicalId, type ProjectId } from "@otterdeploy/shared/id";
 import { withTimeout } from "@otterdeploy/shared/promise";
+import { Result } from "better-result";
 
 import type { OrgRef } from "../scopes";
 
+import { createRequestDockerClient } from "../../lib/docker-client";
+import { isSwarmRuntime } from "../../runtime";
 import { listServiceResourceRefsByOrg } from "./queries";
 
-/**
- * The docker round-trip below is the long pole of project.list (~60-80ms of a
- * ~90ms handler; the rest is a few local Postgres reads). Running counts
- * are display data the UI already treats as eventually-consistent. It
- * refreshes them via polling and org-stream resyncs, so a 3s memo keeps the
- * projects page comfortably under 100ms server-side without changing what any
- * reader can observe for more than one refresh cycle. Failures (null) are
- * evicted immediately so an unreachable daemon is retried on the next call,
- * not remembered for the TTL.
- */
+/** Share a runtime read across page refreshes for three seconds. Evict
+ * failures immediately so the next refresh can retry. */
 const RUNNING_COUNT_TTL_MS = 3_000;
 const runningCountCache = new Map<
   string,
@@ -32,78 +21,76 @@ const runningCountCache = new Map<
 export function countRunningServicesByProject(
   organizationId: OrgRef["organizationId"],
 ): Promise<Map<ProjectId, number> | null> {
-  const now = Date.now();
+  const now = performance.now();
   const hit = runningCountCache.get(organizationId);
   if (hit && hit.expires > now) return hit.value;
 
   const value = countRunningServicesUncached(organizationId);
   runningCountCache.set(organizationId, { expires: now + RUNNING_COUNT_TTL_MS, value });
-  value.then(
-    (counts) => {
-      if (counts === null) runningCountCache.delete(organizationId);
-    },
-    () => runningCountCache.delete(organizationId),
-  );
+  // A slow read can time out after the next refresh has already succeeded.
+  const evict = () => {
+    if (runningCountCache.get(organizationId)?.value === value)
+      runningCountCache.delete(organizationId);
+  };
+  value.then((counts) => {
+    if (counts === null) evict();
+  }, evict);
   return value;
 }
 
-/**
- * How many service/compose resources per project have a live container right
- * now: one grouped `docker ps` over managed containers, matched to the org's
- * service/compose resources by the `otterdeploy.resource.id` label. A compose
- * stack fans out to several containers but is one resource, so it's counted
- * once (the running set is de-duped by resource id). Returns `null` if the
- * runtime can't be reached, so the caller shows configured totals only.
- */
+const MANAGED = { label: ["otterdeploy.managed=true"] };
+const RESOURCE_ID = "otterdeploy.resource.id";
+
+/** A manager's container list only covers its own node. Request the running
+ * task totals for the whole swarm in one call, even on a drained manager. */
+async function runningIds(docker: Docker, projects: ReadonlyMap<string, ProjectId>) {
+  const running = new Set<string>();
+  if (isSwarmRuntime()) {
+    const list = await docker.services.list({ status: true, filters: MANAGED });
+    if (list.isErr()) return null;
+    for (const service of list.value) {
+      const raw = service.Spec?.Labels?.[RESOURCE_ID];
+      if (!raw) continue;
+      const id = canonicalId(raw);
+      if (!projects.has(id)) continue;
+      const status = service.ServiceStatus;
+      // An older daemon can ignore the status option. A missing count is unknown.
+      if (status?.RunningTasks == null) return null;
+      if (status.RunningTasks > 0 && status.DesiredTasks !== 0) running.add(id);
+    }
+  } else {
+    const list = await docker.containers.list({ all: false, filters: MANAGED });
+    if (list.isErr()) return null;
+    for (const container of list.value) {
+      const raw = container.Labels[RESOURCE_ID];
+      if (raw) running.add(canonicalId(raw));
+    }
+  }
+  return running;
+}
+
 async function countRunningServicesUncached(
   organizationId: OrgRef["organizationId"],
 ): Promise<Map<ProjectId, number> | null> {
   const refs = await listServiceResourceRefsByOrg(organizationId);
   if (refs.length === 0) return new Map();
-  const projectOfResource = new Map<string, ProjectId>();
-  for (const ref of refs) projectOfResource.set(ref.id, ref.projectId);
+  const projects = new Map<string, ProjectId>(refs.map((ref) => [ref.id, ref.projectId]));
 
-  let docker: Docker;
-  try {
-    docker = Docker.fromEnv();
-  } catch {
-    return null;
-  }
-  // This sits on the projects-page critical path (project.list awaits it), so
-  // it gets the same treatment as an unreachable daemon: answer late → answer
-  // null, and the UI hides the running fraction. A healthy daemon responds in
-  // tens of milliseconds; five seconds is already pathological.
-  let list;
-  try {
-    list = await withTimeout(
-      docker.containers.list({
-        all: false, // running only
-        filters: { label: ["otterdeploy.managed=true"] },
-      }),
-      5_000,
-      "docker containers.list",
-    );
-  } catch {
-    docker.destroy();
-    return null;
-  }
-  docker.destroy();
-  if (list.isErr()) return null;
-
-  const runningResourceIds = new Set<string>();
-  for (const c of list.value) {
-    const raw = c.Labels["otterdeploy.resource.id"];
-    // Old prefix on containers created before the rename; without this they
-    // never match a resource and read as not-running.
-    const rid = raw ? canonicalId(raw) : raw;
-    if (rid && projectOfResource.has(rid)) runningResourceIds.add(rid);
-  }
+  // The cards can still show configured totals if the runtime is unreachable.
+  const read = await Result.tryPromise(async () => {
+    const docker = createRequestDockerClient();
+    try {
+      return await withTimeout(runningIds(docker, projects), 5_000, "project service status");
+    } finally {
+      docker.destroy();
+    }
+  });
+  if (read.isErr() || read.value === null) return null;
 
   const counts = new Map<ProjectId, number>();
-  for (const rid of runningResourceIds) {
-    const pid = projectOfResource.get(rid);
-    if (pid === undefined) continue;
-    counts.set(pid, (counts.get(pid) ?? 0) + 1);
+  for (const id of read.value) {
+    const projectId = projects.get(id);
+    if (projectId !== undefined) counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
   }
   return counts;
 }

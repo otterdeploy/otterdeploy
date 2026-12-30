@@ -16,7 +16,7 @@ import type { OrganizationId } from "@otterdeploy/shared/id";
 import { db } from "@otterdeploy/db";
 import { project, resource } from "@otterdeploy/db/schema/project";
 import { proxyRoute } from "@otterdeploy/db/schema/proxy-route";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { publicScope } from "../../../caddy/public-scope";
 
@@ -31,19 +31,15 @@ import { publicScope } from "../../../caddy/public-scope";
  * whose `.from()` is the table it actually reads, which also lets the global
  * cache tag and invalidate it on a resource write.
  *
- * `serviceCount` MUST cover the same universe the running tally does.
- * `countRunningServicesByProject` matches live containers across service AND
- * compose resources: otherwise a project whose workloads are compose stacks
- * shows more running than total (a `type='service'`-only count renders `5/0`:
- * the stack's containers count as running, but its `compose` resource isn't in
- * the denominator). Counting `service` + `compose` keeps running ⊆ total.
+ * Compose groups have their own resource rows. Only the member services
+ * run, so both counts use the same service predicate.
  */
 export async function countResourcesByProject(organizationId: OrganizationId) {
   const rows = await db
     .select({
       projectId: resource.projectId,
       databaseCount: sql<number>`count(*) filter (where ${resource.type} = 'database')::int`,
-      serviceCount: sql<number>`count(*) filter (where ${resource.type} in ('service', 'compose'))::int`,
+      serviceCount: sql<number>`count(*) filter (where ${resource.type} = 'service')::int`,
     })
     .from(resource)
     .innerJoin(project, eq(resource.projectId, project.id))
@@ -72,21 +68,11 @@ export async function countEnabledRoutesByProject(organizationId: OrganizationId
   return new Map(rows.map((r) => [r.projectId, r.routeCount]));
 }
 
-/**
- * `(id, projectId)` for every service/compose resource in the org. The project
- * list's "running" tally is computed against these ids: a resource counts as
- * running when at least one managed container carries its
- * `otterdeploy.resource.id` label (see `listProjects`).
- */
+/** Service IDs in this organization, including individual Compose members. */
 export async function listServiceResourceRefsByOrg(organizationId: OrganizationId) {
   return db
     .select({ id: resource.id, projectId: resource.projectId })
     .from(resource)
     .innerJoin(project, eq(resource.projectId, project.id))
-    .where(
-      and(
-        eq(project.organizationId, organizationId),
-        inArray(resource.type, ["service", "compose"]),
-      ),
-    );
+    .where(and(eq(project.organizationId, organizationId), eq(resource.type, "service")));
 }
