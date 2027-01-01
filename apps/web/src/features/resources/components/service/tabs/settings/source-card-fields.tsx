@@ -6,11 +6,11 @@
  * installation, a searchable Combobox for the repository.
  */
 
-import { GithubIcon } from "@hugeicons/core-free-icons";
+import { GithubIcon, GitlabIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useTranslation } from "react-i18next";
 
-import { repoWebUrl } from "@/features/resources/lib/repo-url";
+import { isGitlabRef, repoWebUrl } from "@/features/resources/lib/repo-url";
 import {
   Combobox,
   ComboboxContent,
@@ -70,34 +70,37 @@ export function InstallationField({
 /** Opens the selected repository on its provider. Rendered beside the picker so
  *  "which repo does this build from?" and "take me to it" are the same glance.
  *  Previously the name was shown but there was no way through to the source. */
-function RepoSourceLink({ kind, fullName }: { kind: string | null; fullName: string }) {
-  const href = repoWebUrl(kind, fullName);
+function RepoSourceLink({ fullName }: { fullName: string }) {
+  const onGitlab = isGitlabRef(fullName);
+  const href = repoWebUrl(onGitlab ? "gitlab" : "github", fullName);
   if (!href) return null;
+  const label = `Open ${fullName} on ${onGitlab ? "GitLab" : "GitHub"}`;
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title={`Open ${fullName} on ${kind}`}
-      aria-label={`Open ${fullName} on ${kind}`}
+      title={label}
+      aria-label={label}
       className="group inline-flex size-8 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
     >
-      <HugeiconsIcon icon={GithubIcon} strokeWidth={1.8} className="size-4" />
+      <HugeiconsIcon
+        icon={onGitlab ? GitlabIcon : GithubIcon}
+        strokeWidth={1.8}
+        className="size-4"
+      />
     </a>
   );
 }
 
 export function RepositoryField({
   activeInstallationId,
-  installationKind,
   isLoading,
   options,
   value,
   onChange,
 }: {
   activeInstallationId: string | null;
-  /** Provider of the selected installation ("github"), for the source link. */
-  installationKind: string | null;
   isLoading: boolean;
   options: string[];
   value: string;
@@ -141,7 +144,7 @@ export function RepositoryField({
           </ComboboxContent>
         </Combobox>
       </div>
-      <RepoSourceLink kind={installationKind} fullName={value} />
+      <RepoSourceLink fullName={value} />
     </div>
   );
 }
@@ -150,18 +153,24 @@ export function RepositoryField({
  *  the rest of the source block. Renders its own full-width row — label + hint
  *  spanning the row with the switch pinned right, the same shape as the build
  *  card's "Single-page app" toggle — rather than sitting in BuildFieldRow's
- *  narrow w-40 label column with the switch floating mid-row. */
+ *  narrow w-40 label column with the switch floating mid-row.
+ *
+ *  Previews follow GitHub's pull requests, so a GitLab repo has nothing to
+ *  switch on and the row is not there. */
 export function PreviewsField({
+  repo,
   label,
   hint,
   checked,
   onChange,
 }: {
+  repo: string;
   label: string;
   hint: string;
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
+  if (isGitlabRef(repo)) return null;
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border/40 px-3 py-2.5">
       <div className="flex flex-col">

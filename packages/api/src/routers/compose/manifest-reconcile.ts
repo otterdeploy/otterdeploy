@@ -27,8 +27,8 @@ import { Result } from "better-result";
 
 import type { ComposeManifest } from "../../stack/manifest";
 
-import { fetchBranchHead } from "../../git/github-app";
 import { resolveRepoCloneBinding } from "../../git/repo-binding";
+import { resolveBranchHead } from "../../git/repo-host";
 import { resolveBuildLane } from "../../lib/build-target";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { scopeSuffix } from "../../lib/environment/scoping";
@@ -138,7 +138,7 @@ async function createGitStackFromManifest(
 
   const branch = spec.gitRef?.trim() || "main";
   const headRes = await Result.tryPromise({
-    try: () => fetchBranchHead(installationId, owner, repoName, branch),
+    try: () => resolveBranchHead(installationId, owner, repoName, branch),
     catch: (e) => (e instanceof Error ? e.message : String(e)),
   });
   if (headRes.isErr()) {

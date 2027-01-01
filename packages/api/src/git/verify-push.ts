@@ -1,5 +1,5 @@
 /**
- * What GitHub says about a reported push (./report-push.ts): is the commit on
+ * What the repository's host says about a reported push (./report-push.ts): is the commit on
  * the branch, what did it touch, and has the service moved past it already?
  */
 import type { ResourceId } from "@otterdeploy/shared/id";
@@ -9,11 +9,11 @@ import { deployment } from "@otterdeploy/db/schema";
 import { Result, TaggedError } from "better-result";
 import { and, desc, eq, isNotNull, isNull, notInArray } from "drizzle-orm";
 
+import type { BranchHead } from "./github-app-repos";
 import type { PushedCommit } from "./push-deploys";
 import type { RepoCloneBinding } from "./repo-binding";
 
-import { type BranchHead, fetchBranchHead } from "./github-app-repos";
-import { compareCommits } from "./github-compare";
+import { changedFiles, resolveBranchHead, isAncestor } from "./repo-host";
 
 export class CommitNotOnBranchError extends TaggedError("CommitNotOnBranchError")<{
   message: string;
@@ -34,7 +34,7 @@ export class PushNotAcceptedError extends TaggedError("PushNotAcceptedError")<{
   }
 }
 
-/** The parts of a report GitHub can vouch for. */
+/** The parts of a report the host can vouch for. */
 interface ReportedPush {
   branch: string;
   commit: string;
@@ -47,7 +47,7 @@ export interface VerifiedCommit {
   isHead: boolean;
 }
 
-/** Ask GitHub whether the commit is on the branch, and who made it. */
+/** Ask the host whether the commit is on the branch, and who made it. */
 export async function verifyCommit(
   repo: RepoCloneBinding,
   input: ReportedPush,
@@ -56,7 +56,7 @@ export async function verifyCommit(
   const { githubInstallationId: installationId, owner, repo: name } = repo;
   const lookup = (ref: string): Promise<Result<BranchHead, string>> =>
     Result.tryPromise({
-      try: () => fetchBranchHead(installationId, owner, name, ref),
+      try: () => resolveBranchHead(installationId, owner, name, ref),
       catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
     });
   const verified = (isHead: boolean, details: BranchHead | null): VerifiedCommit => ({
@@ -77,21 +77,21 @@ export async function verifyCommit(
   if (head.value.sha === commit) return Result.ok(verified(true, head.value));
 
   // The branch has moved on since, or the commit was never on it.
-  const compared = await compareCommits({
+  const onBranch = await isAncestor({
     installationId,
     owner,
     repo: name,
     base: commit,
     head: head.value.sha,
   });
-  if (compared.isErr()) {
+  if (onBranch.isErr()) {
     return Result.err(
       new PushNotAcceptedError(
-        `Could not check that the commit is on ${branch}: ${compared.error}`,
+        `Could not check that the commit is on ${branch}: ${onBranch.error}`,
       ),
     );
   }
-  if (compared.value?.status !== "ahead") {
+  if (!onBranch.value) {
     return Result.err(new CommitNotOnBranchError(commit, branch));
   }
   return Result.ok(verified(false, (await lookup(commit)).unwrapOr(null)));
@@ -102,14 +102,14 @@ export async function verifyCommit(
 export async function changedPaths(repo: RepoCloneBinding, input: ReportedPush): Promise<string[]> {
   // All zeroes is git's "there was no commit before": a new branch.
   if (!input.before || /^0+$/.test(input.before)) return [];
-  const compared = await compareCommits({
+  const files = await changedFiles({
     installationId: repo.githubInstallationId,
     owner: repo.owner,
     repo: repo.repo,
     base: input.before,
     head: input.commit,
   });
-  return compared.unwrapOr(null)?.files ?? [];
+  return files ?? [];
 }
 
 /** The commit the service last deployed (or is deploying), if any. */
@@ -145,15 +145,15 @@ export async function isNewer(
   commit: string,
 ): Promise<Result<boolean, PushNotAcceptedError>> {
   if (deployed === null || deployed === commit) return Result.ok(false);
-  const compared = await compareCommits({
+  const newer = await isAncestor({
     installationId: repo.githubInstallationId,
     owner: repo.owner,
     repo: repo.repo,
     base: commit,
     head: deployed,
   });
-  return compared
-    .map((comparison) => comparison?.status === "ahead")
+  return newer
+    .map((known) => known === true)
     .mapError(
       (reason) =>
         new PushNotAcceptedError(`Could not compare the commit with what is deployed: ${reason}`),

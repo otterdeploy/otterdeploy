@@ -12,8 +12,8 @@
  *
  *   - It reaches only services in its own organization, and only in the
  *     projects its key was made for.
- *   - GitHub is asked whether the commit is on the branch. When GitHub cannot
- *     be asked, nothing is built.
+ *   - The repository's host (GitHub, or the connected GitLab) is asked whether
+ *     the commit is on the branch. When it cannot be asked, nothing is built.
  *   - Repeating a report starts nothing new, and a report that arrives after a
  *     newer commit was deployed does not take the service back to an old one.
  */
@@ -30,8 +30,9 @@ import { db } from "@otterdeploy/db";
 import { deployment, gitRepo, project, resource, serviceResource } from "@otterdeploy/db/schema";
 import { idSchema } from "@otterdeploy/shared/id";
 import { Result, TaggedError } from "better-result";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, ne, not, sql } from "drizzle-orm";
 
+import { GITLAB_KEY_PREFIX } from "./gitlab-ids";
 import {
   branchFollowers,
   type PendingBuild,
@@ -55,8 +56,10 @@ import { matchesWatchPatterns } from "./watch-match";
 class RepositoryNotFollowedError extends TaggedError("RepositoryNotFollowedError")<{
   message: string;
 }>() {
-  constructor(repository: string) {
-    super({ message: `No service this key may deploy builds from ${repository}.` });
+  constructor({ repository, host }: Pick<ReportPushInput, "repository" | "host">) {
+    const named = host ? `${host}/${repository}` : repository;
+    const hint = host ? "" : ' A GitLab repository has to be reported with its "host".';
+    super({ message: `No service this key may deploy builds from ${named}.${hint}` });
   }
 }
 
@@ -82,8 +85,12 @@ interface ReportPushInput {
   organizationId: OrganizationId;
   /** The projects the caller is confined to, or null for the organization. */
   projectIds: readonly string[] | null;
-  /** `owner/name`. */
+  /** `owner/name`, or a GitLab project's `group/…/name`. */
   repository: string;
+  /** Where it is hosted, e.g. `git.example.com`. Without it a report means
+   *  what it meant before GitLab could be connected, and never a GitLab
+   *  repository: the same name can exist on both. */
+  host?: string;
   branch: string;
   /** Full commit id. */
   commit: string;
@@ -99,6 +106,16 @@ function withinProjects(projectIds: readonly string[] | null) {
   return inArray(project.id, ids);
 }
 
+/** Which host's repositories a report is about. A GitLab only ever answers for
+ *  the repositories connected through it, and everything else is GitHub's, so
+ *  naming any other host matches nothing. */
+function onReportedHost(host: string | undefined) {
+  const gitlab = like(gitRepo.providerRepoId, `${GITLAB_KEY_PREFIX}%`);
+  if (host === undefined) return not(gitlab);
+  const sameHost = eq(sql`lower(split_part(${gitRepo.cloneUrl}, '/', 3))`, host.toLowerCase());
+  return host.toLowerCase() === "github.com" ? and(not(gitlab), sameHost) : and(gitlab, sameHost);
+}
+
 /** The repo rows this caller has a service on. One name can have two rows: the
  *  GitHub App's, and one connected by its public URL. */
 async function followedRepos(input: ReportPushInput) {
@@ -111,6 +128,7 @@ async function followedRepos(input: ReportPushInput) {
     .where(
       and(
         eq(sql`lower(${gitRepo.fullName})`, input.repository.toLowerCase()),
+        onReportedHost(input.host),
         eq(project.organizationId, input.organizationId),
         withinProjects(input.projectIds),
       ),
@@ -293,7 +311,7 @@ export async function reportPush(
 ): Promise<Result<ReportedService[], ReportPushError>> {
   return Result.gen(async function* () {
     const repos = await followedRepos(input);
-    if (repos.length === 0) return Result.err(new RepositoryNotFollowedError(input.repository));
+    if (repos.length === 0) return Result.err(new RepositoryNotFollowedError(input));
     const reported: ReportedService[] = [];
     for (const row of repos) {
       const followers = await ownFollowers(row, input);

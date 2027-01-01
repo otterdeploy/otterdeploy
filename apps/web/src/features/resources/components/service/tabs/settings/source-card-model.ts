@@ -16,6 +16,7 @@ import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 
+import { isGitlabRef } from "@/features/resources/lib/repo-url";
 import { orpc } from "@/shared/server/orpc";
 
 type ManifestGet = Awaited<ReturnType<typeof orpc.project.manifest.get.call>>;
@@ -79,24 +80,30 @@ export function useSourceFormState(
   });
 }
 
-/**
- * The picked git installation, defaulting to the first one once the list loads.
- * Adjusted in render. React bails out when the value is unchanged, so this
- * self-limits instead of chaining an extra render through an effect.
- */
-export function useActiveInstallation(installations: readonly { id: string }[]) {
-  const [activeInstallationId, setActiveInstallationId] = useState<string | null>(null);
-  if (!activeInstallationId && installations.length > 0) {
-    setActiveInstallationId(installations[0]?.id ?? null);
-  }
-  return [activeInstallationId, setActiveInstallationId] as const;
+/** The installation to open the card on: the first one on the host the saved
+ *  repo is on, so a GitLab-bound service does not open on GitHub's list. */
+export function defaultInstallation(
+  installations: readonly { id: string; kind: string }[],
+  savedRepo: string,
+): string | null {
+  const wanted = isGitlabRef(savedRepo) ? "gitlab" : "github";
+  return (installations.find((i) => i.kind === wanted) ?? installations[0])?.id ?? null;
+}
+
+/** The picked git installation, or the default one until somebody picks. */
+export function useActiveInstallation(
+  installations: readonly { id: string; kind: string }[],
+  savedRepo: string,
+) {
+  const [picked, setPicked] = useState<string | null>(null);
+  return [picked ?? defaultInstallation(installations, savedRepo), setPicked] as const;
 }
 
 /** Repo choices for the picker. The currently-bound repo is always selectable
  *  even when it lives in a different installation than the active one (or is a
  *  public-URL repo), so opening the card can never silently drop the binding. */
-export function repoOptions(repos: readonly { fullName: string }[] | undefined, repo: string) {
-  const base = (repos ?? []).map((r) => r.fullName);
+export function repoOptions(repos: readonly { ref: string }[] | undefined, repo: string) {
+  const base = (repos ?? []).map((r) => r.ref);
   return repo && !base.includes(repo) ? [repo, ...base] : base;
 }
 
@@ -104,29 +111,32 @@ export function repoOptions(repos: readonly { fullName: string }[] | undefined, 
  *  git.inspectRepo). Unresolvable (repo in another installation) → null, and the
  *  picker shows its own disabled "(no repo bound)" state. */
 export function boundRepoId(
-  repos: readonly { id: string; fullName: string }[] | undefined,
+  repos: readonly { id: string; ref: string }[] | undefined,
   repo: string,
 ) {
-  return repos?.find((r) => r.fullName === repo)?.id ?? null;
+  return repos?.find((r) => r.ref === repo)?.id ?? null;
 }
 
 /**
  * The Source card's one-line promise about what deploys this service. Only a
- * repo bound through a connected installation has a push webhook; a repo
- * bound by public URL builds when someone clicks Deploy, which is what the
+ * repo bound through the GitHub App has a push webhook; for one on a connected
+ * GitLab a CI job has to report the push; a repo bound by public URL builds when someone clicks Deploy, which is what the
  * wizard told the operator when they bound it. The card used to say
  * "pushing to its branch deploys it" for both. Unknown (the
  * live view still loading, or a staged create) promises neither.
  */
 export function sourceDescriptionKey(
-  trigger: "push" | "manual" | null | undefined,
+  trigger: "push" | "ci" | "manual" | null | undefined,
 ):
   | "resources.source.description"
+  | "resources.source.descriptionCi"
   | "resources.source.descriptionManual"
   | "resources.source.descriptionUnknown" {
   switch (trigger) {
     case "push":
       return "resources.source.description";
+    case "ci":
+      return "resources.source.descriptionCi";
     case "manual":
       return "resources.source.descriptionManual";
     default:

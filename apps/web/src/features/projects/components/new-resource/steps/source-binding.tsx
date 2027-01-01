@@ -17,7 +17,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import { toast } from "sonner";
 
-import { SvglLogo } from "@/shared/components/brand/svgl-logo";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
@@ -54,7 +53,9 @@ export function useBindingSummary(projectSlug: string): {
 
   const providersQuery = useQuery(orpc.git.list.queryOptions({ input: undefined }));
   const providers = providersQuery.data ?? [];
-  const installations = providers.flatMap((p) => p.installations);
+  const installations = providers.flatMap((p) =>
+    p.installations.map((inst) => ({ ...inst, kind: p.kind })),
+  );
   const activeInstallationId = installations[0]?.id ?? null;
 
   const reposQuery = useQuery(
@@ -71,7 +72,7 @@ export function useBindingSummary(projectSlug: string): {
   } | null>(null);
 
   const boundRepoFullNameByGitRepoId: Record<string, string> = {};
-  for (const r of repos) boundRepoFullNameByGitRepoId[r.id] = r.fullName;
+  for (const r of repos) boundRepoFullNameByGitRepoId[r.id] = r.ref;
   if (justBound) {
     boundRepoFullNameByGitRepoId[justBound.repoId] = justBound.fullName;
   }
@@ -86,6 +87,7 @@ export function useBindingSummary(projectSlug: string): {
       id: i.id,
       accountLogin: i.accountLogin,
       accountType: i.accountType,
+      kind: i.kind,
     })),
   };
 }
@@ -151,7 +153,7 @@ export function BindingSummary(props: BindingSummaryProps) {
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold">Deploy from a repository</div>
             <p className="mt-1 text-[12px] text-muted-foreground">
-              Pick a repo from your connected GitHub App, or paste a public URL, with no detour to
+              Pick a repo from a connected Git provider, or paste a public URL, with no detour to
               Settings needed.
             </p>
           </div>
@@ -187,12 +189,16 @@ function NoProviderCard(props: BindingSummaryProps) {
     <Card className="mt-2.5 rounded-md">
       <CardContent className="flex flex-col gap-4 py-4">
         <div className="flex items-start gap-3">
-          <SvglLogo search="GitHub" fallback="GitHub" size={24} />
+          <HugeiconsIcon
+            icon={GitBranchIcon}
+            strokeWidth={2}
+            className="size-5 shrink-0 text-muted-foreground"
+          />
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold">No git provider connected</div>
             <p className="mt-1 text-[12px] text-muted-foreground">
-              Connect the GitHub App for private repos + push deploys. For a public repo, paste its
-              URL below. No app install needed.
+              Connect GitHub or GitLab for private repos + push deploys. For a public repo, paste
+              its URL below. No connection needed.
             </p>
             <Link
               to="/$orgSlug/workspace/git"
@@ -204,7 +210,7 @@ function NoProviderCard(props: BindingSummaryProps) {
               }}
               className="mt-2 inline-block text-[12px] font-medium underline"
             >
-              Connect GitHub →
+              Connect a Git provider →
             </Link>
           </div>
         </div>
@@ -239,7 +245,7 @@ function PublicRepoCTA({
       if (!projectId) return;
       // Repo binds to the SERVICE now (via onBound → service create), not the
       // project.
-      onBound(repo.id, repo.fullName);
+      onBound(repo.id, repo.ref);
       setUrl("");
       toast.success(`Bound to ${repo.fullName}`);
     },

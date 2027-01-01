@@ -24,6 +24,7 @@
  *   git_provider.client_secret_ciphertext         -> domain "git-secrets"
  *   git_provider.webhook_secret_ciphertext        -> domain "git-secrets"
  *   git_provider.private_key_pem_ciphertext       -> domain "git-secrets"
+ *   git_installation.access_token_ciphertext      -> domain "git-secrets"
  *   project_env_var.value  (ciphertext rows)       -> domain "env-vars"
  *   service_env_var.value  (ciphertext rows)       -> domain "env-vars"
  *   compose_child_env.file_env                     -> domain "env-vars"
@@ -66,7 +67,7 @@
 import { db } from "@otterdeploy/db";
 import { containerRegistry } from "@otterdeploy/db/schema";
 import { customCertificate } from "@otterdeploy/db/schema/certificates";
-import { gitProvider } from "@otterdeploy/db/schema/git";
+import { gitInstallation, gitProvider } from "@otterdeploy/db/schema/git";
 import { composeChildEnv, projectEnvVar, serviceEnvVar } from "@otterdeploy/db/schema/project";
 import { sshKey } from "@otterdeploy/db/schema/ssh-key";
 import { eq } from "drizzle-orm";
@@ -227,6 +228,24 @@ async function rotateGitProviders(): Promise<RotateSummary[]> {
   ];
 }
 
+// git_installation.access_token_ciphertext: GitLab access tokens.
+async function rotateGitInstallations(): Promise<RotateSummary> {
+  const rows = await db
+    .select({ id: gitInstallation.id, value: gitInstallation.accessTokenCiphertext })
+    .from(gitInstallation);
+  return rotateColumn({
+    table: "git_installation.access_token_ciphertext",
+    domain: "git-secrets",
+    rows,
+    writeBack: (id, value) =>
+      db
+        .update(gitInstallation)
+        .set({ accessTokenCiphertext: value })
+        .where(eq(gitInstallation.id, id))
+        .then(),
+  });
+}
+
 // project_env_var.value: every ciphertext row (od-3pp7 encrypts all env
 // values at rest). Rows still in pre-backfill plaintext are not this
 // script's job — `encrypt:env-vars` envelopes them first.
@@ -286,6 +305,7 @@ async function rotateEveryColumn(): Promise<RotateSummary[]> {
     await rotateContainerRegistries(),
     await rotateCustomCertificates(),
     ...(await rotateGitProviders()),
+    await rotateGitInstallations(),
     await rotateProjectEnvVars(),
     await rotateServiceEnvVars(),
     await rotateComposeChildEnv(),

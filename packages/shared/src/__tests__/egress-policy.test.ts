@@ -5,11 +5,13 @@ import { describe, expect, mock, test } from "bun:test";
 import { createServer } from "node:http";
 
 import {
+  APPROVED_HOST_PRIVATE_RANGES,
   assertAllowedEgressUrl,
   EGRESS_USER_AGENT,
   EgressPolicyError,
   egressFetch,
   isForbiddenEgressAddress,
+  PRIVATE_METADATA_ADDRESSES,
   resolveEgressAddresses,
 } from "../egress-policy";
 
@@ -483,5 +485,34 @@ describe("egressFetch over a real socket", () => {
     } finally {
       await stop();
     }
+  });
+});
+
+describe("the ranges one approved host may be on", () => {
+  const policy = {
+    allowAddresses: APPROVED_HOST_PRIVATE_RANGES,
+    denyAddresses: [...PRIVATE_METADATA_ADDRESSES, "10.0.0.9"],
+  };
+
+  test.each(["10.0.0.1", "100.70.1.2", "172.31.0.4", "192.168.1.1", "fd12::1"])(
+    "opens LAN and VPN address %s",
+    (address) => {
+      expect(isForbiddenEgressAddress(address, policy)).toBe(false);
+    },
+  );
+
+  test.each([
+    "127.0.0.1",
+    "::1",
+    "0.0.0.0",
+    "169.254.169.254",
+    "fe80::1",
+    "224.0.0.1",
+    "::ffff:10.0.0.1",
+    "100.100.100.200",
+    "fd00:ec2::254",
+    "10.0.0.9",
+  ])("keeps %s closed", (address) => {
+    expect(isForbiddenEgressAddress(address, policy)).toBe(true);
   });
 });

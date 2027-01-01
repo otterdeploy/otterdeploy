@@ -120,14 +120,19 @@ describe("git router tenant scope (od-5j8.8)", () => {
       defaultBranch: "main",
       isPrivate: true,
       cloneUrl: "https://github.com/acme/private-app.git",
+      providerRepoId: "public:github.com/acme/private-app",
       // Public-repo shape (no installation): getRepoForOrg is mocked, so the
-      // handler only reads fullName/defaultBranch off this row.
+      // handler only reads the name and the default branch off this row.
       installationId: null,
       providerOrganizationId: null,
     });
     const client = createProcedureClient(gitRouter.getRepo, { context: sessionContext(orgB) });
 
     const result = await client({ gitRepoId: victimRepoId });
-    expect(result).toEqual({ fullName: "acme/private-app", defaultBranch: "main" });
+    expect(result).toEqual({
+      fullName: "acme/private-app",
+      ref: "acme/private-app",
+      defaultBranch: "main",
+    });
   });
 });

@@ -1828,6 +1828,7 @@
     "source": {
       "title": "Origen",
       "description": "Desde dónde se construye este servicio. Un push a su rama lo despliega.",
+      "descriptionCi": "Desde dónde se construye este servicio. Lo despliega un job de CI que informa del push; si no, haz clic en Deploy.",
       "descriptionManual": "Desde dónde se construye este servicio. Vinculado por URL pública, así que no hay webhook de push: se despliega cuando haces clic en Deploy.",
       "descriptionUnknown": "Desde dónde se construye este servicio.",
       "installation": "Instalación",

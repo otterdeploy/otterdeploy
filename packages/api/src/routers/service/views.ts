@@ -12,6 +12,7 @@ import { db } from "@otterdeploy/db";
 import { gitRepo } from "@otterdeploy/db/schema/git";
 import { eq } from "drizzle-orm";
 
+import { isGitlabRepo } from "../../git/gitlab-ids";
 import { withPromotedPrimary } from "../../lib/primary-port";
 import { runtime as activeRuntime } from "../../runtime";
 import { type SwarmServiceRuntime } from "../../swarm";
@@ -200,17 +201,22 @@ export function normalizePorts(ports: PortInput[]) {
 // View mappers
 // ---------------------------------------------------------------------------
 
-export type DeployTrigger = "push" | "manual";
+export type DeployTrigger = "push" | "ci" | "manual";
 
 /**
  * What deploys a git-built service. A repo bound through a connected
  * installation gets the provider's push webhook, so a commit to its branch
  * deploys it. A repo bound by public URL has no installation and no webhook:
  * it builds only when someone clicks Deploy. The panel used to promise
- * "pushing to its branch deploys it" for both.
+ * "pushing to its branch deploys it" for both. A GitLab repo has no webhook
+ * either, but a CI job can report its pushes (git/report-push.ts).
  */
-export function deployTriggerFromRepo(repo: { installationId: string | null }): DeployTrigger {
-  return repo.installationId ? "push" : "manual";
+export function deployTriggerFromRepo(repo: {
+  installationId: string | null;
+  providerRepoId: string;
+}): DeployTrigger {
+  if (!repo.installationId) return "manual";
+  return isGitlabRepo(repo) ? "ci" : "push";
 }
 
 async function deployTriggerOf(service: {
@@ -219,7 +225,7 @@ async function deployTriggerOf(service: {
 }): Promise<DeployTrigger | null> {
   if (service.source !== "git" || !service.gitRepoId) return null;
   const [repo] = await db
-    .select({ installationId: gitRepo.installationId })
+    .select({ installationId: gitRepo.installationId, providerRepoId: gitRepo.providerRepoId })
     .from(gitRepo)
     .where(eq(gitRepo.id, service.gitRepoId))
     .limit(1);

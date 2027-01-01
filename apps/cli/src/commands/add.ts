@@ -1,5 +1,6 @@
 import type { Manifest } from "@otterdeploy/api/manifest";
 
+import { parseRepoRef } from "@otterdeploy/shared/repo-ref";
 import { defineCommand } from "citty";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -71,7 +72,10 @@ const addService = defineCommand({
       type: "boolean",
       description: "Build from this local directory, uploaded on `deploy` (no git)",
     },
-    repo: { type: "string", description: 'Git repo as "owner/name" (with --git)' },
+    repo: {
+      type: "string",
+      description: 'Git repo as "owner/name", or "host/group/name" on GitLab (with --git)',
+    },
     branch: { type: "string", description: "Branch whose pushes deploy (with --git)" },
     "source-subdir": { type: "string", description: "Build path within the git repo" },
     port: { type: "string", description: "Container port (HTTP, primary)" },
@@ -93,9 +97,10 @@ const addService = defineCommand({
       abort("--repo/--branch only apply to git services. Pass --git as well.");
     }
     if (args.repo) {
-      const parts = args.repo.split("/");
-      if (parts.length !== 2 || parts.some((p) => !p)) {
-        abort(`--repo must be "owner/name", got: ${args.repo}`);
+      if (!parseRepoRef(args.repo)) {
+        abort(
+          `--repo must be "owner/name", or "host/group/name" for a GitLab repository, got: ${args.repo}`,
+        );
       }
     }
 

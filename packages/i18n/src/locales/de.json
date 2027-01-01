@@ -1828,6 +1828,7 @@
     "source": {
       "title": "Quelle",
       "description": "Woraus dieser Service gebaut wird. Ein Push auf seinen Branch deployt ihn.",
+      "descriptionCi": "Woraus dieser Service gebaut wird. Ein CI-Job, der den Push meldet, deployt ihn; sonst klicke auf Deploy.",
       "descriptionManual": "Woraus dieser Service gebaut wird. Per öffentlicher URL gebunden, also ohne Push-Webhook: Er wird deployt, wenn du auf Deploy klickst.",
       "descriptionUnknown": "Woraus dieser Service gebaut wird.",
       "installation": "Installation",

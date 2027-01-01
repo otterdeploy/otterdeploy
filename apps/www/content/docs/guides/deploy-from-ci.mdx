@@ -1,7 +1,7 @@
 ---
 title: Deploy on push without a public address
 seoTitle: Deploy on push from CI on a private network
-description: Report pushes to Otterdeploy from a CI job on your own network, with an API key that can do nothing else, when GitHub's webhook cannot reach it.
+description: Report pushes to Otterdeploy from a CI job on your own network, with an API key that can do nothing else, when GitHub's webhook cannot reach it or the code is on GitLab.
 ---
 
 [Push to deploy](/docs/guides/services#push-to-deploy) normally starts with a
@@ -12,6 +12,9 @@ for every service that follows the branch.
 
 Nothing has to reach the control plane from the internet. The control plane
 still needs to reach GitHub, to clone the code and to check what was reported.
+
+A repository on a connected GitLab [works the same way](#from-gitlab-ci), and
+always needs this job: GitLab sends Otterdeploy no webhook.
 
 ## 1. Make a key that can only do this
 
@@ -66,8 +69,31 @@ jobs:
   this repository.
 </Callout>
 
+### From GitLab CI
+
+Save the key as the masked, protected CI/CD variable `OTTERDEPLOY_PUSH_KEY` and
+the address as `OTTERDEPLOY_URL`. A GitLab repository has to be reported with
+its `host`, because GitHub can have one of the same name:
+
+```yaml
+report-push:
+  stage: deploy
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - |
+      curl --fail-with-body --silent --show-error --retry 5 --retry-delay 10 \
+        -H "Authorization: Bearer $OTTERDEPLOY_PUSH_KEY" -H "Content-Type: application/json" \
+        --data "{\"host\":\"$CI_SERVER_FQDN\",\"repository\":\"$CI_PROJECT_PATH\",\"branch\":\"$CI_COMMIT_BRANCH\",\"commit\":\"$CI_COMMIT_SHA\",\"before\":\"$CI_COMMIT_BEFORE_SHA\"}" \
+        "$OTTERDEPLOY_URL/api/reference/git/pushes"
+```
+
+`CI_SERVER_FQDN` needs GitLab 16.10 or later. Write the host out on an older one.
+
+### From anything else
+
 Any other CI works too: it is one `POST` with `repository`, `branch` and the
-full 40-character `commit`. `before`, the commit the branch pointed at
+full 40-character `commit`, plus the `host` for GitLab. `before`, the commit the branch pointed at
 previously, is optional. It lets
 [`watchPatterns`](/docs/reference/manifest#builds) skip services the push didn't
 touch; without it, everything on the branch is built.
@@ -87,8 +113,8 @@ that follows the branch:
 | Status | Meaning |
 | --- | --- |
 | `404` | No service in the key's projects builds from that repository |
-| `422` | The commit isn't on that branch, according to GitHub |
-| `503` | GitHub or the build queue couldn't be reached. `curl` retries this by itself |
+| `422` | The commit isn't on that branch, according to GitHub or your GitLab |
+| `503` | GitHub, your GitLab or the build queue couldn't be reached. `curl` retries this by itself |
 
 Reporting the same push twice starts one build, so the job is safe to re-run.
 If the build itself failed, running the job again tries it again.

@@ -86,7 +86,7 @@ leave it idle past its deadline and it is reaped hourly.
 ```text
 organisation
 ├── servers            (Swarm managers and workers)
-├── git connections    (a GitHub App installation)
+├── git connections    (a GitHub App installation or a GitLab access token)
 ├── backup destinations
 └── projects
     ├── environment variables
@@ -105,7 +105,7 @@ Kept here rather than left for you to discover after installing:
 | Not built | What that means in practice |
 | --- | --- |
 | ZFS copy-on-write PostgreSQL branches | Previews branch PostgreSQL by logical copy. An explicit `zfs` request falls back to `copy` with a logged warning |
-| GitLab and other git sources | Only a GitHub App installation can be a deploy source. GitLab exists elsewhere in the product (as a container registry and a sign-in provider) but not as a place to build from |
+| Other git sources | GitHub and GitLab can be deploy sources. Gitea, Forgejo and Bitbucket can't; a public repository on one can't either, because the head of a branch is looked up on GitHub |
 | Cloudflare Domain Connect | The one-click relay isn't built. Cloudflare DNS **is** supported with an API token: list zones, and auto-configure the base and control-plane domain records |
 
 Each has a design document in the repository. Trust the code over the document.

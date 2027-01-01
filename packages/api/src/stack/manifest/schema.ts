@@ -19,6 +19,7 @@ import { BUILD_RUNNERS, DOCKERFILE_CONTEXT_MODES } from "@otterdeploy/shared/bui
  * for docker-stack escape hatch + local-dev use cases.
  */
 import { ID_PREFIX, zSlug } from "@otterdeploy/shared/id";
+import { parseRepoRef } from "@otterdeploy/shared/repo-ref";
 import * as z from "zod";
 
 import { networkFields } from "./network";
@@ -296,7 +297,9 @@ const imageServiceSchema = serviceCommonSchema.extend({
 
 const gitServiceSchema = serviceCommonSchema.extend({
   source: z.literal("git"),
-  // Portable repo reference: "owner/repo". Resolved to the internal git_repo
+  // Portable repo reference: "owner/repo", or with its host in front
+  // ("git.example.com/group/repo") for a repo on a connected GitLab, because
+  // both hosts can have one of the same name. Resolved to the internal git_repo
   // row by fullName within the org's installations on apply, so no opaque id
   // lands on disk (mirrors compose's portable `gitRepoUrl`). A public repo
   // connected by URL also has a fullName and resolves the same way. Optional:
@@ -306,8 +309,8 @@ const gitServiceSchema = serviceCommonSchema.extend({
   repo: z
     .string()
     .min(1)
-    .refine((v) => v.split("/").length === 2 && v.split("/").every(Boolean), {
-      error: 'repo must be "owner/name"',
+    .refine((v) => parseRepoRef(v) !== null, {
+      error: 'repo must be "owner/name", or "host/group/name" for a GitLab repository',
     })
     .optional(),
   // Branch whose pushes deploy this service. Optional. Falls back to the

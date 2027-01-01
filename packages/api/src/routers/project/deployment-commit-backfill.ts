@@ -24,11 +24,13 @@ import type { DeploymentId, ResourceId } from "@otterdeploy/shared/id";
 import { db } from "@otterdeploy/db";
 import { gitRepo } from "@otterdeploy/db/schema/git";
 import { deployment, serviceResource } from "@otterdeploy/db/schema/project";
+import { splitRepoPath } from "@otterdeploy/shared/repo-ref";
 import { Result } from "better-result";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
-import { fetchBranchHead } from "../../git/github-app";
+import { hostKeyOf } from "../../git/gitlab-ids";
 import { resolveInstallationId } from "../../git/installation-id";
+import { resolveBranchHead } from "../../git/repo-host";
 
 /** Most commits to resolve in one pass. A panel shows a page of history; the
  *  rest fill in as they're viewed. */
@@ -71,20 +73,25 @@ export async function backfillCommitMeta(
   if (!svc?.gitRepoId) return filled;
 
   const [repo] = await db
-    .select({ fullName: gitRepo.fullName, installationId: gitRepo.installationId })
+    .select({
+      fullName: gitRepo.fullName,
+      installationId: gitRepo.installationId,
+      providerRepoId: gitRepo.providerRepoId,
+    })
     .from(gitRepo)
     .where(eq(gitRepo.id, svc.gitRepoId))
     .limit(1);
   if (!repo) return filled;
-  const [owner, name] = repo.fullName.split("/");
-  if (!owner || !name) return filled;
-  const installationId = await resolveInstallationId(repo.installationId);
+  const path = splitRepoPath(repo.fullName);
+  if (!path) return filled;
+  const { owner, name } = path;
+  const installationId = hostKeyOf(repo, await resolveInstallationId(repo.installationId));
 
   // One lookup per distinct commit, not per deployment.
   const shas = [...new Set(missing.map((r) => r.gitSha))].slice(0, MAX_LOOKUPS);
   for (const sha of shas) {
     const head = await Result.tryPromise({
-      try: () => fetchBranchHead(installationId, owner, name, sha),
+      try: () => resolveBranchHead(installationId, owner, name, sha),
       catch: (cause) => cause,
     });
     if (head.isErr()) continue;

@@ -18,7 +18,7 @@ export const projectSlugOf = (name: string): string => {
 export function defaultProjectName(state: GuideState): string {
   if (state.projectName) return state.projectName;
   const first = state.repoIds.map((id) => state.findings[id]).find((f) => f && !f.error);
-  return first ? (first.fullName.split("/")[1] ?? first.fullName) : "my-project";
+  return first ? (first.fullName.split("/").at(-1) ?? first.fullName) : "my-project";
 }
 
 /** A random value for a generated secret: 64 url-safe characters. */

@@ -6,9 +6,9 @@
 import type { ResourceId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
-import { deployment, serviceResource } from "@otterdeploy/db/schema/project";
+import { serviceResource } from "@otterdeploy/db/schema/project";
 import { Result } from "better-result";
-import { and, eq, isNotNull, like, notExists } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { RolloutTiming } from "../service/handlers";
 import type {
@@ -31,6 +31,9 @@ import {
 } from "./manifest-apply-services";
 import { lookupServiceId } from "./manifest-apply-support";
 import { applyPrivate, checkManifestNetwork, networkingOnly } from "./manifest-private";
+import { movesHostOnly, switchServiceHost } from "./manifest-source-switch";
+
+export { unbuiltGitServices } from "./manifest-apply-unbuilt";
 
 interface ServiceOutcome {
   result: Result<ServiceApplied, ManifestApplySkipError>;
@@ -121,6 +124,40 @@ function tallyServices(outcomes: (ServiceOutcome | null)[]): PhaseContribution {
   return { applied, skipped, rollouts };
 }
 
+/** The write an update needs: none of its own, a move to another host, or the
+ *  full patch. */
+async function applyUpdate(
+  ctx: ApplyContext,
+  change: Change,
+  spec: ServiceManifest,
+  resourceId: ResourceId,
+  env: Array<{ key: string; value: string }>,
+  buildEnqueued: boolean,
+): Promise<Result<ServiceApplied, ManifestApplySkipError>> {
+  // A network change by itself doesn't restart a service.
+  const networkChange = networkingOnly(change);
+  if (networkChange && !change.details?.hasEnvChanges) {
+    return Result.ok({ resourceId, deploymentId: null });
+  }
+  const target = {
+    projectId: ctx.projectId,
+    organizationId: ctx.organizationId,
+    name: change.name,
+    resourceId,
+    spec,
+    log: ctx.log,
+  };
+  if (movesHostOnly(change)) return switchServiceHost(target);
+  return updateServiceFromManifest({
+    ...target,
+    env,
+    // Synthesized by groupChanges when the diff for this service is env-only:
+    // skip the field patch, run just the env reconcile (one container roll).
+    envOnly: networkChange || change.details?.envOnly === true,
+    rollout: resolveRolloutTiming(ctx, change.name, spec.source, buildEnqueued),
+  });
+}
+
 async function updateOneService(
   ctx: ApplyContext,
   change: Change,
@@ -145,27 +182,14 @@ async function updateOneService(
     spec.source === "git" && (await hasPendingImage(existingId))
       ? [{ resourceId: existingId, name: change.name }]
       : [];
-  // A network change by itself doesn't restart a service.
-  const networkChange = networkingOnly(change);
-  const updated =
-    networkChange && !change.details?.hasEnvChanges
-      ? Result.ok<ServiceApplied, ManifestApplySkipError>({
-          resourceId: existingId,
-          deploymentId: null,
-        })
-      : await updateServiceFromManifest({
-          projectId: ctx.projectId,
-          organizationId: ctx.organizationId,
-          name: change.name,
-          resourceId: existingId,
-          spec,
-          env: resolved.values,
-          // Synthesized by groupChanges when the diff for this service is env-only:
-          // skip the field patch, run just the env reconcile (one container roll).
-          envOnly: networkChange || change.details?.envOnly === true,
-          rollout: resolveRolloutTiming(ctx, change.name, spec.source, builds.length > 0),
-          log: ctx.log,
-        });
+  const updated = await applyUpdate(
+    ctx,
+    change,
+    spec,
+    existingId,
+    resolved.values,
+    builds.length > 0,
+  );
   // Enqueued here, with the update, for the same reason as a create's.
   const buildSkipped = await runGitBuilds(ctx, builds);
   const domainSkipped = await addMissingDomains(ctx, change.name, existingId, spec);
@@ -251,56 +275,4 @@ export async function runServiceUpdates(
     changes.map((change) => updateOneService(ctx, change, refTable)),
   );
   return tallyServices(outcomes);
-}
-
-/**
- * A git service whose first build never started: bound to a repo, still on
- * its placeholder image, and no deployment of any kind ever recorded.
- *
- * Read fresh: the apply that created it may have finished a moment ago.
- */
-async function neverBuilt(resourceId: ResourceId): Promise<boolean> {
-  const [row] = await db
-    .select({ id: serviceResource.resourceId })
-    .from(serviceResource)
-    .where(
-      and(
-        eq(serviceResource.resourceId, resourceId),
-        like(serviceResource.image, "pending:%"),
-        isNotNull(serviceResource.gitRepoId),
-        notExists(
-          db
-            .select({ id: deployment.id })
-            .from(deployment)
-            .where(eq(deployment.resourceId, resourceId)),
-        ),
-      ),
-    )
-    .limit(1);
-  return row !== undefined;
-}
-
-/**
- * Git services this apply has no change for that were created and never
- * built, so the apply builds them.
- *
- * The create promised a build. If the apply that created one was cut short
- * before its build was enqueued (a crash, a restart), the service exists,
- * matches the manifest, and diffs as a no-op on every later apply: nothing
- * would ever build it again short of a manual Deploy. A service whose build
- * did start and failed has a deployment, and is left to the operator.
- */
-export async function unbuiltGitServices(
-  ctx: ApplyContext,
-  noOpServiceNames: readonly string[],
-): Promise<GitBuild[]> {
-  const found = await Promise.all(
-    noOpServiceNames.map(async (name): Promise<GitBuild | null> => {
-      if (ctx.manifest.services[name]?.source !== "git") return null;
-      const resourceId = await lookupServiceId(ctx.projectId, name, ctx.scope);
-      if (!resourceId || !(await neverBuilt(resourceId))) return null;
-      return { resourceId, name };
-    }),
-  );
-  return found.filter((b): b is GitBuild => b !== null);
 }

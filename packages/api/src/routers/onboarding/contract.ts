@@ -8,6 +8,7 @@
  * device, and the launch that turns the confirmed plan into a project.
  */
 import { oc } from "@orpc/contract";
+import { parseRepoRef } from "@otterdeploy/shared/repo-ref";
 import * as z from "zod";
 
 import { zJsonObject } from "../../lib/z-json";
@@ -36,7 +37,7 @@ const envKey = z.string().regex(/^[A-Z_][A-Z0-9_]*$/, "UPPER_SNAKE_CASE");
 const launchServiceSchema = z.object({
   name: resourceName,
   /** owner/name, resolved against the workspace's GitHub installations. */
-  repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "owner/name"),
+  repo: z.string().refine((repo) => !/\s/.test(repo) && parseRepoRef(repo) !== null, "owner/name"),
   branch: z.string().min(1).nullable(),
   /** Directory inside the repo the service builds from; null = the root. */
   sourceSubdir: z.string().min(1).nullable(),

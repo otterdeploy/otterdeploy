@@ -121,6 +121,28 @@ describe("gitReadFile", () => {
   });
 });
 
+describe("a repo that needs a login", () => {
+  const remote = (scope: string) => ({ url, scope, env: { GIT_TEST_LOGIN: `secret-${scope}` } });
+  const copies = async () =>
+    (await readdir(join(scratch, "otterdeploy-git-snapshots"))).toSorted().join();
+
+  it("is read like a public one, from a copy of its own per connection", async () => {
+    const before = (await copies()).split(",").length;
+    const mine = await gitTreeEntries(remote("one"), "main");
+    expect(mine?.map((e) => e.path)).toContain("apps/web/package.json");
+    expect(await gitReadFile(remote("one"), "main", "README.md")).toMatchObject({ status: "ok" });
+    expect((await copies()).split(",")).toHaveLength(before + 1);
+    await gitTreeEntries(remote("two"), "main");
+    expect((await copies()).split(",")).toHaveLength(before + 2);
+  });
+
+  it("leaves nothing of the login in the copy", async () => {
+    await gitTreeEntries(remote("one"), "main");
+    const found = Bun.spawnSync(["grep", "-rlaF", "secret-", scratch]);
+    expect(found.stdout.toString()).toBe("");
+  });
+});
+
 describe("one clone serves later reads", () => {
   it("answers from the clone it already made when the remote has gone", async () => {
     // Warm the clone, then take the repository away: only a reuse can answer.

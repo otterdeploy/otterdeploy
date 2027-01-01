@@ -30,6 +30,7 @@ interface FixtureRow {
   defaultBranch: string;
   isPrivate: boolean;
   cloneUrl: string;
+  providerRepoId: string;
   installationId: string | null;
   providerOrganizationId: string | null;
 }
@@ -79,6 +80,7 @@ describe("getRepoForOrg (git tenant boundary: od-5j8.8)", () => {
       defaultBranch: "main",
       isPrivate: true,
       cloneUrl: "https://github.com/acme/private-app.git",
+      providerRepoId: "R_1",
       installationId: "gitinst_1",
       providerOrganizationId: orgA,
     });
@@ -94,6 +96,7 @@ describe("getRepoForOrg (git tenant boundary: od-5j8.8)", () => {
       defaultBranch: "main",
       isPrivate: true,
       cloneUrl: "https://github.com/acme/private-app.git",
+      providerRepoId: "R_1",
       installationId: "gitinst_1",
       providerOrganizationId: orgA,
     });
@@ -115,6 +118,7 @@ describe("getRepoForOrg (git tenant boundary: od-5j8.8)", () => {
       defaultBranch: "master",
       isPrivate: false,
       cloneUrl: "https://github.com/torvalds/linux.git",
+      providerRepoId: "R_1",
       installationId: null,
       providerOrganizationId: null,
     });
@@ -123,5 +127,21 @@ describe("getRepoForOrg (git tenant boundary: od-5j8.8)", () => {
     const rowForB = await getRepoForOrg({ gitRepoId: repoId, organizationId: orgB });
     expect(rowForA).toMatchObject({ fullName: "torvalds/linux" });
     expect(rowForB).toMatchObject({ fullName: "torvalds/linux" });
+  });
+
+  test("a GitLab repo whose connection is gone stays with the org that connected it", async () => {
+    setDbRow({
+      id: repoId,
+      fullName: "acme/private-app",
+      defaultBranch: "main",
+      isPrivate: true,
+      cloneUrl: "https://git.example.com/acme/private-app.git",
+      providerRepoId: `gitlab:${orgA}:git.example.com:7`,
+      installationId: null,
+      providerOrganizationId: null,
+    });
+
+    expect(await getRepoForOrg({ gitRepoId: repoId, organizationId: orgA })).toBeDefined();
+    expect(await getRepoForOrg({ gitRepoId: repoId, organizationId: orgB })).toBeUndefined();
   });
 });

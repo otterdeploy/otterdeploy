@@ -127,7 +127,7 @@ export function ProjectPage() {
                   </span>
                 </td>
                 <td className={questionCell}>
-                  {builtWith(svc)} · {svc.repo.split("/")[1]}
+                  {builtWith(svc)} · {svc.repo.split("/").at(-1)}
                 </td>
                 <td className={cn(cell, "truncate font-mono text-[12px]")}>
                   {svc.port === null ? (

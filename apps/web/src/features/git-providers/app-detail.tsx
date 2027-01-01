@@ -101,7 +101,7 @@ export function GeneralTab({ provider }: { provider: ProviderData }) {
   );
 }
 
-function InstallStatus({ provider }: { provider: ProviderData }) {
+export function InstallStatus({ provider }: { provider: ProviderData }) {
   const inst = provider.installation;
   const { label, tone } = !inst
     ? { label: "not installed", tone: "text-warning" }
@@ -204,8 +204,8 @@ export function ResourcesTab({
     return (
       <div className="rounded-lg border bg-card px-5 py-10 text-center">
         <p className="text-sm text-muted-foreground">
-          No projects deploy from this GitHub App yet. Bind a repository in a project's build
-          settings to see it here.
+          No projects deploy from this provider yet. Bind a repository in a project's build settings
+          to see it here.
         </p>
       </div>
     );
@@ -247,7 +247,7 @@ export function ResourcesTab({
 
 // ─── bits ───
 
-function Row({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
+export function Row({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">

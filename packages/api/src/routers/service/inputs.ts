@@ -68,9 +68,12 @@ export type BuildConfigInput = BuildConfig;
  *     OLD image first puts it on fields it was never built for, a changed port
  *     above all: it never listens there, so the rollout waits out the whole
  *     readiness window and the request with it.
- * Dependents roll either way: their `${{name.VAR}}` tokens read the row.
+ *   - `none`: the write changes nothing the running container can see, so
+ *     nothing rolls, dependents included. The next deploy picks it up.
+ * With the first two, dependents roll either way: their `${{name.VAR}}` tokens
+ * read the row.
  */
-export type RolloutTiming = "now" | "with-build";
+export type RolloutTiming = "now" | "with-build" | "none";
 
 /** Common (projectId, resourceId) addressing tuple used by most handlers. */
 export interface ResourceRef {

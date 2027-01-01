@@ -17,8 +17,8 @@ import type { RequestLogger } from "evlog";
 import { ID_PREFIX, zId } from "@otterdeploy/shared/id";
 import { Result } from "better-result";
 
-import { fetchBranchHead } from "../../git/github-app";
 import { resolveRepoCloneBinding } from "../../git/repo-binding";
+import { resolveBranchHead } from "../../git/repo-host";
 import { resolveRuntimeScope } from "../../lib/environment/runtime-scope";
 import { scopeSuffix } from "../../lib/environment/scoping";
 import { resolveRunPlacementSeed } from "../../lib/placement-seed";
@@ -144,7 +144,7 @@ async function createGitCompose(
   const stackName = stackNameFor(project.slug, `${name}${target.stackSuffix}`);
   const branch = input.gitRef?.trim() || "main";
   const headRes = await Result.tryPromise({
-    try: () => fetchBranchHead(installationId, owner, repoName, branch),
+    try: () => resolveBranchHead(installationId, owner, repoName, branch),
     catch: (e) => (e instanceof Error ? e.message : String(e)),
   });
   if (headRes.isErr()) {

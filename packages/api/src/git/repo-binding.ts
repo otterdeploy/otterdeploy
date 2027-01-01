@@ -10,24 +10,28 @@
  * resolution, so it lives here and both the API (create/enqueue) and the build
  * worker (`compose-build.ts`, via `@otterdeploy/api/git/repo-binding`) call it.
  *
- * Gated on `isPrivate`, mirroring services: a public repo clones fine over
- * anonymous HTTPS, so a public repo whose installation was later orphaned (app
- * removed/reconnected) still builds; only a private repo hard-fails with a
- * reconnect hint.
+ * Gated on `needsCloneLogin`, mirroring services: a public repo clones fine
+ * over anonymous HTTPS, so a public repo whose installation was later orphaned
+ * (app removed/reconnected) still builds; only a private repo, or one on a
+ * connected GitLab, hard-fails with a reconnect hint.
  *
  * Tenant-scoped: the id is caller-supplied on compose create and
  * manifest apply, so the repo must resolve to the caller's own organization
  * through installation → provider. Same rule as `getRepoForOrg`: a repo with
- * no installation is a shared public-URL row any org may build from; one with
- * an installation that belongs to another org is reported as not found, so
- * its installation token is never minted and its name never echoed back.
+ * no installation is a shared public-URL row any org may build from (a GitLab
+ * one stays with the org that connected it); one with an installation that
+ * belongs to another org is reported as not found, so its installation token
+ * is never minted and its name never echoed back.
  */
 import type { GitRepoId, OrganizationId } from "@otterdeploy/shared/id";
 
 import { db } from "@otterdeploy/db";
 import { gitInstallation, gitProvider, gitRepo } from "@otterdeploy/db/schema";
+import { splitRepoPath } from "@otterdeploy/shared/repo-ref";
 import { TaggedError } from "better-result";
 import { eq } from "drizzle-orm";
+
+import { isGitlabRepo, needsCloneLogin, repoBelongsTo } from "./gitlab-ids";
 
 class RepoBindingError extends TaggedError("RepoBindingError")<{
   message: string;
@@ -39,15 +43,17 @@ class RepoBindingError extends TaggedError("RepoBindingError")<{
 
 export interface RepoCloneBinding {
   gitRepoId: GitRepoId;
-  /** `owner/repo`. */
+  /** `owner/repo`, or a GitLab project's `group/…/project`. */
   fullName: string;
   owner: string;
   repo: string;
   cloneUrl: string;
   defaultBranch: string;
   isPrivate: boolean;
-  /** GitHub NUMERIC installation id for token minting, or null when the repo
-   *  clones anonymously (public, or no installation linked). */
+  /** Which connection to log in with: GitHub's NUMERIC installation id for
+   *  token minting, or a GitLab connection's `gitlab:` key. Null when the repo
+   *  clones anonymously (public, or no installation linked). Hand it to
+   *  ./repo-host.ts, which knows the difference. */
   githubInstallationId: string | null;
 }
 
@@ -68,17 +74,22 @@ export async function resolveRepoCloneBinding(
     .leftJoin(gitProvider, eq(gitProvider.id, gitInstallation.providerId))
     .where(eq(gitRepo.id, id))
     .limit(1);
-  if (!row || (row.repo.installationId !== null && row.providerOrganizationId !== organizationId)) {
+  if (!row || !repoBelongsTo(row.repo, row.providerOrganizationId, organizationId)) {
     throw new RepoBindingError(`git_repo ${id} not found`);
   }
   const { repo } = row;
-  const [owner, repoName] = repo.fullName.split("/");
-  if (!owner || !repoName) {
+  const path = splitRepoPath(repo.fullName);
+  if (!path) {
     throw new RepoBindingError(`git_repo ${id} has a malformed full_name "${repo.fullName}"`);
   }
 
   let githubInstallationId: string | null = null;
-  if (repo.installationId && repo.isPrivate) {
+  if (!repo.installationId && isGitlabRepo(repo)) {
+    throw new RepoBindingError(
+      `${repo.fullName} is not reachable through a GitLab connection any more, reconnect GitLab in Workspace → Git providers`,
+    );
+  }
+  if (repo.installationId && needsCloneLogin(repo)) {
     const [inst] = await db
       .select({ installationId: gitInstallation.installationId })
       .from(gitInstallation)
@@ -95,8 +106,8 @@ export async function resolveRepoCloneBinding(
   return {
     gitRepoId: id,
     fullName: repo.fullName,
-    owner,
-    repo: repoName,
+    owner: path.owner,
+    repo: path.name,
     cloneUrl: repo.cloneUrl,
     defaultBranch: repo.defaultBranch,
     isPrivate: repo.isPrivate,

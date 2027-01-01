@@ -27,7 +27,7 @@ import {
 
 import { organization } from "./auth";
 
-export const gitProviderKindEnum = pgEnum("git_provider_kind", ["github"]);
+export const gitProviderKindEnum = pgEnum("git_provider_kind", ["github", "gitlab"]);
 
 /**
  * One row per (org, provider kind): the org's choice to allow that provider
@@ -76,6 +76,13 @@ export const gitProvider = pgTable(
     // PEM-encoded RSA private key. Used to mint installation tokens.
     privateKeyPemCiphertext: text("private_key_pem_ciphertext"),
 
+    /**
+     * GitLab only: an installation administrator allowed `host`, and only this
+     * host, to be on a private (LAN or VPN) address. The outbound policy
+     * refuses private addresses otherwise. See packages/api/src/git/gitlab-api.ts.
+     */
+    allowPrivateAddress: boolean("allow_private_address").notNull().default(false),
+
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -105,6 +112,10 @@ export const gitInstallationRepoSelectionEnum = pgEnum("git_installation_repo_se
  * is the GitHub-side numeric id used to mint short-lived installation access
  * tokens. We don't store the access tokens. They're minted on demand using
  * the App's private key (looked up via the parent `gitProvider` row).
+ *
+ * For GitLab a row is one project or group access token: `installationId` is a
+ * key we make up (`gitlab:<uuid>`), the token itself is stored encrypted, and
+ * `accountLogin` is the group or project path it reaches.
  */
 export const gitInstallation = pgTable(
   "git_installation",
@@ -117,7 +128,8 @@ export const gitInstallation = pgTable(
       .notNull()
       .$type<GitProviderId>()
       .references(() => gitProvider.id, { onDelete: "cascade" }),
-    /** GitHub installation id (from the App install callback / webhook). */
+    /** GitHub installation id (from the App install callback / webhook), or
+     *  `gitlab:<uuid>` for a GitLab access token. */
     installationId: text("installation_id").notNull(),
     accountLogin: text("account_login").notNull(),
     accountType: gitInstallationAccountTypeEnum("account_type").notNull(),
@@ -136,6 +148,12 @@ export const gitInstallation = pgTable(
      * mirror, which is empty until the first successful sync.
      */
     repoCount: integer("repo_count"),
+    /** GitLab only: the access token, encrypted like the App's secrets above.
+     *  Cleared when the connection is disconnected. */
+    accessTokenCiphertext: text("access_token_ciphertext"),
+    /** GitLab only: the last day the token works, `YYYY-MM-DD` as GitLab says
+     *  it. Null when it never expires or GitLab did not say. */
+    accessTokenExpiresOn: text("access_token_expires_on"),
     suspendedAt: timestamp("suspended_at"),
     revokedAt: timestamp("revoked_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -167,7 +185,10 @@ export const gitRepo = pgTable(
     installationId: text("installation_id")
       .$type<GitInstallationId>()
       .references(() => gitInstallation.id, { onDelete: "set null" }),
-    /** GitHub repo node id (stable across renames) stored as text. */
+    /** GitHub repo node id (stable across renames) stored as text. A GitLab
+     *  project is `gitlab:<organization>:<host>:<project id>`: its numeric id
+     *  means nothing without the host, and two organizations connecting one
+     *  project must not share a row, because the row leads to a token. */
     providerRepoId: text("provider_repo_id").notNull(),
     fullName: text("full_name").notNull(),
     defaultBranch: text("default_branch").notNull().default("main"),

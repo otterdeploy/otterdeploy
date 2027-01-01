@@ -17,8 +17,8 @@ gets made.
 
 ### Building from git
 
-Connect a GitHub App installation to the organisation, then bind a service to a
-repository and branch. On each deploy the builder clones the repo, inspects it,
+Connect a GitHub App installation or a [GitLab](#building-from-gitlab) to the
+organisation, then bind a service to a repository and branch. On each deploy the builder clones the repo, inspects it,
 and builds an image.
 
 The inspection detects a framework and a monorepo tool where it can, Next.js,
@@ -33,10 +33,38 @@ Two builders are available:
 - **Dockerfile**: uses yours. Auto-detected when a Dockerfile is present, and
   selectable explicitly with an optional `dockerfilePath`.
 
-<Callout title="GitHub only, for now">
-  `git_provider_kind` has exactly one member. GitLab and other providers are
-  not wired.
-</Callout>
+### Building from GitLab
+
+GitLab.com and self-hosted GitLab connect with an access token. Create a
+**project** or **group access token** with the role **Reporter** and the scopes
+`read_api` and `read_repository`, then enter it under **Workspace → Git
+providers → GitLab**. Otterdeploy checks the token before it stores it,
+encrypted. Add one token per project or group; an organisation connects to one
+GitLab at a time.
+
+If your GitLab is on a LAN or VPN address, an installation administrator has to
+tick **This GitLab is on a private network** when connecting it. That allows
+this one host and leaves every other private address blocked.
+
+In a [manifest](/docs/reference/manifest#services), a GitLab repository carries
+its host: `git.example.com/acme/app`. The same `acme/app` can exist on GitHub.
+
+GitLab doesn't tell Otterdeploy about pushes by itself. [Report them from
+CI](/docs/guides/deploy-from-ci#from-gitlab-ci), or click **Deploy**. Pull
+request previews need GitHub.
+
+Replace a token before it expires from the connection's menu. The services that
+build from it don't change.
+
+### Moving a service to another host
+
+Change **Installation** and **Repository** on the service's Source card, then
+apply the change. The service stays the same one: its variables, volumes,
+domains and history are kept and the running version is not touched. The next
+push or **Deploy** builds from the new place. Moving back works the same way.
+
+Apply other changes to the service separately. A change that also edits
+something the container uses, such as a port, rolls the service as usual.
 
 ### Monorepos
 

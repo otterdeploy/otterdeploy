@@ -10,6 +10,7 @@
  */
 
 import { oc } from "@orpc/contract";
+import { isRepoHost } from "@otterdeploy/shared/repo-ref";
 import * as z from "zod";
 
 import {
@@ -21,11 +22,14 @@ import {
 const tag = "git";
 const basePath = "/git";
 
-const gitProviderKindSchema = z.enum(["github"]);
+const gitProviderKindSchema = z.enum(["github", "gitlab"]);
 
 const gitRepoViewSchema = z.object({
   id: gitRepoIdField,
   fullName: z.string(),
+  /** What a manifest's `repo` calls it: `owner/name`, or with its host in
+   *  front for a GitLab repository. */
+  ref: z.string(),
   defaultBranch: z.string(),
   isPrivate: z.boolean(),
   cloneUrl: z.string(),
@@ -45,12 +49,15 @@ export const gitInstallationViewSchema = z.object({
   /** Repos GitHub grants this installation. Null = never successfully
    *  fetched (or revoked). Render "–", not 0. */
   repoCount: z.number().int().min(0).nullable(),
+  /** GitLab: the last day its access token works, `YYYY-MM-DD`. */
+  tokenExpiresOn: z.string().nullable(),
 });
 
 export const gitProviderViewSchema = z.object({
   id: gitProviderIdField,
   kind: gitProviderKindSchema,
   displayName: z.string(),
+  host: z.string(),
   installations: z.array(gitInstallationViewSchema),
   createdAt: z.date(),
 });
@@ -65,7 +72,8 @@ const listGitProvidersInput = z.object({}).optional();
 const returnToField = z.string().max(512).optional();
 
 const startConnectInput = z.object({
-  kind: gitProviderKindSchema,
+  /** The providers connected by a browser round-trip. */
+  kind: z.enum(["github"]),
   returnTo: returnToField,
 });
 
@@ -133,6 +141,30 @@ const listInstallationReposInput = z.object({
   installationId: gitInstallationIdField,
 });
 
+const connectGitlabInput = z.object({
+  /** Where GitLab is, e.g. `https://git.example.com`. The handler checks it. */
+  baseUrl: z.string().trim().min(1).max(300),
+  /** A project or group access token with `read_api` and `read_repository`. */
+  token: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    // It becomes an HTTP header.
+    .regex(/^[\x21-\x7e]+$/, "An access token has no spaces or special characters."),
+  /** Let this host be on a LAN or VPN address. Installation administrators
+   *  only. Applies to this host and nothing else. */
+  allowPrivateAddress: z.boolean().default(false),
+  /** Replace this connection's token instead of adding a connection. */
+  installationId: gitInstallationIdField.optional(),
+});
+
+const connectGitlabOutput = z.object({
+  installationId: gitInstallationIdField,
+  accountLogin: z.string(),
+  repoCount: z.number().int().min(0),
+});
+
 const connectPublicRepoInput = z.object({
   // Any https:// clone URL: the handler validates + normalizes it.
   // SSH (`git@host:owner/repo.git`) is rejected: we'd need a per-org
@@ -173,6 +205,7 @@ const getRepoInput = z.object({
 
 const getRepoOutput = z.object({
   fullName: z.string(),
+  ref: z.string(),
   defaultBranch: z.string(),
 });
 
@@ -279,13 +312,18 @@ const providerResourceSchema = z.object({
 const deleteProviderInput = z.object({ providerId: gitProviderIdField });
 
 /** GitHub Actions' own `github.repository`, `github.ref_name`, `github.sha`
- *  and `github.event.before`, passed on as they are. */
-const reportPushInput = z.object({
-  /** `owner/name`. */
+ *  and `github.event.before`, passed on as they are. From GitLab CI:
+ *  `CI_PROJECT_PATH`, `CI_COMMIT_BRANCH`, `CI_COMMIT_SHA` and
+ *  `CI_COMMIT_BEFORE_SHA`, with `CI_SERVER_FQDN` as the host. */
+const reportPushFields = z.object({
+  /** `owner/name`, or a GitLab project's `group/subgroup/name`. */
   repository: z
     .string()
-    .max(200)
-    .regex(/^[^/\s]+\/[^/\s]+$/, 'must be "owner/name"'),
+    .max(500)
+    .regex(/^[^/\s]+(?:\/[^/\s]+)+$/, 'must be "owner/name"'),
+  /** Where the repository is hosted, e.g. `git.example.com`. Needed for a
+   *  GitLab repository; without it the report is about GitHub. */
+  host: z.string().max(260).refine(isRepoHost, "must be a hostname").optional(),
   /** The branch name, or its full `refs/heads/...` form. */
   branch: z.string().min(1).max(255),
   /** The commit that was pushed: all of it, not a short id. */
@@ -297,6 +335,11 @@ const reportPushInput = z.object({
     .regex(/^[0-9a-f]{40}$/, "must be the full 40-character commit id")
     .optional(),
 });
+
+const reportPushInput = reportPushFields.refine(
+  (report) => report.host !== undefined || report.repository.split("/").length === 2,
+  { path: ["repository"], error: 'must be "owner/name"' },
+);
 
 const reportPushOutput = z.object({
   services: z.array(
@@ -325,7 +368,7 @@ export const gitContract = {
         status: 422,
         message: "That commit is not on that branch" as const,
       },
-      // GitHub or the build queue could not be reached. Nothing was started.
+      // The repository's host or the build queue could not be reached. Nothing was started.
       TRY_AGAIN: {
         status: 503,
         message: "The push could not be processed right now" as const,
@@ -377,6 +420,9 @@ export const gitContract = {
         status: 409,
         message: "This GitHub installation is no longer valid, reinstall the app" as const,
       },
+      // GitLab: the stored token stopped working. Replacing it is the fix.
+      TOKEN_REJECTED: { status: 422, message: "GitLab refused the access token" as const },
+      UPSTREAM: { status: 502, message: "GitLab could not be reached" as const },
     })
     .meta({
       path: `${basePath}/installations/{installationId}/refresh`,
@@ -429,6 +475,27 @@ export const gitContract = {
     })
     .input(listInstallationReposInput)
     .output(z.array(gitRepoViewSchema)),
+  // Connect a GitLab with a project or group access token, or replace the
+  // token of an existing connection. The token is checked before it is stored.
+  connectGitlab: oc
+    .errors({
+      FORBIDDEN: {
+        status: 403,
+        message: "Only an installation administrator can allow a private address" as const,
+      },
+      INVALID_URL: { status: 400, message: "That is not a GitLab address" as const },
+      NOT_FOUND: { status: 404, message: "Installation not found" as const },
+      // Wrong, expired, revoked, or missing a scope or role.
+      TOKEN_REJECTED: { status: 422, message: "GitLab refused the access token" as const },
+      // The outbound policy refused the host: usually a private address.
+      HOST_NOT_ALLOWED: { status: 422, message: "That address is not allowed" as const },
+      // One organization connects one GitLab.
+      HOST_IN_USE: { status: 409, message: "Another GitLab is connected" as const },
+      UPSTREAM: { status: 502, message: "GitLab could not be reached" as const },
+    })
+    .meta({ path: `${basePath}/connect/gitlab`, tag, method: "POST" })
+    .input(connectGitlabInput)
+    .output(connectGitlabOutput),
   // Register a public Git URL as a gitRepo row (no installation, no
   // webhook, no token mint). Project-level binding still flows through
   // project.update. This just makes the gitRepoId exist.

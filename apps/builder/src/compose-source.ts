@@ -13,7 +13,6 @@
 
 import type { DeploymentId } from "@otterdeploy/shared/id";
 
-import { getInstallationToken } from "@otterdeploy/api/git/github-app";
 import { resolveRepoCloneBinding } from "@otterdeploy/api/git/repo-binding";
 import { materializeComposeFiles } from "@otterdeploy/api/lib/compose-materialize";
 import { db } from "@otterdeploy/db";
@@ -27,6 +26,7 @@ import type { LogSink } from "./log-stream";
 import type { RegistryCredentialSource } from "./registry-credential";
 
 import { cloneRepoAtSha } from "./clone";
+import { resolveCloneLogin } from "./clone-login";
 import { BuildStepError } from "./errors";
 import { PipelineLoadError } from "./load";
 
@@ -40,10 +40,9 @@ export interface ComposeBuildContext {
   imageRepository: string;
   /** Clone URL: the bound repo's clone URL, or the row's legacy public URL. */
   cloneUrl: string;
-  /** GitHub NUMERIC installation id (private repos), else null (anonymous). */
+  /** GitHub NUMERIC installation id or GitLab connection key (private repos),
+   *  else null (anonymous). */
   installationId: string | null;
-  /** Whether the bound repo is private. Drives the clone bindingKind. */
-  isPrivate: boolean;
 }
 
 export async function loadComposeBuildContext(
@@ -74,7 +73,6 @@ export async function loadComposeBuildContext(
   // materializes their stored file tree instead of cloning.
   let cloneUrl = "";
   let installationId: string | null = null;
-  let isPrivate = false;
   if (comp.source === "inline") {
     // no clone: files are materialized in acquireComposeSource.
   } else if (comp.gitRepoId) {
@@ -86,7 +84,6 @@ export async function loadComposeBuildContext(
     );
     cloneUrl = bound.cloneUrl;
     installationId = bound.githubInstallationId;
-    isPrivate = bound.isPrivate;
   } else if (comp.gitRepoUrl) {
     cloneUrl = comp.gitRepoUrl;
   } else {
@@ -111,7 +108,6 @@ export async function loadComposeBuildContext(
     imageRepository,
     cloneUrl,
     installationId,
-    isPrivate,
   };
 }
 
@@ -119,7 +115,7 @@ export async function loadComposeBuildContext(
  * Source the build tree for one compose stack and report where the compose file
  * should be resolved from: INLINE stacks materialize their stored file tree (no
  * repo, so no subdir either), git stacks clone at the pinned SHA, minting an
- * installation token first when the bound repo is private.
+ * installation token first when the bound repo needs a login.
  */
 export async function acquireComposeSource(input: {
   ctx: ComposeBuildContext;
@@ -140,16 +136,8 @@ export async function acquireComposeSource(input: {
       return Result.ok({ workDir, subdir: "" });
     }
 
-    let installationToken = "";
-    // Capture to a const so the narrowing survives into the `try` closure.
-    const installationId = ctx.installationId;
-    if (installationId) {
-      const minted = yield* await Result.tryPromise({
-        try: () => getInstallationToken(installationId),
-        catch: (cause) => new BuildStepError({ step: "token", cause }),
-      });
-      installationToken = minted.token;
-    }
+    // Without an installation the clone is anonymous, and its failure generic.
+    const login = yield* await resolveCloneLogin(ctx.installationId, false);
 
     const cloned = yield* await Result.tryPromise({
       try: () =>
@@ -159,10 +147,7 @@ export async function acquireComposeSource(input: {
           sha: input.gitSha,
           projectId: ctx.project.id,
           deploymentId: input.deploymentId,
-          installationToken,
-          // Private bound repos surface an installation-specific clone-failure
-          // hint; public/legacy stacks stay generic.
-          bindingKind: ctx.installationId && ctx.isPrivate ? "github_app" : "public_url",
+          ...login,
           sink,
         }),
       catch: (cause) => new BuildStepError({ step: "clone", cause }),

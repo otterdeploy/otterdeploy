@@ -1,5 +1,5 @@
 /**
- * Read a PUBLIC repo with git itself: one shallow, blob-less clone gives the
+ * Read a repo with git itself: one shallow, blob-less clone gives the
  * whole file tree, and single files are fetched on demand from it.
  *
  * Repo inspection (the deploy wizard's framework / monorepo / env-template
@@ -15,6 +15,10 @@
  *
  * Every function answers "unavailable" rather than throwing: a missing git, a
  * blocked remote or a private repo is a reason to try the API, never a failure.
+ *
+ * Written for public repos, which are named by their URL alone. A repo that
+ * needs a login is a {@link GitRemote}: the login reaches git through its
+ * environment on every call, so nothing of it is left in the clone on disk.
  */
 import { Temporal } from "@otterdeploy/shared/temporal";
 import { Result } from "better-result";
@@ -43,6 +47,22 @@ export interface GitLimits {
 }
 const DEFAULT_LIMITS: GitLimits = { cloneMs: CLONE_TIMEOUT_MS, commandMs: GIT_TIMEOUT_MS };
 
+/** A repo that needs a login. */
+export interface GitRemote {
+  /** Without any credentials in it. */
+  url: string;
+  /** Whose copy this is: clones are shared between equal scopes only. */
+  scope: string;
+  /** Environment that logs git in (see ./git-access.ts). */
+  env: Record<string, string>;
+}
+
+/** A public repo's URL, or a repo that needs a login. */
+type Remote = string | GitRemote;
+
+const urlOf = (remote: Remote) => (typeof remote === "string" ? remote : remote.url);
+const envOf = (remote: Remote) => (typeof remote === "string" ? {} : remote.env);
+
 export interface TreeEntry {
   path: string;
   type: "dir" | "file";
@@ -68,7 +88,11 @@ interface GitRun {
 
 /** Run git with no prompts, no terminal and no user config. Null when it could
  *  not be started or ran past `timeoutMs`. */
-async function runGit(args: string[], timeoutMs: number): Promise<GitRun | null> {
+async function runGit(
+  args: string[],
+  timeoutMs: number,
+  login: Record<string, string> = {},
+): Promise<GitRun | null> {
   const spawned = Result.try(() =>
     Bun.spawn(["git", ...args], {
       stdout: "pipe",
@@ -80,6 +104,7 @@ async function runGit(args: string[], timeoutMs: number): Promise<GitRun | null>
         GIT_ASKPASS: "/bin/false",
         // A path from the inspector is a path, never a pathspec expression.
         GIT_LITERAL_PATHSPECS: "1",
+        ...login,
       },
     }),
   );
@@ -120,7 +145,7 @@ async function sweep(root: string): Promise<void> {
 const inFlight = new Map<string, Promise<string | null>>();
 
 async function cloneInto(
-  url: string,
+  remote: Remote,
   branch: string,
   dir: string,
   cloneMs: number,
@@ -140,10 +165,11 @@ async function cloneInto(
       "--single-branch",
       `--branch=${branch}`,
       "--",
-      url,
+      urlOf(remote),
       dir,
     ],
     cloneMs,
+    envOf(remote),
   );
   if (!cloned || cloned.code !== 0) {
     await Result.tryPromise(() => rm(dir, { recursive: true, force: true }));
@@ -153,16 +179,24 @@ async function cloneInto(
   return marked.isOk() ? dir : null;
 }
 
-/** The directory holding a current shallow clone of `url` at `branch`, cloning
- *  it when there is none. Concurrent callers share one clone. */
-async function ensureClone(url: string, branch: string, cloneMs: number): Promise<string | null> {
+/** The directory holding a current shallow clone of `remote` at `branch`,
+ *  cloning it when there is none. Concurrent callers share one clone. */
+async function ensureClone(
+  remote: Remote,
+  branch: string,
+  cloneMs: number,
+): Promise<string | null> {
   if (FULL_SHA.test(branch) || !SAFE_REF.test(branch) || branch.includes("..")) return null;
-  const key = createHash("sha256").update(`${url}\0${branch}`).digest("hex").slice(0, 32);
+  const scope = typeof remote === "string" ? "" : `\0${remote.scope}`;
+  const key = createHash("sha256")
+    .update(`${urlOf(remote)}\0${branch}${scope}`)
+    .digest("hex")
+    .slice(0, 32);
   const dir = join(cloneRoot(), key);
   if (await isFresh(dir)) return dir;
   const running = inFlight.get(key);
   if (running) return running;
-  const started = cloneInto(url, branch, dir, cloneMs).finally(() => inFlight.delete(key));
+  const started = cloneInto(remote, branch, dir, cloneMs).finally(() => inFlight.delete(key));
   inFlight.set(key, started);
   return started;
 }
@@ -172,11 +206,11 @@ async function ensureClone(url: string, branch: string, cloneMs: number): Promis
  * read it (private repo, no network, git missing): the caller then asks the API.
  */
 export async function gitTreeEntries(
-  url: string,
+  remote: Remote,
   branch: string,
   limits: GitLimits = DEFAULT_LIMITS,
 ): Promise<TreeEntry[] | null> {
-  const dir = await ensureClone(url, branch, limits.cloneMs);
+  const dir = await ensureClone(remote, branch, limits.cloneMs);
   if (!dir) return null;
   // `-t` lists the directories too; `-z` keeps odd file names intact.
   const listed = await runGit(["-C", dir, "ls-tree", "-r", "-t", "-z", "HEAD"], limits.commandMs);
@@ -197,16 +231,19 @@ export async function gitTreeEntries(
 
 /** One file at the tip of `branch`: its text, "missing", or "unavailable". */
 export async function gitReadFile(
-  url: string,
+  remote: Remote,
   branch: string,
   path: string,
   limits: GitLimits = DEFAULT_LIMITS,
 ): Promise<FileRead> {
-  const dir = await ensureClone(url, branch, limits.cloneMs);
+  const dir = await ensureClone(remote, branch, limits.cloneMs);
   if (!dir) return { status: "unavailable" };
+  // `ls-tree -l` and `cat-file` fetch what the clone left out, so they log in.
+  const login = envOf(remote);
   const found = await runGit(
     ["-C", dir, "ls-tree", "-l", "-z", "HEAD", "--", path],
     limits.commandMs,
+    login,
   );
   if (!found || found.code !== 0) return { status: "unavailable" };
   // "<mode> <type> <sha> <size>\t<path>"; empty output means no such path.
@@ -216,7 +253,7 @@ export async function gitReadFile(
   const [, type, sha, size] = record.slice(0, tab).split(/\s+/);
   if (type !== "blob" || !sha || !FULL_SHA.test(sha)) return { status: "missing" };
   if (Number.parseInt(size ?? "", 10) > MAX_FILE_BYTES) return { status: "missing" };
-  const blob = await runGit(["-C", dir, "cat-file", "blob", sha], limits.commandMs);
+  const blob = await runGit(["-C", dir, "cat-file", "blob", sha], limits.commandMs, login);
   if (!blob || blob.code !== 0) return { status: "unavailable" };
   return { status: "ok", text: blob.out };
 }
