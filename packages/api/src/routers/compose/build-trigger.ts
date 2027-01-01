@@ -12,8 +12,10 @@ import { triggerDeploy } from "@otterdeploy/jobs";
 import { Result } from "better-result";
 import { createHash } from "node:crypto";
 
-import { type BranchHead, fetchBranchHead } from "../../git/github-app";
+import type { BranchHead } from "../../git/github-app";
+
 import { resolveRepoCloneBinding } from "../../git/repo-binding";
+import { resolveBranchHead } from "../../git/repo-host";
 import { resolveBuildLane } from "../../lib/build-target";
 import { parseGitHubUrl } from "./util";
 
@@ -56,7 +58,7 @@ export async function enqueueComposeBuild(input: {
       if (bound.isErr()) return Result.err(bound.error);
       const headRes = await Result.tryPromise({
         try: () =>
-          fetchBranchHead(
+          resolveBranchHead(
             bound.value.githubInstallationId,
             bound.value.owner,
             bound.value.repo,
@@ -74,7 +76,7 @@ export async function enqueueComposeBuild(input: {
       const gh = parseGitHubUrl(input.gitRepoUrl);
       if (!gh) return Result.err(`Not a cloneable GitHub URL: ${input.gitRepoUrl}`);
       const headRes = await Result.tryPromise({
-        try: () => fetchBranchHead(null, gh.owner, gh.repo, branch),
+        try: () => resolveBranchHead(null, gh.owner, gh.repo, branch),
         catch: (e) => (e instanceof Error ? e.message : String(e)),
       });
       if (headRes.isErr()) {

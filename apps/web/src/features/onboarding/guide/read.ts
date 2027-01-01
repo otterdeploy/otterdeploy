@@ -43,9 +43,10 @@ export async function readRepo(gitRepoId: string): Promise<RepoFinding> {
 
   const root = await Result.tryPromise(() => client.git.inspectRepo({ gitRepoId, path: "" }));
   if (root.isErr()) return failed(gitRepoId, messageOf(root.error));
-  const [branches, rootEnv] = await Promise.all([
+  const [branches, rootEnv, repo] = await Promise.all([
     Result.tryPromise(() => client.git.listBranches({ gitRepoId })),
     Result.tryPromise(() => client.git.inspectEnv({ gitRepoId, path: "" })),
+    Result.tryPromise(() => client.git.getRepo({ gitRepoId })),
   ]);
 
   const apps: AppFinding[] = [];
@@ -66,7 +67,8 @@ export async function readRepo(gitRepoId: string): Promise<RepoFinding> {
 
   return {
     id: gitRepoId,
-    fullName: root.value.fullName,
+    // The name the manifest uses, which has the host in it for GitLab.
+    fullName: repo.isOk() ? repo.value.ref : root.value.fullName,
     defaultBranch: branches.isOk() ? branches.value.defaultBranch : null,
     monorepo: apps.length > 1 || apps[0]?.path !== "" ? root.value.monorepo : null,
     apps,

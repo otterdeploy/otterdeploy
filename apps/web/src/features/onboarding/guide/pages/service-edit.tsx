@@ -26,7 +26,7 @@ const asFramework = (framework: string | null) =>
 
 const repoShort = (state: GuideState, repoId: string) => {
   const full = state.findings[repoId]?.fullName ?? "";
-  return full.split("/")[1] ?? full;
+  return full.split("/").at(-1) ?? full;
 };
 
 export function questionOf(row: ServiceRow, state: GuideState): string {

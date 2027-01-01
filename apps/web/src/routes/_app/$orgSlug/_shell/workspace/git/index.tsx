@@ -9,6 +9,8 @@ import * as z from "zod";
 import { Page, PageHeader } from "@/shared/components/page";
 import { Button } from "@/shared/components/ui/button";
 import { ConnectDialog } from "@/features/git-providers/connect-dialog";
+import { ConnectedGitlabCard } from "@/features/git-providers/gitlab-card";
+import { GitlabDialog, type GitlabTarget } from "@/features/git-providers/gitlab-dialog";
 import { gitProvidersCollection } from "@/features/git-providers/data/git-providers";
 import {
   ConnectedProviderCard,
@@ -43,6 +45,7 @@ function GitProvidersRoute() {
     q.from({ p: gitProvidersCollection }),
   );
   const [open, setOpen] = useState(false);
+  const [gitlab, setGitlab] = useState<GitlabTarget | null>(null);
 
   const allKinds: ProviderKind[] = ["github", "gitlab", "gitea", "bitbucket"];
   const byKind = new Map<ProviderKind, (typeof providers)[number]>(
@@ -68,24 +71,26 @@ function GitProvidersRoute() {
         {allKinds.map((kind) => {
           const provider = byKind.get(kind);
           if (provider && provider.installations.length > 0) {
+            if (kind === "gitlab") return <ConnectedGitlabCard key={provider.id} provider={provider} />;
             return <ConnectedProviderCard key={provider.id} provider={provider} />;
           }
           return (
             <DisconnectedProviderCard
               key={kind}
               kind={kind}
-              onConnect={() => setOpen(true)}
+              onConnect={() => (kind === "gitlab" ? setGitlab({}) : setOpen(true))}
             />
           );
         })}
       </div>
 
       <p className="text-[11.5px] leading-relaxed text-muted-foreground">
-        Connections install a GitHub App on your account or organization.
-        Pushes to a project's production branch trigger an automatic deploy.
+        GitHub connects through an App, and a push to a service's branch deploys
+        it. GitLab connects with an access token, and a CI job reports the push.
       </p>
 
       <ConnectDialog open={open} onOpenChange={setOpen} returnTo={returnTo} />
+      <GitlabDialog target={gitlab} onClose={() => setGitlab(null)} />
     </Page>
   );
 }

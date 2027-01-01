@@ -30,6 +30,8 @@ class InvalidCloneUrlError extends TaggedError("InvalidCloneUrlError")<{
 export interface PublicRepoView {
   id: string;
   fullName: string;
+  /** What a manifest calls it: for a public URL, its name. */
+  ref: string;
   defaultBranch: string;
   isPrivate: boolean;
   cloneUrl: string;
@@ -158,5 +160,5 @@ export async function connectPublicRepo(args: {
   if (!row) {
     return Result.err(new InvalidCloneUrlError("Failed to persist public repo row"));
   }
-  return Result.ok(row);
+  return Result.ok({ ...row, ref: row.fullName });
 }

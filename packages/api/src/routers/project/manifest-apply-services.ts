@@ -14,6 +14,7 @@ import type {
 import type { RequestLogger } from "evlog";
 
 import { idSchema } from "@otterdeploy/shared/id";
+import { parseRepoRef } from "@otterdeploy/shared/repo-ref";
 import { Result } from "better-result";
 
 import { declaredEnvOf, type ServiceManifest } from "../../stack/manifest";
@@ -29,7 +30,6 @@ import {
   updateService,
 } from "../service/handlers";
 import { ManifestApplySkipError } from "./errors";
-import { resolveManifestRepo } from "./manifest-apply-git";
 import { resolveManifestPlacement } from "./manifest-apply-placement";
 import {
   buildCreateServiceInput,
@@ -38,6 +38,8 @@ import {
   buildResourcesPatch,
   type CreateServiceArgs,
 } from "./manifest-apply-service-input";
+import { resolveManifestRepo } from "./manifest-repo";
+import { requireManifestRepo } from "./manifest-source-switch";
 
 type OrgId = OrganizationId;
 
@@ -248,6 +250,19 @@ export function buildUpdateServiceInput(
   };
 }
 
+/** The repository an updated service is bound to. One named with its host that
+ *  is not connected stops the update: writing it would clear the binding. */
+async function resolveUpdateRepo({
+  spec,
+  name,
+  organizationId,
+}: UpdateServiceArgs): Promise<Result<GitRepoId | null, ManifestApplySkipError>> {
+  if (spec.source !== "git" || !spec.repo) return Result.ok(null);
+  return parseRepoRef(spec.repo)?.host
+    ? requireManifestRepo(name, spec.repo, organizationId)
+    : Result.ok(await resolveManifestRepo(spec.repo, organizationId));
+}
+
 export async function updateServiceFromManifest(
   args: UpdateServiceArgs,
 ): Promise<Result<ServiceApplied, ManifestApplySkipError>> {
@@ -291,12 +306,10 @@ export async function updateServiceFromManifest(
   }
 
   if (!args.envOnly) {
-    const gitRepoId =
-      args.spec.source === "git"
-        ? await resolveManifestRepo(args.spec.repo, args.organizationId)
-        : null;
+    const gitRepoId = await resolveUpdateRepo(args);
+    if (gitRepoId.isErr()) return Result.err(gitRepoId.error);
     const updated = await updateService(
-      buildUpdateServiceInput(args, gitRepoId),
+      buildUpdateServiceInput(args, gitRepoId.value),
       args.log,
       args.rollout,
     );

@@ -93,7 +93,7 @@ function proposeApp(
 ): ProposedService {
   const id = `${finding.id}:${app.path}`;
   const fix = state.fixes[id];
-  const repoName = finding.fullName.split("/")[1] ?? finding.fullName;
+  const repoName = finding.fullName.split("/").at(-1) ?? finding.fullName;
   const base = resourceName(app.path === "" ? repoName : lastSegment(app.path));
   return {
     id,

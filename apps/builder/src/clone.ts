@@ -13,8 +13,14 @@
  *
  * The token is registered as a secret with the LogSink so it never
  * appears in the persisted build output.
+ *
+ * A GitLab login does not go into the URL. Its access token lives for months,
+ * not an hour, and the URL ends up in `.git/config`, which stays in the work
+ * tree and can be copied into the image. It reaches git through the
+ * environment instead: see `@otterdeploy/api/git/git-access`.
  */
 
+import type { GitAccess } from "@otterdeploy/api/git/git-access";
 import type { DeploymentId, ProjectId } from "@otterdeploy/shared/id";
 
 import { buildDir } from "@otterdeploy/shared/paths";
@@ -22,6 +28,7 @@ import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import type { BindingKind } from "./clone-login";
 import type { LogSink } from "./log-stream";
 
 import { runProcess } from "./run-process";
@@ -68,10 +75,13 @@ export async function cloneRepoAtSha(opts: {
   deploymentId: DeploymentId;
   /** Empty string when cloning a public repo — no token to inject. */
   installationToken: string;
+  /** A GitLab login, for the git processes that talk to the remote. */
+  access?: GitAccess;
   /** How the repo is bound. `github_app` cloning failures point the user at
-   *  reconnecting GitHub (a revoked/narrowed install fails the clone here);
-   *  `public_url` failures stay generic. Defaults to public_url. */
-  bindingKind?: "github_app" | "public_url";
+   *  reconnecting GitHub (a revoked/narrowed install fails the clone here),
+   *  `gitlab` ones at its access token; `public_url` failures stay generic.
+   *  Defaults to public_url. */
+  bindingKind?: BindingKind;
   sink: LogSink;
 }): Promise<CloneResult> {
   const { path: workDir, persistent } = await resolveWorkDir(opts.projectId, opts.deploymentId);
@@ -80,13 +90,18 @@ export async function cloneRepoAtSha(opts: {
     : opts.cloneUrl;
   // Don't register an empty string as a secret — LogSink would mask
   // every empty stretch of output.
-  const secrets = opts.installationToken ? [opts.installationToken] : [];
+  const secrets = [
+    ...(opts.installationToken ? [opts.installationToken] : []),
+    ...(opts.access?.secrets ?? []),
+  ];
+  const env = opts.access?.env;
 
   opts.sink.system(`cloning ${opts.cloneUrl} @ ${opts.ref} (${opts.sha.slice(0, 7)}) → ${workDir}`);
 
   const clone = await runProcess({
     cmd: "git",
     args: cloneArgs(opts.ref, url, workDir),
+    env,
     sink: opts.sink,
     secrets,
   });
@@ -100,6 +115,11 @@ export async function cloneRepoAtSha(opts: {
         `git clone failed (exit ${clone.exitCode}) — the GitHub App installation may have lost access to this repository (removed or repo de-selected). Reconnect GitHub in Workspace → Git providers. Details: ${detail}`,
       );
     }
+    if (opts.bindingKind === "gitlab") {
+      throw new Error(
+        `git clone failed (exit ${clone.exitCode}) — GitLab refused it, or the project was moved or renamed. Check the access token (scope read_repository, role Reporter) and sync the connection in Workspace → Git providers. Details: ${detail}`,
+      );
+    }
     throw new Error(`git clone failed (exit ${clone.exitCode}): ${detail}`);
   }
 
@@ -109,6 +129,7 @@ export async function cloneRepoAtSha(opts: {
     cmd: "git",
     args: ["fetch", "--depth", "1", "origin", opts.sha],
     cwd: workDir,
+    env,
     sink: opts.sink,
     secrets,
   });

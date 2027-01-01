@@ -44,7 +44,7 @@ export const gitProvidersCollection = persistence
       persistedCollectionOptions<GitProviderRow, string | number>({
         ...gitProvidersQueryOptions,
         persistence,
-        schemaVersion: 1,
+        schemaVersion: 2,
       }),
     )
   : createCollection(gitProvidersQueryOptions);

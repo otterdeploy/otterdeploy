@@ -78,6 +78,7 @@ const binding: RepoBinding = {
   owner: "acme",
   repo: "widgets",
   installationGithubId: null,
+  cloneUrl: "https://github.com/acme/widgets.git",
   defaultBranch: "main",
   ref: "main",
 };
@@ -217,6 +218,7 @@ describe("inspect-github on a public repo: git first, the API only as a fallback
       owner: "traefik",
       repo: "whoami",
       installationGithubId: null,
+      cloneUrl: "https://github.com/acme/widgets.git",
       defaultBranch: "master",
       ref: "master",
     };

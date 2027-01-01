@@ -110,9 +110,10 @@ export const serviceSchema = z.object({
 
   /** What deploys a git-built service: `push` when its repo is bound through
    *  a connected installation (the provider webhook fires on commits),
+   *  `ci` when that installation is a GitLab, whose pushes a CI job reports,
    *  `manual` when it is bound by public URL (no webhook, so only a Deploy
    *  click builds it). Null for a pulled image or an upload. */
-  deployTrigger: z.enum(["push", "manual"]).nullable(),
+  deployTrigger: z.enum(["push", "ci", "manual"]).nullable(),
 
   /** Is the saved env the env the container runs? See views.ts envLiveness. */
   env: z.object({

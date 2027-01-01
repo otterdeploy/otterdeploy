@@ -113,11 +113,13 @@ export function ServiceSourceCard({ resource, pending = false }: ServiceSourceCa
     p.installations.map((inst) => ({
       id: inst.id,
       label: `${p.kind}: ${inst.accountLogin}`,
-      // Carried so the repository field can link out to the right provider.
       kind: p.kind,
     })),
   );
-  const [activeInstallationId, setActiveInstallationId] = useActiveInstallation(installations);
+  const [activeInstallationId, setActiveInstallationId] = useActiveInstallation(
+    installations,
+    gitSvc?.repo ?? "",
+  );
 
   const reposQuery = useQuery(
     orpc.git.listRepos.queryOptions({
@@ -208,9 +210,6 @@ export function ServiceSourceCard({ resource, pending = false }: ServiceSourceCa
             {(field) => (
               <RepositoryField
                 activeInstallationId={activeInstallationId}
-                installationKind={
-                  installations.find((i) => i.id === activeInstallationId)?.kind ?? null
-                }
                 isLoading={reposQuery.isLoading}
                 options={options}
                 value={field.state.value}
@@ -272,6 +271,7 @@ export function ServiceSourceCard({ resource, pending = false }: ServiceSourceCa
         <form.Field name="previews">
           {(field) => (
             <PreviewsField
+              repo={repo}
               label={t("resources.source.prPreviews")}
               hint={t("resources.source.prPreviewsHint")}
               checked={field.state.value}

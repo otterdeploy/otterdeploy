@@ -10,6 +10,7 @@ import type {
 } from "@otterdeploy/shared/build-config";
 
 import { RESOURCE_COLLECTION_KEY } from "@/features/resources/data/resource";
+import { isGitlabRef } from "@/features/resources/lib/repo-url";
 import { Button } from "@/shared/components/ui/button";
 import { orpc, queryClient } from "@/shared/server/orpc";
 
@@ -52,6 +53,20 @@ export async function stageBuildConfig(
   });
 }
 
+/**
+ * The settings of a service that moves to another host, minus the empty ones
+ * its manifest never mentioned. Empty there means "whatever is live"; written
+ * out it means "none", and the move would come with a change to the running
+ * service that nobody asked for.
+ */
+function withoutUndeclared<T extends object>(settings: T, declared: object): Partial<T> {
+  const kept: Partial<T> = { ...settings };
+  for (const key in settings) {
+    if (!settings[key] && !(key in declared)) delete kept[key];
+  }
+  return kept;
+}
+
 /** Stage the git `source` block (repo / branch / subdir / image target) for a
  *  service into the manifest: same pending-changes → Deploy path as the build
  *  card. Throws (surfaced via the caller's toast) if there's no saved manifest
@@ -78,6 +93,11 @@ export async function stageSource(
   if (!svc || svc.source !== "git") {
     throw new Error("Source settings apply only to git-sourced services.");
   }
+  const settings = {
+    sourceSubdir: next.sourceSubdir,
+    imageRepository: next.imageRepository,
+    previews: next.previews,
+  };
   const nextManifest = {
     ...base,
     services: {
@@ -87,9 +107,9 @@ export async function stageSource(
         // Schema types `repo` as string|undefined (never null): omit when cleared.
         repo: next.repo ?? undefined,
         branch: next.branch,
-        sourceSubdir: next.sourceSubdir,
-        imageRepository: next.imageRepository,
-        previews: next.previews,
+        ...(isGitlabRef(svc.repo ?? "") === isGitlabRef(next.repo ?? "")
+          ? settings
+          : withoutUndeclared(settings, svc)),
       },
     },
   };

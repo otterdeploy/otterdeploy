@@ -163,6 +163,7 @@ export async function disconnectGithubInstallation(args: {
     .update(gitInstallation)
     // repoCount → null: we can no longer mint tokens to verify it, so the UI
     // shows "–" for the revoked row instead of a stale number.
-    .set({ revokedAt: new Date(), repoCount: null })
+    // A GitLab access token goes with it: nothing may use it any more.
+    .set({ revokedAt: new Date(), repoCount: null, accessTokenCiphertext: null })
     .where(eq(gitInstallation.id, args.installationDbId));
 }

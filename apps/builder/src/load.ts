@@ -19,6 +19,7 @@ import type { DeploymentId, OrganizationId } from "@otterdeploy/shared/id";
 
 import { orgGhcrCapability } from "@otterdeploy/api/git/ghcr-auth";
 import { GHCR_HOST } from "@otterdeploy/api/git/ghcr-policy";
+import { hostKeyOf, needsCloneLogin } from "@otterdeploy/api/git/gitlab-ids";
 import { db } from "@otterdeploy/db";
 import {
   containerRegistry,
@@ -58,8 +59,9 @@ export interface PipelineContext {
   repo: typeof gitRepo.$inferSelect | null;
   /** GitHub-side numeric installation id used to mint clone tokens, resolved
    *  from `repo.installationId` (an internal `git_installation.id` FK, NOT
-   *  the value GitHub's token API wants). Only resolved for *private* repos
-   *  (public repos clone anonymously and never mint a token); `null` for
+   *  the value GitHub's token API wants), or a GitLab connection's `gitlab:`
+   *  key. Only resolved for repos that need a login (public repos clone
+   *  anonymously and never mint a token); `null` for
    *  public bindings or when no installation is needed. Mirrors the resolution
    *  in `manifest-apply-git.ts`. */
   githubInstallationId: string | null;
@@ -171,8 +173,10 @@ export async function loadPipelineContext(deploymentId: DeploymentId): Promise<P
   // which orphans the FK) still builds. It doesn't need the token at all.
   // Only a private repo hard-fails, with a reconnect hint. Same lookup as
   // manifest-apply-git.ts.
+  // A repo on a connected GitLab always logs in, and must never be cloned
+  // without its connection (hostKeyOf).
   let githubInstallationId: string | null = null;
-  if (repo.installationId && repo.isPrivate) {
+  if (repo.installationId && needsCloneLogin(repo)) {
     const [inst] = await db
       .select({ installationId: gitInstallation.installationId })
       .from(gitInstallation)
@@ -186,6 +190,7 @@ export async function loadPipelineContext(deploymentId: DeploymentId): Promise<P
     }
     githubInstallationId = inst.installationId;
   }
+  githubInstallationId = hostKeyOf(repo, githubInstallationId);
 
   return {
     deployment: dep,

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { PROVIDER_LABEL, type ProviderKind } from "@/features/git-providers/shared";
 import { Button } from "@/shared/components/ui/button";
 import {
   Combobox,
@@ -27,6 +28,14 @@ export interface RepoOwner {
   id: string;
   accountLogin: string;
   accountType: "user" | "organization";
+  kind: ProviderKind;
+}
+
+/** An owner, with its provider in front when several are connected: both can
+ *  have an owner of the same name. */
+function ownerLabel(owner: RepoOwner, all: readonly RepoOwner[]): string {
+  const several = all.some((other) => other.kind !== owner.kind);
+  return several ? `${PROVIDER_LABEL[owner.kind]}: ${owner.accountLogin}` : owner.accountLogin;
 }
 
 /** owner/name → name (owner is chosen separately, so the list stays short). */
@@ -34,7 +43,7 @@ const repoName = (fullName: string) => fullName.slice(fullName.indexOf("/") + 1)
 
 /**
  * Deploy-wizard repo picker: an owner dropdown (one per connected GitHub App
- * installation) + a searchable repository combobox scoped to that owner.
+ * installation or GitLab access token) + a searchable repository combobox scoped to that owner.
  * Binds the chosen repo to the project (`project.update`) and hands the
  * gitRepoId back to the form via `onBound`, no detour to Settings.
  */
@@ -66,7 +75,7 @@ export function RepoPicker({
     setSelected(name);
     // Repo binds to the SERVICE now (via onBound → service create), not the
     // project, no project.update here.
-    onBound(repo.id, repo.fullName);
+    onBound(repo.id, repo.ref);
     toast.success(`Bound to ${repo.fullName}`);
   }
 
@@ -85,7 +94,7 @@ export function RepoPicker({
                 setSelected("");
               }
             }}
-            items={installations.map((i) => ({ label: i.accountLogin, value: i.id }))}
+            items={installations.map((i) => ({ label: ownerLabel(i, installations), value: i.id }))}
           >
             <SelectTrigger className="h-8 text-[12px]">
               <SelectValue />
@@ -93,7 +102,7 @@ export function RepoPicker({
             <SelectContent>
               {installations.map((i) => (
                 <SelectItem key={i.id} value={i.id} className="text-[12px]">
-                  {i.accountLogin}
+                  {ownerLabel(i, installations)}
                 </SelectItem>
               ))}
             </SelectContent>

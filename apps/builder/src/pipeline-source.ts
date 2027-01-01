@@ -11,9 +11,10 @@ import type { PipelineContext } from "./load";
 import type { LogSink } from "./log-stream";
 
 import { cloneRepoAtSha } from "./clone";
+import { resolveCloneLogin } from "./clone-login";
 import { type BuildStepError, InvalidDeploymentError } from "./errors";
 import { extractTarballToWorkDir } from "./extract";
-import { mintInstallationToken, resolveBindingKind, step } from "./pipeline-steps";
+import { step } from "./pipeline-steps";
 
 export interface BuildSource {
   workDir: string;
@@ -48,12 +49,10 @@ export function acquireSource(input: {
     const repo = ctx.repo;
 
     // Public-URL bindings carry no installationId. Clone over anonymous HTTPS.
-    // Installation-backed bindings mint a short-lived token + inject it. Use the
-    // GitHub-side numeric id (resolved in load.ts), NOT repo.installationId,
-    // which is the internal git_installation.id FK the token API can't resolve.
-    const installationId = ctx.githubInstallationId;
-    const bindingKind = resolveBindingKind(installationId, repo.isPrivate);
-    const installationToken = yield* await mintInstallationToken(installationId);
+    // Installation-backed bindings log in. Use the id resolved in load.ts, NOT
+    // repo.installationId, which is the internal git_installation.id FK the
+    // token API can't resolve.
+    const login = yield* await resolveCloneLogin(ctx.githubInstallationId, repo.isPrivate);
 
     const cloned = yield* await step("clone", () =>
       cloneRepoAtSha({
@@ -62,8 +61,7 @@ export function acquireSource(input: {
         sha: gitSha,
         projectId: ctx.project.id,
         deploymentId,
-        installationToken,
-        bindingKind,
+        ...login,
         sink,
       }),
     );

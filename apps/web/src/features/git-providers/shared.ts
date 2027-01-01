@@ -16,7 +16,7 @@ export const PROVIDER_SEARCH: Record<ProviderKind, string> = {
 
 // Providers with backend support today; others render as
 // "coming soon" placeholders.
-export const SUPPORTED_KINDS = new Set<ProviderKind>(["github"]);
+export const SUPPORTED_KINDS = new Set<ProviderKind>(["github", "gitlab"]);
 
 // `ProviderView` / `InstallationView` are inferred from the API contract. See
 // ./data/git-providers. Re-exported here so existing import sites keep working.

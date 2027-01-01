@@ -12,8 +12,13 @@ describe("repoWebUrl", () => {
     expect(repoWebUrl("github", "owner/repo.git")).toBe("https://github.com/owner/repo");
   });
   test("returns null for an unknown provider rather than guessing a host", () => {
-    expect(repoWebUrl("gitlab", "owner/repo")).toBeNull();
+    expect(repoWebUrl("gitea", "owner/repo")).toBeNull();
     expect(repoWebUrl(null, "owner/repo")).toBeNull();
+  });
+  test("links a GitLab repository to its own host", () => {
+    expect(repoWebUrl("github", "git.example.com/acme/tools/app")).toBe(
+      "https://git.example.com/acme/tools/app",
+    );
   });
   test("returns null for anything that is not owner/repo", () => {
     expect(repoWebUrl("github", "")).toBeNull();

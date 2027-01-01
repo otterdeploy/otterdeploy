@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { orpc, queryClient } from "@/shared/server/orpc";
+import { orpc } from "@/shared/server/orpc";
 
 import {
   formatRelative,
@@ -147,16 +147,7 @@ export function DisconnectedProviderCard({
 
 function InstallationActions({ installation }: { installation: InstallationView }) {
   const { t } = useTranslation();
-  const disconnect = useMutation({
-    ...orpc.git.disconnect.mutationOptions(),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: orpc.git.list.queryKey({ input: undefined }),
-      });
-      toast.success(t("gitProviders.disconnected"));
-    },
-    onError: (err) => toast.error(err.message ?? "Disconnect failed"),
-  });
+  const disconnect = useDisconnect();
 
   // GitHub's per-installation settings page (add/remove repos, uninstall).
   const manageUrl =
@@ -212,4 +203,4 @@ function useGithubReinstall() {
   };
 }
 
-import { RefreshButton, StatusBadge } from "./provider-card-parts";
+import { RefreshButton, StatusBadge, useDisconnect } from "./provider-card-parts";

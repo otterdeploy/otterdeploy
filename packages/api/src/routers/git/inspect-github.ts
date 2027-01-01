@@ -19,20 +19,19 @@
  * (packages/shared/src/egress-policy.ts) instead of calling `fetch` directly.
  */
 
-import { db } from "@otterdeploy/db";
-import { gitInstallation } from "@otterdeploy/db/schema";
-import { gitRepo } from "@otterdeploy/db/schema";
-import { hasPrefix, ID_PREFIX } from "@otterdeploy/shared/id";
 import { Result, TaggedError } from "better-result";
-import { eq } from "drizzle-orm";
 import * as z from "zod";
+
+import type { RepoBinding } from "./inspect-binding";
 
 import { configuredGithubToken } from "../../git/github-api-budget";
 import { getInstallationToken, ghFetch } from "../../git/github-app";
 import { gitFile, gitTree } from "./inspect-git-source";
+import { gitlabFile, gitlabTree, isGitlabBinding } from "./inspect-gitlab";
 import { isRateLimited, rateLimitReset } from "./inspect-rate-limit";
 
 export { isRateLimited, rateLimitReset };
+export { atRef, type RepoBinding, resolveRepoBinding } from "./inspect-binding";
 
 // Tagged so the oRPC handler can dispatch via `matchError`, same shape
 // as ProjectNotFoundError etc. in routers/project/errors.ts.
@@ -83,23 +82,6 @@ export interface InspectEntry {
   type: "dir" | "file";
 }
 
-export interface RepoBinding {
-  owner: string;
-  repo: string;
-  installationGithubId: string | null;
-  defaultBranch: string;
-  /** The branch the tree/file reads target: the default unless the caller
-   *  asked for another (the wizard's Branch field, see {@link atRef}). */
-  ref: string;
-}
-
-/** The binding read at `ref` instead of its default branch; a blank ref
- *  keeps the default. */
-export function atRef(binding: RepoBinding, ref: string | undefined): RepoBinding {
-  const wanted = ref?.trim();
-  return wanted ? { ...binding, ref: wanted } : binding;
-}
-
 /** TTL on cached results. Long enough to soak up wizard navigation;
  *  short enough that a fresh push surfaces within a few minutes. */
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -120,44 +102,6 @@ const pkgCache = new Map<string, { value: PkgJson | null; expiresAt: number }>()
 /** Snapshots are per branch: two branches of one repo are two trees. */
 function cacheKeyForRepo(gitRepoId: string, ref: string): string {
   return `${gitRepoId}@${ref}`;
-}
-
-export async function resolveRepoBinding(gitRepoId: string): Promise<RepoBinding | null> {
-  // Every gitRepo row's id is minted by `createId` with the `gitr_` prefix
-  // (legacy `gitrepo_` included via hasPrefix), so a string without it cannot
-  // match a row. The guard both skips the doomed query and narrows the raw
-  // string to the branded column type without a cast.
-  if (!hasPrefix(gitRepoId, ID_PREFIX.gitRepo)) return null;
-  const [row] = await db
-    .select({
-      installationId: gitRepo.installationId,
-      fullName: gitRepo.fullName,
-      defaultBranch: gitRepo.defaultBranch,
-      providerRepoId: gitRepo.providerRepoId,
-    })
-    .from(gitRepo)
-    .where(eq(gitRepo.id, gitRepoId))
-    .limit(1);
-  if (!row) return null;
-
-  const parts = row.fullName.split("/");
-  if (parts.length !== 2) return null;
-  const owner = parts[0];
-  const repo = parts[1];
-  if (!owner || !repo) return null;
-
-  let installationGithubId: string | null = null;
-  if (row.installationId) {
-    const [inst] = await db
-      .select({ installationId: gitInstallation.installationId })
-      .from(gitInstallation)
-      .where(eq(gitInstallation.id, row.installationId))
-      .limit(1);
-    installationGithubId = inst?.installationId ?? null;
-  }
-
-  const defaultBranch = row.defaultBranch ?? "main";
-  return { owner, repo, installationGithubId, defaultBranch, ref: defaultBranch };
 }
 
 export async function ghHeaders(
@@ -192,6 +136,10 @@ const ghTreeResponseSchema = z.object({
 async function fetchFullTree(
   binding: RepoBinding,
 ): Promise<Result<TreeSnapshot, InspectRepoUpstreamError | InspectRepoRateLimitedError>> {
+  if (isGitlabBinding(binding)) {
+    const tree = await gitlabTree(binding, Date.now() + CACHE_TTL_MS);
+    return tree.mapError((error) => new InspectRepoUpstreamError(502, error.message));
+  }
   const viaGit = await gitTree(binding, Date.now() + CACHE_TTL_MS);
   if (viaGit) return Result.ok(viaGit);
   const url = new URL(
@@ -272,6 +220,12 @@ function parsePackageJson(text: string): PkgJson | null {
   return checked.success ? checked.data : null;
 }
 
+/** A file read with git, or null when GitHub's API has to be asked. A GitLab
+ *  repository never gets that far. */
+function readWithGit(binding: RepoBinding, path: string) {
+  return isGitlabBinding(binding) ? gitlabFile(binding, path) : gitFile(binding, path);
+}
+
 export async function fetchPackageJson(
   binding: RepoBinding,
   path: string,
@@ -281,7 +235,7 @@ export async function fetchPackageJson(
   const cached = pkgCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const viaGit = await gitFile(binding, path);
+  const viaGit = await readWithGit(binding, path);
   if (viaGit) {
     const parsed = viaGit.status === "ok" ? parsePackageJson(viaGit.text) : null;
     pkgCache.set(key, { value: parsed, expiresAt: Date.now() + CACHE_TTL_MS });
@@ -306,7 +260,7 @@ export async function fetchPackageJson(
 
 /** Raw text read of a single file (no JSON parse), mirroring fetchPackageJson. */
 export async function fetchTextFile(binding: RepoBinding, path: string): Promise<string | null> {
-  const viaGit = await gitFile(binding, path);
+  const viaGit = await readWithGit(binding, path);
   if (viaGit) return viaGit.status === "ok" ? viaGit.text : null;
   const url = new URL(
     `https://api.github.com/repos/${binding.owner}/${binding.repo}/contents/${path}`,

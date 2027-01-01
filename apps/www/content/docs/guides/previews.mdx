@@ -75,5 +75,5 @@ for reviewers outside the org and bypass tokens for CI.
 
 Previews need a connected GitHub App installation on the organisation and a
 service bound to a repository. They are disabled by default and enabled per
-service. `git_provider_kind` has one member (GitHub), so this does not work with
-GitLab or other providers today.
+service. They follow GitHub pull requests, so a service that builds from GitLab
+has none.

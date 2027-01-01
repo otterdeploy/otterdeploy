@@ -190,6 +190,25 @@ export function isForbiddenEgressAddress(address: string, policy: AddressPolicy 
   return denyList.check(address, type);
 }
 
+/**
+ * What a caller passes as `allowAddresses` for ONE host an administrator
+ * approved by name: LAN, VPN (CGNAT space) and unique-local addresses. A
+ * caller must talk https to that host and follow no redirects, so that a name
+ * pointed somewhere else fails on its certificate. Loopback, link-local and
+ * every other reserved range stay denied.
+ */
+export const APPROVED_HOST_PRIVATE_RANGES: readonly string[] = [
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "fc00::/7",
+];
+
+/** Cloud metadata endpoints inside those ranges: `denyAddresses` for the same
+ *  caller, which wins over the allowance. */
+export const PRIVATE_METADATA_ADDRESSES: readonly string[] = ["100.100.100.200", "fd00:ec2::254"];
+
 // ─── URL / scheme validation ────────────────────────────────────────────────
 
 export interface UrlPolicy {

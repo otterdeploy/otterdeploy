@@ -36,7 +36,7 @@ export function ReposPage() {
       ask={
         <>
           {!connected && !providers.isPending ? (
-            <ConnectGithub hasProvider={(providers.data ?? []).length > 0} />
+            <ConnectGithub hasProvider={(providers.data ?? []).some((p) => p.kind === "github")} />
           ) : null}
           {connected ? (
             <RepoPicker

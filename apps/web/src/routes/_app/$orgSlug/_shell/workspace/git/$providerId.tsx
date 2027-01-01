@@ -9,6 +9,7 @@ import {
   PermissionsTab,
   ResourcesTab,
 } from "@/features/git-providers/app-detail";
+import { GitlabGeneralTab } from "@/features/git-providers/gitlab-detail";
 import { Page, PageHeader } from "@/shared/components/page";
 import { ErrorState } from "@/shared/components/ui/error-state";
 import { Spinner } from "@/shared/components/ui/spinner";
@@ -20,7 +21,7 @@ import { orpc, queryClient } from "@/shared/server/orpc";
 const INVALID_PROVIDER_ID = idSchema.gitProvider.parse("gitp_invalid");
 
 export const Route = createFileRoute("/_app/$orgSlug/_shell/workspace/git/$providerId")({
-  staticData: { crumb: "GitHub App" },
+  staticData: { crumb: "Git provider" },
   component: GitProviderDetailRoute,
   loader: ({ params }) => {
     // Best-effort prefetch: a malformed id in the URL just skips it (the
@@ -58,7 +59,7 @@ function GitProviderDetailRoute() {
       await queryClient.invalidateQueries({
         queryKey: orpc.git.list.queryKey({ input: undefined }),
       });
-      toast.success("GitHub App deleted");
+      toast.success("Git provider deleted");
       void navigate({ to: "/$orgSlug/workspace/git", params: { orgSlug } });
     },
     onError: (err) => toast.error(err.message ?? "Delete failed"),
@@ -78,7 +79,7 @@ function GitProviderDetailRoute() {
     return (
       <Page>
         <ErrorState
-          title="Couldn't load this GitHub App"
+          title="Couldn't load this Git provider"
           message={query.error?.message}
           onRetry={() => void query.refetch()}
         />
@@ -87,12 +88,17 @@ function GitProviderDetailRoute() {
   }
 
   const provider = query.data;
+  const isGitlab = provider.kind === "gitlab";
 
   return (
     <Page>
       <PageHeader
         title={provider.displayName}
-        description="GitHub App used to deploy this organization's services on push."
+        description={
+          isGitlab
+            ? "GitLab used to deploy this organization's services."
+            : "GitHub App used to deploy this organization's services on push."
+        }
         actions={
           <DeleteButton
             pending={del.isPending}
@@ -104,12 +110,12 @@ function GitProviderDetailRoute() {
       <Tabs defaultValue="general" className="gap-5">
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
-          <TabsTrigger value="permissions">Permissions</TabsTrigger>
+          {isGitlab ? null : <TabsTrigger value="permissions">Permissions</TabsTrigger>}
           <TabsTrigger value="resources">Resources</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general">
-          <GeneralTab provider={provider} />
+          {isGitlab ? <GitlabGeneralTab provider={provider} /> : <GeneralTab provider={provider} />}
         </TabsContent>
         <TabsContent value="permissions">
           <PermissionsTab provider={provider} />

@@ -22,6 +22,8 @@ import {
   sanitizeReturnTo,
   signInstallState,
 } from "../../git";
+import { syncGitlab } from "../../git/gitlab-connect";
+import { manifestRepoRef } from "../../git/gitlab-ids";
 import { reportPush } from "../../git/report-push";
 import { syncRepos } from "../../git/repos";
 import { inspectEnvFiles, inspectRepoTree, listRepoBranches } from "./inspect";
@@ -34,6 +36,7 @@ import {
   listReposForInstallation,
   listResourcesForProvider,
 } from "./queries";
+import { gitlabRouter } from "./router-gitlab";
 
 // Git provider writes (connect, sync, repo grants) change what every project
 // in the organization can build from, so they need the same permission as
@@ -43,6 +46,8 @@ import {
 // owners only, and no API key (keys are capped at the member role). Reads stay
 // on `orgScopedProcedure`.
 export const gitRouter = {
+  ...gitlabRouter,
+
   reportPush: requirePermission({ push: ["report"] }).git.reportPush.handler(
     async ({ input, context, errors }) => {
       const reported = await reportPush({
@@ -52,9 +57,11 @@ export const gitRouter = {
         branch: input.branch.replace(/^refs\/heads\//, ""),
         commit: input.commit,
         before: input.before,
+        host: input.host,
       });
+      const repository = input.host ? `${input.host}/${input.repository}` : input.repository;
       context.log.set({
-        target: { type: "gitPush", id: `${input.repository}@${input.commit}` },
+        target: { type: "gitPush", id: `${repository}@${input.commit}` },
         push: { branch: input.branch, services: reported.unwrapOr([]).length },
       });
       if (reported.isErr()) {
@@ -194,6 +201,18 @@ export const gitRouter = {
         target: { type: "git_installation", id: input.installationId },
       });
 
+      if (inst.provider.kind === "gitlab") {
+        const synced = await syncGitlab({
+          organizationId: context.activeOrganizationId,
+          installation: inst.installation,
+        });
+        if (synced.isOk()) return synced.value;
+        const { message, reason } = synced.error;
+        throw reason === "token"
+          ? errors.TOKEN_REJECTED({ message })
+          : errors.UPSTREAM({ message });
+      }
+
       try {
         const tokenResp = await getInstallationToken(inst.installation.installationId);
         const appConfig = await loadGithubAppForInstallation(inst.installation.installationId);
@@ -269,6 +288,7 @@ export const gitRouter = {
             repoSelection: inst.installation.repoSelection,
             permissions: inst.installation.permissions,
             repoCount: inst.repoCount,
+            tokenExpiresOn: inst.installation.accessTokenExpiresOn,
             createdAt: inst.installation.createdAt,
             suspendedAt: inst.installation.suspendedAt,
             revokedAt: inst.installation.revokedAt,
@@ -283,7 +303,8 @@ export const gitRouter = {
         installationDbId: input.installationId,
         organizationId: context.activeOrganizationId,
       });
-      if (!inst) throw errors.NOT_FOUND();
+      // Only a GitHub App has permissions to ask about.
+      if (inst?.provider.kind !== "github") throw errors.NOT_FOUND();
       const appConfig = await loadGithubAppForOrgIfPresent(context.activeOrganizationId);
       if (!appConfig) throw errors.NOT_CONFIGURED();
       try {
@@ -414,6 +435,7 @@ export const gitRouter = {
     if (!row) throw errors.NOT_FOUND();
     return {
       fullName: row.fullName,
+      ref: manifestRepoRef(row),
       defaultBranch: row.defaultBranch ?? "main",
     };
   }),

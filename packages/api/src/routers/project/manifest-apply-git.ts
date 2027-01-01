@@ -19,13 +19,15 @@ import type {
 import type { RequestLogger } from "evlog";
 
 import { db } from "@otterdeploy/db";
-import { gitInstallation, gitProvider, gitRepo } from "@otterdeploy/db/schema/git";
+import { gitInstallation, gitRepo } from "@otterdeploy/db/schema/git";
 import { deployment, resource, serviceResource } from "@otterdeploy/db/schema/project";
 import { triggerDeploy } from "@otterdeploy/jobs";
+import { splitRepoPath } from "@otterdeploy/shared/repo-ref";
 import { Result } from "better-result";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
-import { fetchBranchHead } from "../../git/github-app";
+import { hostKeyOf } from "../../git/gitlab-ids";
+import { resolveBranchHead } from "../../git/repo-host";
 import {
   buildTargetBlocker,
   buildTargetUnavailable,
@@ -35,6 +37,8 @@ import { type ServiceManifest } from "../../stack/manifest";
 import { inspectRepoTree } from "../git/inspect";
 import { emitDeployStarted } from "./deployments-emit";
 import { publishResourceChanged } from "./project-event-bus";
+
+export { resolveManifestRepo } from "./manifest-repo";
 
 type BuildRow = typeof deployment.$inferInsert & { resourceId: ResourceId; gitSha: string };
 
@@ -163,6 +167,7 @@ export async function enqueueGitBuild(args: {
       fullName: gitRepo.fullName,
       defaultBranch: gitRepo.defaultBranch,
       installationRowId: gitRepo.installationId,
+      providerRepoId: gitRepo.providerRepoId,
     })
     .from(gitRepo)
     .where(eq(gitRepo.id, svc.gitRepoId))
@@ -176,18 +181,16 @@ export async function enqueueGitBuild(args: {
   // fails the SHA lookup with a clear 404 below; we deliberately don't
   // pre-judge on the `is_private` flag, which defaults to true and is often
   // stale/wrong (a public repo can be recorded as private).
-  const installationId = await resolveInstallationId(repo.installationRowId);
+  const installationId = hostKeyOf(repo, await resolveInstallationId(repo.installationRowId));
 
   const branch = svc.branch || repo.defaultBranch || "main";
-  const [owner, repoName] = repo.fullName.split("/");
-  if (!owner || !repoName) {
-    return Result.err(`unexpected repo full name: ${repo.fullName}`);
-  }
+  const path = splitRepoPath(repo.fullName);
+  if (!path) return Result.err(`unexpected repo full name: ${repo.fullName}`);
 
-  // fetchBranchHead throws on failure (github-app.ts idiom); wrap it so
-  // GitHub/network errors fold into skipped[] rather than aborting apply.
+  // resolveBranchHead throws on failure (github-app.ts idiom); wrap it so
+  // GitHub/GitLab/network errors fold into skipped[] rather than aborting apply.
   const headResult = await Result.tryPromise({
-    try: () => fetchBranchHead(installationId, owner, repoName, branch),
+    try: () => resolveBranchHead(installationId, path.owner, path.name, branch),
     catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
   });
   if (headResult.isErr()) {
@@ -312,35 +315,6 @@ export async function detectAndPersistFramework(
     .set({ framework })
     .where(eq(serviceResource.resourceId, resourceId));
   void publishResourceChanged(resourceId);
-}
-
-/**
- * Resolve a manifest's portable `owner/repo` to the internal git_repo row id,
- * scoped to the org. Prefers an installation-backed row the org owns; falls
- * back to a public (installationId-null, tenant-shared) row. Returns null when
- * the repo isn't connected. The service still stages, and its build fails with
- * a clear "no git repo binding" until the operator connects/picks the repo.
- * Org-scoped: prefer an installation-backed row this org owns, else a public one.
- */
-export async function resolveManifestRepo(
-  repo: string | undefined,
-  organizationId: OrganizationId,
-): Promise<GitRepoId | null> {
-  if (!repo) return null;
-  const [owned] = await db
-    .select({ id: gitRepo.id })
-    .from(gitRepo)
-    .innerJoin(gitInstallation, eq(gitInstallation.id, gitRepo.installationId))
-    .innerJoin(gitProvider, eq(gitProvider.id, gitInstallation.providerId))
-    .where(and(eq(gitRepo.fullName, repo), eq(gitProvider.organizationId, organizationId)))
-    .limit(1);
-  if (owned) return owned.id;
-  const [pub] = await db
-    .select({ id: gitRepo.id })
-    .from(gitRepo)
-    .where(and(eq(gitRepo.fullName, repo), isNull(gitRepo.installationId)))
-    .limit(1);
-  return pub?.id ?? null;
 }
 
 /** Pull the source-binding columns off a manifest service (git repo resolved to

@@ -62,7 +62,7 @@ Discriminated by `source`.
 
 | Field | |
 | --- | --- |
-| `repo` | `"owner/name"`. Resolved against the org's installations on apply, so no opaque id lands on disk |
+| `repo` | `"owner/name"`, or with the host in front for a connected GitLab: `"git.example.com/group/name"`. Resolved against the org's installations on apply, so no opaque id lands on disk |
 | `branch` | Branch whose pushes deploy this service. Falls back to the repo default |
 | `sourceSubdir` | Repo-relative subdirectory: the monorepo case |
 | `build` | Build configuration, below |

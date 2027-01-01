@@ -28,13 +28,13 @@ interface FixtureRow {
   installationId: string | null;
   fullName: string;
   defaultBranch: string;
-  providerRepoId: string | null;
+  providerRepoId: string;
 }
 let currentRow: FixtureRow | undefined = {
   installationId: null,
   fullName: "acme/widgets",
   defaultBranch: "main",
-  providerRepoId: null,
+  providerRepoId: "R_1",
 };
 
 /** The subset of drizzle's select builder the code under test touches. */
@@ -106,7 +106,7 @@ describe("listRepoBranches → routed through the shared egress policy", () => {
       installationId: null,
       fullName: "acme/widgets",
       defaultBranch: "main",
-      providerRepoId: null,
+      providerRepoId: "R_1",
     };
   });
 
@@ -162,7 +162,7 @@ describe("inspectRepoTree → Dockerfile detection", () => {
       installationId: null,
       fullName: "corentinth/it-tools",
       defaultBranch: "main",
-      providerRepoId: null,
+      providerRepoId: "R_1",
     };
   });
 

@@ -114,7 +114,7 @@ export function StepSource() {
   const boundFullName =
     summary.boundRepoFullNameByGitRepoId[repo] ??
     summary.justBoundFullName ??
-    repoMeta.data?.fullName ??
+    repoMeta.data?.ref ??
     null;
 
   const defaults = useSourceDefaults(form);

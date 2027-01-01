@@ -1,0 +1,139 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f20704a9-b91e-4119-83ad-4c2452e4612d",
+  "prevIds": [
+    "e713babf-ff2d-4c4f-afe8-8b62d95ac00a"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "git_provider_kind"
+      ],
+      "writes": [
+        "s|enum|public.git_provider_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "git_installation",
+        "access_token_ciphertext"
+      ],
+      "writes": [
+        "s|col|public.git_installation.access_token_ciphertext",
+        "n|col|public.git_installation.access_token_ciphertext",
+        "e|col|public.git_installation.access_token_ciphertext"
+      ],
+      "reads": [
+        "n|tbl|public.git_installation",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "git_installation",
+        "access_token_expires_on"
+      ],
+      "writes": [
+        "s|col|public.git_installation.access_token_expires_on",
+        "n|col|public.git_installation.access_token_expires_on",
+        "e|col|public.git_installation.access_token_expires_on"
+      ],
+      "reads": [
+        "n|tbl|public.git_installation",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "git_provider",
+        "allow_private_address"
+      ],
+      "writes": [
+        "s|col|public.git_provider.allow_private_address",
+        "n|col|public.git_provider.allow_private_address",
+        "e|col|public.git_provider.allow_private_address"
+      ],
+      "reads": [
+        "n|tbl|public.git_provider",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "git_installation",
+        "name": "access_token_ciphertext",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "git_installation",
+        "name": "access_token_expires_on",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "git_provider",
+        "name": "allow_private_address",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"git_provider_kind\"]",
+      "set": {
+        "values": [
+          "github",
+          "gitlab"
+        ]
+      }
+    }
+  ]
+}

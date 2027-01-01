@@ -51,6 +51,7 @@ import {
   resolveRepoBinding,
   humanizeUpstreamBody,
 } from "./inspect-github";
+import { gitlabBranches, isGitlabBinding } from "./inspect-gitlab";
 import { type InspectRepoNotConfiguredError, withInstallationToken } from "./inspect-token";
 import { deriveWatchPatterns } from "./watch-patterns";
 
@@ -242,6 +243,16 @@ async function listRepoBranchesWithToken(
 > {
   const binding = await resolveRepoBinding(gitRepoId);
   if (!binding) return Result.err(new InspectRepoNotFoundError());
+
+  if (isGitlabBinding(binding)) {
+    const { defaultBranch } = binding;
+    return (await gitlabBranches(binding))
+      .map((names) => ({
+        branches: Array.from(new Set([defaultBranch, ...names])),
+        defaultBranch,
+      }))
+      .mapError((error) => new InspectRepoUpstreamError(502, error.message));
+  }
 
   const headers = await ghHeaders(binding.installationGithubId);
   const authenticated = binding.installationGithubId != null;

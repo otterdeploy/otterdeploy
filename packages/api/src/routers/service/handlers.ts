@@ -146,6 +146,7 @@ export async function updateService(
     await replaceServicePorts(input.resourceId, normalizePorts(input.ports));
   }
 
+  if (rollout === "none") return withDeployment(await getService(input), null);
   if (rollout === "with-build") {
     const redeployed = await redeployDependents(
       input.projectId,
